@@ -194,6 +194,7 @@ class QuoteIn(Schema):
     items: list[CartItemIn] = Field(min_length=1, max_length=100)
     fulfillment: Literal["pickup", "delivery"] = "pickup"
     promo_code: str | None = Field(default=None, max_length=40)
+    use_reward: bool = False  # signed-in customers: use a loyalty reward
     tip_cents: Cents = 0
     postal_code: PostalCode | None = None
 
@@ -238,6 +239,9 @@ class QuoteOut(Schema):
     charge_cents: int  # total + tip
     promo_error: str | None = None
     delivery_error: str | None = None
+    reward_error: str | None = None
+    reward_applied: bool = False
+    loyalty: dict | None = None  # signed in: {"stamps", "stamps_required", "rewards_available", "reward_label"}
 
 
 class TimeSlotDay(Schema):
@@ -439,7 +443,7 @@ class PromoIn(Schema):
     max_redemptions: int | None = Field(default=None, ge=1)
     max_per_customer: int | None = Field(default=None, ge=1)
     location_ids: list[uuid.UUID] = []
-    channels: list[Literal["pickup", "delivery"]] = Field(default=["pickup", "delivery"], min_length=1)
+    channels: list[Literal["pickup", "delivery", "pos"]] = Field(default=["pickup", "delivery"], min_length=1)
     is_active: bool = True
 
     @model_validator(mode="after")

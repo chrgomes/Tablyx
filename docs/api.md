@@ -31,7 +31,7 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | | `GET/POST /locations/{id}/tables` · `PUT /locations/{id}/tables/layout` · `PATCH/DELETE /tables/{id}` | any / `tables.manage` |
 | POS | `GET /pos/menu` · `GET /pos/tables` · `GET /pos/floor-areas` · `GET /pos/staff` | POS |
 | Online (back office) | `GET/PUT /locations/{id}/storefront` · `GET /locations/{id}/table-qr` · `POST /tables/{id}/qr/rotate` · `GET /tables/{id}/qr.svg` | `online.manage` |
-| | `GET/POST /promo-codes` · `PUT/DELETE /promo-codes/{id}` · `GET /customers` · `GET /locations/{id}/notifications` | `online.manage` |
+| | `GET/POST /promo-codes` · `PUT/DELETE /promo-codes/{id}` · `GET /locations/{id}/notifications` | `online.manage` |
 | | `GET /locations/{id}/delivery-integrations` · `PUT/DELETE …/delivery-integrations/{provider}` · `POST …/{provider}/test` | `online.manage` |
 | Online (POS) | `GET /online-orders?view=active\|scheduled\|done` · `POST /online-orders/{id}/accept` · `/reject` · `/fire-now` | POS |
 | | `POST /online-orders/{id}/delivery/retry` · `/cancel` · `/own` · `/sync` · `/status` | POS |
@@ -89,8 +89,33 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | | `GET /pos/catering` (orders to take a deposit or balance on) | POS + `payments.take` |
 | Catering (customer) | `GET /public/stores/{slug}/catering` · `POST /public/stores/{slug}/catering/requests` | anon (rate-limited) |
 | | `GET /public/catering/{token}` · `/document.pdf` · `/cancel-preview` · `POST .../accept` · `/pay` · `/cancel` | holder of the private link |
+| Inventory | `GET/POST /inventory/items` · `GET/PATCH/DELETE /inventory/items/{id}` · `PUT /inventory/items/{id}/levels/{location_id}` | `inventory.count` (read) · `inventory.manage` |
+| | `GET /inventory/movements` · `POST /inventory/adjustments` · `/waste` · `/receive` | `inventory.manage` (read: `inventory.count`) |
+| | `POST /inventory/counts` (stock count) | `inventory.count` or `inventory.manage` |
+| | `GET/PUT /inventory/recipes/products/{id}` · `GET/PUT /inventory/recipes/modifiers/{id}` | `inventory.manage` |
+| | `GET /inventory/food-cost/products` · `/food-cost/summary` · `/valuation` | `inventory.manage` |
+| | `GET/POST /inventory/suppliers` · `PATCH/DELETE /inventory/suppliers/{id}` | `inventory.manage` |
+| | `GET /inventory/purchase-orders` · `/suggest` · `POST /inventory/purchase-orders` · `GET/PATCH …/{id}` · `POST …/{id}/send` · `/receive` · `/cancel` | `inventory.manage` |
+| Customers | `GET /customers?q=&segment=&tag=&sort=` (paged) · `GET /customers/segments` · `GET /customers/export.csv` (consented only, audited) | `customers.manage` or `online.manage` |
+| | `POST /customers` · `GET/PATCH/DELETE /customers/{id}` · `GET /customers/{id}/orders` | `customers.manage` |
+| | `GET/POST /customers/{id}/addresses` · `PUT/DELETE …/addresses/{aid}` · `GET/POST /customers/{id}/notes` · `PATCH/DELETE …/notes/{nid}` | `customers.manage` |
+| Loyalty | `GET/PUT /loyalty/program` · `GET /customers/{id}/loyalty` · `POST /customers/{id}/loyalty/adjust` | `customers.manage` |
+| Customers (POS) | `GET /pos/customers?q=` · `GET /pos/customers/{id}` · `POST /pos/customers` | POS + `customers.view` |
+| | `POST /orders/{id}/customer` · `POST /orders/{id}/loyalty/redeem` · `POST /orders/{id}/promo` | POS + `orders.create` |
+| Staff time | `GET/PUT /locations/{id}/staff-settings` | `staff.manage` |
+| | `GET /pos/clock` · `POST /pos/clock/in` · `/out` · `/break/start` · `/break/end` · `GET /pos/shifts` | POS |
+| | `GET /staff/timesheets` · `POST /staff/time-entries` · `PATCH/DELETE /staff/time-entries/{id}` (audited) | `staff.manage` |
+| | `GET/POST /staff/shifts` · `PATCH/DELETE /staff/shifts/{id}` · `POST /staff/shifts/publish` | `staff.manage` |
+| | `GET /staff/tips` · `GET /staff/performance` | `staff.manage` |
+| Cash drawers | `GET /pos/drawer` (blind unless `cash.manage`) · `POST /pos/drawer/open` · `/close` | POS + `cash.drawer` |
+| | `POST /pos/drawer/cash` (pay in; pay out and tip out need `cash.manage` or approval) | POS + `cash.drawer` |
+| | `GET /cash-drawers` · `POST /cash-drawers/{id}/close` · `GET /cash-drawers/over-short` | `cash.manage` |
 | Audit | `GET /audit-logs` | `audit.view` |
 | Health | `GET /health` | anon |
 
 **Approval:** endpoints marked "or approval" accept `"approval": {"pin": "…"}`. Without the permission or
 a valid approval, they return 403 with code `approval_required` or `approval_invalid`.
+
+**On the clock:** when a location requires it, order and payment endpoints on the POS return 403 with code
+`clock_in_required` or `on_break`. Cash payments and cash refunds return 409 `drawer_closed` when the location
+requires a cash drawer and none is open on the till.

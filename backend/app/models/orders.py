@@ -77,6 +77,8 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
     delivery_address: Mapped[dict | None] = mapped_column(JSONB)
     delivery_fee_cents: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     promo_code_id: Mapped[uuid.UUID | None] = fk("promo_codes.id", nullable=True, ondelete="SET NULL")
+    # Phase 6: the order discount is the customer's loyalty reward
+    loyalty_reward: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # SHA-256 of the customer's tracking link token (the token itself is only in the link).
     tracking_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
 

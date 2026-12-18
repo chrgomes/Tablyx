@@ -1,10 +1,11 @@
-import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Api, toApiError } from '../core/api';
 import { LiveEvents } from '../core/live-events';
 import { PosSession } from '../core/pos-session';
 import { KitchenTicket, Order, OrderChannel, fulfillmentBadge, OrderItem, Payment, PaymentResult, PosProduct, TableStatus, paymentLabel } from '../core/models';
+import { PosCustomer, customerName } from '../core/phase6';
 import { Modal } from '../shared/modal';
 import { MoneyPipe } from '../shared/money';
 import { Toasts } from '../shared/toast';
@@ -48,7 +49,7 @@ export class OrderScreen {
   customizing = signal<PosProduct | null>(null);
   selectedItem = signal<OrderItem | null>(null);
   approval = signal<{ reason: string; action: OrderAction; error: string | null } | null>(null);
-  dialog = signal<'discount' | 'transfer' | 'void' | 'details' | 'refund' | null>(null);
+  dialog = signal<'discount' | 'transfer' | 'void' | 'details' | 'refund' | 'customer' | null>(null);
   checkout = signal(false);
   payments = signal<Payment[]>([]);
   settled = computed(() => this.payments().filter((p) => p.state === 'succeeded'));
@@ -84,6 +85,74 @@ export class OrderScreen {
     return ch === 'dine_in' ? `Table ${tableLabel ?? ''}` : 'Takeout';
   });
   private tableLabel = signal<string | null>(null);
+
+  // ---------- customer & loyalty ----------
+  customer = signal<PosCustomer | null>(null);
+  custQuery = signal('');
+  custResults = signal<PosCustomer[]>([]);
+  newCust: { first_name: string; last_name: string; phone: string; email: string; marketing_opt_in: boolean } | null = null;
+  promoCode = '';
+  custName = customerName;
+  range = (n: number) => Array.from({ length: n }, (_, i) => i);
+  private custKey = computed(() => { const o = this.order(); return o?.customer_id ? `${o.customer_id}:${o.payment_status}:${o.loyalty_reward}` : ''; });
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    effect(() => {
+      const key = this.custKey();
+      untracked(() => {
+        const id = this.order()?.customer_id;
+        if (!key || !id || !this.session.has('customers.view')) { this.customer.set(null); return; }
+        this.api.get<PosCustomer>(`/pos/customers/${id}`).then((c) => this.customer.set(c)).catch(() => this.customer.set(null));
+      });
+    });
+  }
+
+  openCustomer() { this.custQuery.set(''); this.custResults.set([]); this.newCust = null; this.dialog.set('customer'); }
+  searchCustomers(q: string) {
+    this.custQuery.set(q);
+    clearTimeout(this.searchTimer);
+    if (q.trim().length < 2) { this.custResults.set([]); return; }
+    this.searchTimer = setTimeout(async () => {
+      try { this.custResults.set(await this.api.get<PosCustomer[]>('/pos/customers', { q: q.trim() })); } catch (e) { this.toasts.error(e); }
+    }, 250);
+  }
+  startNewCustomer() {
+    const q = this.custQuery().trim();
+    const digits = q.replace(/\D/g, '');
+    this.newCust = { first_name: digits.length >= 7 ? '' : q.split(' ')[0] ?? '', last_name: digits.length >= 7 ? '' : q.split(' ').slice(1).join(' '),
+      phone: digits.length >= 7 ? q : '', email: '', marketing_opt_in: false };
+  }
+  async createCustomer() {
+    const n = this.newCust!;
+    this.busy.set(true);
+    try {
+      const c = await this.api.post<PosCustomer>('/pos/customers', { first_name: n.first_name.trim(), last_name: n.last_name.trim() || null,
+        phone: n.phone.trim() || null, email: n.email.trim() || null, marketing_opt_in: n.marketing_opt_in });
+      await this.attachCustomer(c.id);
+    } catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
+  }
+  async attachCustomer(id: string | null) {
+    const o = this.order(); if (!o) return;
+    try {
+      this.order.set(await this.api.post<Order>(`/orders/${o.id}/customer`, { customer_id: id }));
+      this.dialog.set(null);
+    } catch (e) { this.toasts.error(e); }
+  }
+  detachCustomer() { this.attachCustomer(null); }
+  async redeemReward() {
+    const o = this.order(); if (!o) return;
+    this.busy.set(true);
+    try { this.order.set(await this.api.post<Order>(`/orders/${o.id}/loyalty/redeem`)); this.toasts.success('Reward applied'); }
+    catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
+  }
+  async applyPromo() {
+    const o = this.order(); if (!o) return;
+    try {
+      this.order.set(await this.api.post<Order>(`/orders/${o.id}/promo`, { code: this.promoCode.trim() }));
+      this.promoCode = ''; this.dialog.set(null); this.toasts.success('Promo code applied');
+    } catch (e) { this.toasts.error(e); }
+  }
 
   async ngOnInit() {
     if (!this.store.menu()) await this.store.refreshMenu().catch((e) => this.toasts.error(e));

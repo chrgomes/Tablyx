@@ -16,6 +16,7 @@ from app.models.enums import (
     DeliveryProviderCode, DeliveryStatus, FulfillmentStatus, FulfillmentType, OnlineState, OrderItemStatus,
     OrderStatus, PaymentStatus,
 )
+from app.modules.customers import service as crm
 from app.modules.kitchen import service as kitchen
 from app.modules.kitchen.realtime import notify as live
 from app.modules.online import notify, promos
@@ -152,6 +153,7 @@ def reject(db: Session, order: Order, reason: str, *, employee_id: uuid.UUID | N
     db.flush()
     _cancel_delivery(db, order)
     promos.release(db, order)
+    crm.release(db, order, clear_discount=False)
     order.online_state, order.reject_reason = OnlineState.REJECTED, reason
     if order.paid_cents == 0:
         void_order(db, order, f"Rejected: {reason}")
@@ -171,6 +173,7 @@ def cancel(db: Session, order: Order, *, reason: str, by_customer: bool) -> None
     if order.paid_cents > 0:
         raise Conflict("This order has been paid; call the restaurant to cancel it", code="order_paid")
     promos.release(db, order)
+    crm.release(db, order, clear_discount=False)
     _cancel_delivery(db, order)
     order.online_state = OnlineState.CANCELED
     void_order(db, order, reason)

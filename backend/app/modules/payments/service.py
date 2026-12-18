@@ -125,6 +125,10 @@ def recompute_order(db: Session, order: Order) -> None:
     else:
         order.payment_status = PaymentStatus.UNPAID
     order.updated_at = utcnow()
+    if order.customer_id:
+        from app.modules.customers import service as crm  # visit statistics and loyalty stamps
+
+        crm.payment_changed(db, order)
 
 
 def in_flight_cents(db: Session, order_id: uuid.UUID, exclude: uuid.UUID | None = None) -> int:
@@ -258,6 +262,9 @@ def create_payment(ctx: Ctx, order_id: uuid.UUID, body) -> Payment:  # body: Pay
     if body.method == PaymentMethod.CASH:
         if not settings.cash_enabled:
             raise AppError("Cash is turned off at this location", code="cash_disabled")
+        from app.modules.staff import service as staff  # the till's cash drawer
+
+        staff.check_cash_allowed(ctx, order.location_id)
         tendered = body.tendered_cents or payment.charged_cents
         if tendered < payment.charged_cents:
             raise AppError("Cash tendered is less than the amount due", code="insufficient_tender")
@@ -267,6 +274,7 @@ def create_payment(ctx: Ctx, order_id: uuid.UUID, body) -> Payment:  # body: Pay
         event(actor, payment, "payment.created", state_to=PaymentState.PENDING, amount_cents=payment.charged_cents)
         transition(actor, payment, PaymentState.SUCCEEDED, data={"tendered_cents": tendered,
                                                                  "change_cents": payment.change_cents})
+        staff.record_cash_payment(ctx.db, payment)
         ctx.db.commit()
         return payment
 
@@ -446,6 +454,10 @@ def create_refund(ctx: Ctx, payment: Payment, body, approver_id: uuid.UUID) -> R
     if body.amount_cents > refundable_cents(ctx.db, payment):
         raise AppError("Refund is more than what is left on this payment", code="refund_exceeds_payment",
                        details={"refundable_cents": refundable_cents(ctx.db, payment)})
+    if payment.method == PaymentMethod.CASH:
+        from app.modules.staff import service as staff
+
+        staff.check_cash_allowed(ctx, payment.location_id)
     actor = Actor(ctx.db, source="staff", ctx=ctx)
     refund = Refund(payment_id=payment.id, order_id=payment.order_id, amount_cents=body.amount_cents,
                     state=RefundState.PENDING, reason=body.reason, idempotency_key=key,
@@ -460,6 +472,9 @@ def create_refund(ctx: Ctx, payment: Payment, body, approver_id: uuid.UUID) -> R
 
     if payment.method == PaymentMethod.CASH:
         refund_succeeded(actor, refund)
+        from app.modules.staff import service as staff  # cash handed back comes out of this till's drawer
+
+        staff.record_cash_refund(ctx.db, refund, ctx.principal.device_id, ctx.principal.employee_id)
         ctx.db.commit()
         return refund
 

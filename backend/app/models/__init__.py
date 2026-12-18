@@ -1,5 +1,9 @@
 from app.models.audit import AuditLog
 from app.models.base import Base
+from app.models.crm import CustomerAddress, CustomerNote, LoyaltyAccount, LoyaltyEvent, LoyaltyProgram
+from app.models.inventory import (
+    InventoryItem, InventoryStock, PurchaseOrder, PurchaseOrderLine, RecipeLine, StockMovement, Supplier,
+)
 from app.models.catering import CateringEvent, CateringPackage, CateringPackageItem, CateringSettings
 from app.models.devices import Device
 from app.models.floor import DiningTable, FloorArea
@@ -19,9 +23,15 @@ from app.models.payments import (
     LocationPaymentSettings, MerchantAccount, Payment, PaymentEvent, Refund, TerminalReader, WebhookEvent,
 )
 from app.models.staff import Employee, EmployeeLocation, RefreshToken, Role
+from app.models.workforce import (
+    CashDrawerMovement, CashDrawerSession, Shift, StaffSettings, TimeBreak, TimeEntry,
+)
 from app.models.tenancy import Location, LocationCounter, Restaurant, TaxCategory, TaxRate, TaxRateCategory, Tenant
 
 __all__ = [
+    "CustomerAddress", "CustomerNote", "LoyaltyAccount", "LoyaltyEvent", "LoyaltyProgram",
+    "InventoryItem", "InventoryStock", "PurchaseOrder", "PurchaseOrderLine", "RecipeLine", "StockMovement",
+    "Supplier", "CashDrawerMovement", "CashDrawerSession", "Shift", "StaffSettings", "TimeBreak", "TimeEntry",
     "CateringEvent", "CateringPackage", "CateringPackageItem", "CateringSettings",
     "AssistanceRequest", "Customer", "Delivery", "DeliveryIntegration", "Notification", "PromoCode",
     "PromoRedemption", "Storefront", "TableSession",

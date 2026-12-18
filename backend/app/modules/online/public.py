@@ -183,6 +183,8 @@ class Cart:
     promo: object | None
     promo_error: str | None
     delivery_error: str | None
+    reward_error: str | None = None
+    loyalty: dict | None = None
 
 
 def _build(ctx: Ctx, store: Store, body: QuoteIn, *, email: str | None, customer_id: uuid.UUID | None,
@@ -207,6 +209,22 @@ def _build(ctx: Ctx, store: Store, body: QuoteIn, *, email: str | None, customer
             orders.recalculate(ctx, order)
         except promos.PromoInvalid as e:
             promo_error = e.message
+    reward_error, loyalty = None, _loyalty_card(store.db, customer_id)
+    if body.use_reward:
+        if customer_id is None:
+            reward_error = "Sign in to use your rewards"
+        elif promo is not None:
+            reward_error = "Use either a promo code or a reward"
+        else:
+            from app.core.errors import AppError as _E
+            from app.modules.customers import service as crm
+
+            order.customer_id = customer_id
+            try:
+                crm.apply_reward(store.db, crm.check_redeemable(store.db, order, channel="online"), order)
+                orders.recalculate(ctx, order)
+            except _E as e:
+                reward_error = e.message
     if delivery:
         if not sf.delivery_enabled:
             delivery_error = "This restaurant does not deliver"
@@ -217,7 +235,21 @@ def _build(ctx: Ctx, store: Store, body: QuoteIn, *, email: str | None, customer
             delivery_error = "Sorry, we don't deliver to that postal code"
     elif not sf.pickup_enabled:
         delivery_error = "This restaurant is not taking pickup orders"
-    return Cart(order, promo, promo_error, delivery_error)
+    return Cart(order, promo, promo_error, delivery_error, reward_error, loyalty)
+
+
+def _loyalty_card(db: Session, customer_id: uuid.UUID | None) -> dict | None:
+    if customer_id is None:
+        return None
+    from app.models import LoyaltyAccount
+    from app.modules.customers import service as crm
+
+    prog = crm.program(db)
+    if prog is None or not prog.enabled or "online" not in (prog.channels or []):
+        return None
+    acc = db.get(LoyaltyAccount, customer_id)
+    return {"name": prog.name, "stamps": acc.stamps if acc else 0, "stamps_required": prog.stamps_required,
+            "rewards_available": acc.rewards_available if acc else 0, "reward_label": prog.reward_label}
 
 
 def _quote_out(cart: Cart, tip_cents: int) -> QuoteOut:
@@ -231,7 +263,8 @@ def _quote_out(cart: Cart, tip_cents: int) -> QuoteOut:
         delivery_fee_cents=o.delivery_fee_cents, tax_cents=o.tax_cents,
         taxes=[{"name": t.name, "amount_cents": t.amount_cents} for t in o.taxes], tip_cents=tip_cents,
         total_cents=o.total_cents, charge_cents=o.total_cents + tip_cents, promo_error=cart.promo_error,
-        delivery_error=cart.delivery_error)
+        delivery_error=cart.delivery_error, reward_error=cart.reward_error, reward_applied=bool(o.loyalty_reward),
+        loyalty=cart.loyalty)
 
 
 @router.post("/stores/{slug}/quote", response_model=QuoteOut)
@@ -305,12 +338,14 @@ def checkout(body: CheckoutIn, request: Request, response: Response, store: Stor
         raise AppError("A phone number is needed for delivery", code="phone_required")
 
     email = str(body.contact.email).lower()
-    q = QuoteIn(**body.model_dump(include={"items", "fulfillment", "promo_code", "tip_cents"}),
+    q = QuoteIn(**body.model_dump(include={"items", "fulfillment", "promo_code", "use_reward", "tip_cents"}),
                 postal_code=body.address.postal_code if body.address else None)
     cart = _build(_ctx(store, request), store, q, email=email, customer_id=customer.id if customer else None,
                   lock_promo=True)
     if cart.promo_error:
         raise AppError(cart.promo_error, code="promo_invalid")
+    if cart.reward_error:
+        raise AppError(cart.reward_error, code="reward_invalid")
     if cart.delivery_error:
         raise AppError(cart.delivery_error, code="delivery_unavailable")
     if body.tip_cents > max(cart.order.subtotal_cents, 0):
@@ -346,6 +381,10 @@ def checkout(body: CheckoutIn, request: Request, response: Response, store: Stor
     order.tracking_hash = tracking_hash(tracking_token(order.id))
     if cart.promo is not None:
         promos.redeem(db, cart.promo, order)
+    if order.loyalty_reward:
+        from app.modules.customers import service as crm
+
+        crm.consume(db, order)
     if customer is not None and body.address and not customer.default_address:
         customer.default_address = body.address.model_dump()
     from app.core.audit import record
@@ -483,7 +522,9 @@ def account_orders(store: Store = Depends(store_dep), authorization: str | None 
     out = []
     from app.models import Delivery
 
-    rows = db.scalars(select(Order).where(Order.customer_id == c.id).order_by(Order.created_at.desc()).limit(50))
+    rows = db.scalars(select(Order).where(Order.customer_id == c.id, Order.online_state.is_not(None),
+                                          Order.created_at >= (c.account_created_at or c.created_at))
+                      .order_by(Order.created_at.desc()).limit(50))
     slugs = {s.location_id: s.slug for s in db.scalars(select(Storefront))}
     for o in rows:
         items = [i for i in o.items if i.status != OrderItemStatus.VOIDED]

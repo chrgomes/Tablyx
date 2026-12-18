@@ -20,7 +20,7 @@ from app.core.deps import Ctx, require, require_pos, utcnow
 from app.core.errors import AppError, Conflict, NotFound
 from app.core.permissions import P
 from app.models import (
-    AssistanceRequest, Customer, Delivery, DeliveryIntegration, DiningTable, FloorArea, Location, Notification, Order,
+    AssistanceRequest, Delivery, DeliveryIntegration, DiningTable, FloorArea, Location, Notification, Order,
     PromoCode, Storefront, TableSession,
 )
 from app.models.enums import (
@@ -31,7 +31,7 @@ from app.modules.kitchen.realtime import notify as live
 from app.modules.online import deliveries, lifecycle
 from app.modules.online.couriers import PROVIDERS, CourierError, make
 from app.modules.online.schemas import (
-    RESERVED_SLUGS, AcceptIn, AssistanceOut, CustomerAdminOut, DeliveryIntegrationIn, DeliveryIntegrationOut,
+    RESERVED_SLUGS, AcceptIn, AssistanceOut, DeliveryIntegrationIn, DeliveryIntegrationOut,
     DeliveryOut, NotificationOut, OwnDeliveryStatusIn, PromoIn, PromoOut, RejectIn, StorefrontIn, StorefrontOut,
     TableQrOut,
 )
@@ -330,22 +330,7 @@ def delete_integration(location_id: uuid.UUID, provider: str, ctx: Ctx = Depends
     ctx.db.commit()
 
 
-# ======================= customers and messages =======================
-@router.get("/customers", response_model=list[CustomerAdminOut])
-def list_customers(q: str | None = Query(default=None, max_length=80), limit: int = Query(default=100, ge=1, le=500),
-                   ctx: Ctx = Depends(MANAGE)):
-    stats = (select(Order.customer_id, func.count().label("n"), func.max(Order.created_at).label("last"))
-             .where(Order.customer_id.is_not(None)).group_by(Order.customer_id).subquery())
-    stmt = select(Customer, stats.c.n, stats.c.last).outerjoin(stats, stats.c.customer_id == Customer.id)
-    if q:
-        like = f"%{q}%"
-        stmt = stmt.where(Customer.email.ilike(like) | Customer.first_name.ilike(like) |
-                          Customer.last_name.ilike(like) | Customer.phone.ilike(like))
-    rows = ctx.db.execute(stmt.order_by(Customer.created_at.desc()).limit(limit)).all()
-    return [CustomerAdminOut.model_validate(c).model_copy(update={"order_count": n or 0, "last_order_at": last})
-            for c, n, last in rows]
-
-
+# ======================= messages (customers: see the customers module) =======================
 @router.get("/locations/{location_id}/notifications", response_model=list[NotificationOut])
 def list_notifications(location_id: uuid.UUID, limit: int = Query(default=100, ge=1, le=500),
                        ctx: Ctx = Depends(MANAGE)):

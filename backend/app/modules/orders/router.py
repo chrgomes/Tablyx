@@ -40,6 +40,17 @@ def _item(order: Order, item_id: uuid.UUID) -> OrderItem:
     return item
 
 
+def _release_offers(ctx: Ctx, order: Order) -> None:
+    """Give back a loyalty reward or promo code used as the order's discount."""
+    from app.modules.customers import service as crm
+    from app.modules.online import promos
+
+    crm.release(ctx.db, order, employee_id=ctx.principal.employee_id, clear_discount=False)
+    if order.promo_code_id:
+        promos.release(ctx.db, order)
+        order.promo_code_id = None
+
+
 # ---------- POS catalog ----------
 @router.get("/pos/menu")
 def pos_menu(ctx: Ctx = Depends(require_pos(P.POS_ACCESS))):
@@ -221,6 +232,7 @@ def resume_order(order_id: uuid.UUID, ctx: Ctx = Depends(POS)):
 def apply_discount(order_id: uuid.UUID, body: DiscountIn, ctx: Ctx = Depends(POS)):
     order = svc.load_editable(ctx, order_id)
     approver = svc.authorize(ctx, P.ORDERS_DISCOUNT, body.approval, order.location_id)
+    _release_offers(ctx, order)  # a manual discount replaces a loyalty reward or promo code
     order.discount_type, order.discount_value, order.discount_reason = body.type, body.value, body.reason
     svc.recalculate(ctx, order)
     audit(ctx, "order.discount_applied", entity_type="order", entity_id=order.id, data={
@@ -234,7 +246,10 @@ def remove_discount(order_id: uuid.UUID, body: RemoveDiscountIn, ctx: Ctx = Depe
     order = svc.load_editable(ctx, order_id)
     if order.discount_type is None:
         raise Conflict("Order has no discount", code="no_discount")
-    approver = svc.authorize(ctx, P.ORDERS_DISCOUNT, body.approval, order.location_id)
+    # giving back a loyalty reward or promo code needs no approval; removing a manual discount does
+    approver = (ctx.principal.employee_id if order.loyalty_reward or order.promo_code_id
+                else svc.authorize(ctx, P.ORDERS_DISCOUNT, body.approval, order.location_id))
+    _release_offers(ctx, order)
     order.discount_type = order.discount_value = order.discount_reason = None
     svc.recalculate(ctx, order)
     audit(ctx, "order.discount_removed", entity_type="order", entity_id=order.id, data={"approved_by": str(approver)})
@@ -280,6 +295,7 @@ def void_order(order_id: uuid.UUID, body: VoidIn, ctx: Ctx = Depends(POS)):
         if i.status != OrderItemStatus.VOIDED:
             i.status, i.voided_at, i.voided_by_employee_id, i.void_reason = OrderItemStatus.VOIDED, ts, approver, body.reason
     total_before = order.total_cents
+    _release_offers(ctx, order)
     order.status, order.voided_at, order.void_reason = OrderStatus.VOIDED, ts, body.reason
     svc.recalculate(ctx, order)
     kitchen.order_voided(ctx.db, order)
