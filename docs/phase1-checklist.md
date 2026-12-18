@@ -34,7 +34,7 @@
 * No receipts, tips, split bills or table merge/split yet. Those depend on payments (Phase 2).
 
 ## Roadmap
-2. Stripe Terminal & payments: Connect onboarding, tenders (cash, card-present, Tap to Pay via native shells), split bills, tips, refunds, receipts, webhooks, reconciliation.
+2. Stripe Terminal & payments: done, see `phase2-checklist.md`.
 3. Kitchen & fulfilment: KDS app, stations and routing, timers, printers, realtime updates.
 4. Online, mobile & QR ordering.
 5. Catering.

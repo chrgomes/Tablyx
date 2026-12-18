@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Api, ApiError } from '../../core/api';
 import { detectCapabilities } from '../../core/device-info';
-import { CurrentDevice, Device } from '../../core/models';
+import { CurrentDevice, Device, Reader } from '../../core/models';
 import { Modal } from '../../shared/modal';
 import { Toasts } from '../../shared/toast';
 import { AdminContext } from '../admin-context';
@@ -26,7 +26,7 @@ import { AdminContext } from '../admin-context';
     }
     <div class="card"><div class="table-responsive">
       <table class="table align-middle mb-0">
-        <thead><tr><th>Name</th><th>Location</th><th>Device</th><th>Capabilities</th><th>Last seen</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Location</th><th>Device</th><th>Capabilities</th><th>Card reader</th><th>Last seen</th><th>Status</th><th></th></tr></thead>
         <tbody>
           @for (d of devices(); track d.id) {
             <tr [class.text-secondary]="d.status !== 'active'">
@@ -38,6 +38,12 @@ import { AdminContext } from '../admin-context';
                 <span class="badge" [class]="d.payment_sdk_available ? 'text-bg-success' : 'text-bg-light'">Payment SDK</span>
                 <span class="badge ms-1" [class]="d.nfc_available ? 'text-bg-success' : 'text-bg-light'">Tap to Pay</span>
                 <span class="badge ms-1" [class]="d.printer_compatible ? 'text-bg-success' : 'text-bg-light'">Printer</span></td>
+              <td class="small">
+                @if (readersAt(d.location_id).length && d.status === 'active') {
+                  <select class="form-select form-select-sm" [ngModel]="d.default_reader_id ?? ''" (ngModelChange)="setReader(d, $event)" [attr.aria-label]="'Card reader for ' + d.name">
+                    <option value="">None</option>
+                    @for (r of readersAt(d.location_id); track r.id) { <option [value]="r.id">{{ r.label }}</option> }</select>
+                } @else { — }</td>
               <td class="small">{{ d.last_seen_at ? (d.last_seen_at | date: 'short') : '—' }}</td>
               <td><span class="badge" [class]="d.status === 'active' ? 'text-bg-success' : d.status === 'disabled' ? 'text-bg-warning' : 'text-bg-danger'">{{ d.status }}</span></td>
               <td class="text-end text-nowrap">
@@ -48,12 +54,12 @@ import { AdminContext } from '../admin-context';
                 }
               </td>
             </tr>
-          } @empty { <tr><td colspan="7" class="text-center text-secondary py-4">No devices registered yet</td></tr> }
+          } @empty { <tr><td colspan="8" class="text-center text-secondary py-4">No devices registered yet</td></tr> }
         </tbody>
       </table>
     </div></div>
-    <p class="small text-secondary mt-3">Card-present payments (Tap to Pay on iPhone/Android, certified readers) are enabled through the
-      native POS app with Stripe Terminal in the payments phase. Browsers cannot accept payment cards over NFC.</p>
+    <p class="small text-secondary mt-3">Card payments go to the terminal's card reader (Stripe smart readers, added on the Payments page).
+      Tap to Pay on iPhone/Android needs the native POS app. Web browsers cannot accept payment cards over NFC.</p>
 
     @if (reg) {
       <app-modal title="Register this device as a POS terminal" (closed)="reg = null">
@@ -78,12 +84,22 @@ export class DevicesPage implements OnInit {
   current = signal<CurrentDevice | null>(null);
   caps = detectCapabilities();
   reg: { name: string; location_id: string } | null = null;
+  readers = signal<Reader[]>([]);
+  readersAt(loc: string) { return this.readers().filter((r) => r.location_id === loc); }
+  async setReader(d: Device, readerId: string) {
+    try {
+      await this.api.admin.put(`/devices/${d.id}/default-reader`, { reader_id: readerId || null });
+      this.toasts.success(`${d.name} will use ${this.readers().find((r) => r.id === readerId)?.label ?? 'no reader'}`);
+      await this.load();
+    } catch (e) { this.toasts.error(e); }
+  }
 
   ngOnInit() { this.load(); }
 
   async load() {
     try {
       this.devices.set(await this.api.admin.get<Device[]>('/devices'));
+      this.readers.set(await this.api.admin.get<Reader[]>('/readers').catch(() => []));
       this.current.set(await this.api.anon.get<CurrentDevice>('/devices/current').catch((e) => {
         if (e instanceof ApiError && e.status === 401) return null; throw e;
       }));

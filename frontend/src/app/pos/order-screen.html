@@ -72,6 +72,18 @@
         @if (o.discount_cents) { <div class="d-flex text-success"><span class="me-auto">Discount <span class="text-secondary">({{ o.discount_reason }})</span></span><span>−{{ o.discount_cents | money }}</span></div> }
         @for (t of o.taxes; track t.name) { <div class="d-flex text-secondary"><span class="me-auto">{{ t.name }} {{ +t.rate_percent }}%</span><span>{{ t.amount_cents | money }}</span></div> }
         <div class="d-flex fs-5 fw-bold mt-1"><span class="me-auto">Total</span><span>{{ o.total_cents | money }}</span></div>
+        @for (p of settled(); track p.id) {
+          <div class="d-flex align-items-center text-success" data-test="payment-line">
+            <span class="me-auto">{{ paymentLabel(p) }} @if (p.split_label) { <span class="text-secondary">· {{ p.split_label }}</span> }
+              @if (p.tip_cents) { <span class="text-secondary">· tip {{ p.tip_cents | money }}</span> }
+              @if (p.refunded_cents) { <span class="text-danger">· refunded {{ p.refunded_cents | money }}</span> }</span>
+            <span>−{{ p.amount_cents | money }}</span>
+            @if (refundable(p) > 0) { <button class="btn btn-link btn-sm py-0 pe-0 text-danger" (click)="openRefund(p)">Refund</button> }
+          </div>
+        }
+        @if (o.paid_cents || o.balance_due_cents !== o.total_cents) {
+          <div class="d-flex fw-bold"><span class="me-auto">Balance due</span><span data-test="balance-due">{{ o.balance_due_cents | money }}</span></div>
+        }
       </div>
       <div class="actions p-2 border-top d-grid gap-2">
         @if (editable()) {
@@ -86,10 +98,14 @@
           @if (o.balance_due_cents === 0 && !pendingCount() && o.items.length) {
             <button class="btn btn-primary btn-lg" (click)="close()"><i class="bi bi-check2-circle me-1"></i>Close order</button>
           } @else if (o.balance_due_cents > 0) {
-            <div class="small text-secondary text-center">Balance due {{ o.balance_due_cents | money }} · payment collection is enabled in the payments release</div>
+            <button class="btn btn-primary btn-lg" [disabled]="busy()" (click)="pay()" data-test="pay">
+              <i class="bi bi-credit-card me-1"></i>Pay {{ o.balance_due_cents | money }}</button>
           }
         } @else {
-          <button class="btn btn-outline-secondary btn-lg" (click)="done()">Done</button>
+          <div class="d-grid gap-2" style="grid-template-columns: 1fr 1fr">
+            <button class="btn btn-outline-secondary btn-lg" (click)="showReceipt(o.id)"><i class="bi bi-printer me-1"></i>Receipt</button>
+            <button class="btn btn-outline-secondary btn-lg" (click)="done()">Done</button>
+          </div>
         }
       </div>
     }
@@ -169,6 +185,24 @@
       <div footer><button class="btn btn-secondary" (click)="dialog.set(null)">Cancel</button></div>
     </app-modal>
   }
+  @case ('refund') {
+    <app-modal title="Refund" (closed)="dialog.set(null)">
+      @if (refund.payment; as p) {
+        <p class="mb-2">{{ paymentLabel(p) }} · paid {{ p.amount_cents + p.tip_cents | money }}
+          @if (p.refunded_cents) { · already refunded {{ p.refunded_cents | money }} }</p>
+        @if (p.card_network === 'interac') { <div class="alert alert-info small py-2">Interac refunds need the customer's card: they tap it on the reader.</div> }
+        <div class="row g-3">
+          <div class="col-4"><label class="form-label" for="ra">Amount ($)</label>
+            <input id="ra" class="form-control form-control-lg" type="number" min="0.01" step="0.01" [max]="refundable(p) / 100" [(ngModel)]="refund.amount" name="ra"></div>
+          <div class="col-8"><label class="form-label" for="rr">Reason</label>
+            <input id="rr" class="form-control form-control-lg" [(ngModel)]="refund.reason" name="rr" list="refund-reasons">
+            <datalist id="refund-reasons">@for (r of refundReasons; track r) { <option [value]="r"></option> }</datalist></div>
+        </div>
+      }
+      <div footer><button class="btn btn-secondary" (click)="dialog.set(null)">Cancel</button>
+        <button class="btn btn-danger" [disabled]="!refund.reason || !(refund.amount > 0) || refund.amount * 100 > refundable(refund.payment!) + 0.5" (click)="doRefund()">Refund</button></div>
+    </app-modal>
+  }
   @case ('void') {
     <app-modal title="Void entire order" (closed)="dialog.set(null)">
       <p>All items will be voided and the order cancelled. Choose a reason:</p>
@@ -178,6 +212,10 @@
         <button class="btn btn-danger" [disabled]="!voidReason" (click)="voidOrder()">Void order</button></div>
     </app-modal>
   }
+}
+
+@if (checkout() && order(); as o) {
+  <app-checkout-dialog [order]="o" (changed)="onPaid($event)" (closed)="checkout.set(false)" (finished)="checkoutFinished()" (receipt)="showReceipt($event)" />
 }
 
 @if (approval(); as a) {

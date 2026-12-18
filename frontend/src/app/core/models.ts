@@ -47,7 +47,7 @@ export interface Capabilities {
 }
 export interface Device extends Capabilities {
   id: Uuid; name: string; location_id: Uuid; role: 'pos' | 'kds'; status: 'active' | 'disabled' | 'revoked';
-  last_seen_at: string | null; registered_by_employee_id: Uuid | null; created_at: string;
+  default_reader_id?: Uuid | null; last_seen_at: string | null; registered_by_employee_id: Uuid | null; created_at: string;
 }
 export interface CurrentDevice { device: Device; location_name: string; restaurant_name: string; tenant_id: Uuid; }
 
@@ -100,14 +100,15 @@ export interface Order {
   payment_status: string; table_id: Uuid | null; server_employee_id: Uuid | null; created_by_employee_id: Uuid | null;
   customer_name: string | null; customer_phone: string | null; guest_count: number | null; notes: string | null;
   discount_type: 'percent' | 'amount' | null; discount_value: string | null; discount_reason: string | null;
-  subtotal_cents: number; discount_cents: number; tax_cents: number; total_cents: number; paid_cents: number; balance_due_cents: number;
+  subtotal_cents: number; discount_cents: number; tax_cents: number; total_cents: number; paid_cents: number; tip_cents: number;
+  refunded_cents: number; balance_due_cents: number;
   opened_at: string; closed_at: string | null; voided_at: string | null; void_reason: string | null; version: number; updated_at: string;
   items: OrderItem[]; taxes: { tax_rate_id: Uuid | null; name: string; rate_percent: string; taxable_cents: number; amount_cents: number }[];
 }
 export interface OrderSummary {
   id: Uuid; location_id: Uuid; order_number: number; channel: OrderChannel; status: OrderStatus; payment_status: string;
   table_id: Uuid | null; server_employee_id: Uuid | null; customer_name: string | null; guest_count: number | null;
-  total_cents: number; item_count: number; opened_at: string; closed_at: string | null; updated_at: string;
+  total_cents: number; paid_cents: number; tip_cents: number; item_count: number; opened_at: string; closed_at: string | null; updated_at: string;
 }
 export interface Page<T> { items: T[]; total: number; }
 export interface AuditEntry { id: Uuid; actor_employee_id: Uuid | null; actor_device_id: Uuid | null; location_id: Uuid | null; action: string; entity_type: string | null; entity_id: Uuid | null; data: Record<string, unknown> | null; ip_address: string | null; created_at: string; }
@@ -117,3 +118,65 @@ export const PROVINCES: Record<string, string> = {
   NS: 'Nova Scotia', NT: 'Northwest Territories', NU: 'Nunavut', ON: 'Ontario', PE: 'Prince Edward Island',
   QC: 'Quebec', SK: 'Saskatchewan', YT: 'Yukon',
 };
+
+// ---------- payments (Phase 2) ----------
+export type PaymentMethod = 'cash' | 'card_present' | 'card_online';
+export type PaymentState = 'pending' | 'processing' | 'succeeded' | 'failed' | 'canceled';
+export interface Refund {
+  id: Uuid; payment_id: Uuid; amount_cents: number; state: 'pending' | 'succeeded' | 'failed' | 'canceled'; reason: string;
+  provider_ref: string | null; failure_code: string | null; failure_message: string | null; employee_id: Uuid | null;
+  approved_by_employee_id: Uuid | null; created_at: string; succeeded_at: string | null;
+}
+export interface Payment {
+  id: Uuid; order_id: Uuid; location_id: Uuid; method: PaymentMethod; state: PaymentState; currency: string;
+  amount_cents: number; tip_cents: number; refunded_cents: number; tendered_cents: number | null; change_cents: number | null;
+  split_label: string | null; provider: string | null; provider_ref: string | null; reader_id: Uuid | null; livemode: boolean | null;
+  failure_code: string | null; failure_message: string | null; card_brand: string | null; card_last4: string | null;
+  card_funding: string | null; card_network: string | null; wallet: string | null; entry_mode: string | null;
+  employee_id: Uuid | null; device_id: Uuid | null; created_at: string; succeeded_at: string | null; refunds: Refund[];
+}
+export interface Transaction extends Payment { order_number: number; employee_name: string | null; }
+export interface TransactionPage { items: Transaction[]; total: number; totals: { amount_cents: number; tip_cents: number; refunded_cents: number }; }
+export interface PaymentResult { payment: Payment; order: Order; refund?: Refund; }
+export interface Reader {
+  id: Uuid; location_id: Uuid; provider_reader_id: string; label: string; device_type: string | null; serial_number: string | null;
+  status: 'online' | 'offline' | 'unknown'; is_simulated: boolean; is_active: boolean; last_seen_at: string | null; synced_at: string | null;
+}
+export interface PosPaymentConfig {
+  cash_enabled: boolean; card_enabled: boolean; card_unavailable_reason: string | null; tips_enabled: boolean;
+  tip_percentages: number[]; tip_custom_allowed: boolean; test_mode: boolean; readers: Reader[]; default_reader_id: Uuid | null;
+  can_refund: boolean;
+}
+export interface MerchantAccount {
+  id: Uuid; restaurant_id: Uuid; provider: string; provider_account_id: string; livemode: boolean;
+  status: 'onboarding' | 'restricted' | 'active' | 'disabled'; charges_enabled: boolean; payouts_enabled: boolean;
+  details_submitted: boolean; requirements_due: string[]; disabled_reason: string | null; platform_fee_bps: number;
+  platform_fee_fixed_cents: number; synced_at: string | null;
+}
+export interface PaymentsStatus { card_provider_configured: boolean; test_mode: boolean; merchant_account: MerchantAccount | null; }
+export interface PaymentSettings {
+  location_id: Uuid; cash_enabled: boolean; card_enabled: boolean; tips_enabled: boolean; tip_percentages: number[];
+  tip_custom_allowed: boolean; receipt_header: string | null; receipt_footer: string | null;
+}
+export interface SplitShare { label: string; amount_cents: number; item_ids: Uuid[]; }
+export interface PaymentEventEntry { kind: string; state_from: string | null; state_to: string | null; amount_cents: number | null; source: string; employee_id: Uuid | null; data: Record<string, unknown> | null; created_at: string; }
+export interface Receipt {
+  business: { name: string; legal_name: string | null; gst_hst_number: string | null; qst_number: string | null; phone: string | null; address: string[] };
+  header: string | null; footer: string | null;
+  order: { id: Uuid; number: number; channel: OrderChannel; status: OrderStatus; opened_at: string; closed_at: string | null; guest_count: number | null; table_id: Uuid | null };
+  items: { name: string; variant_name: string | null; quantity: number; modifiers: string[]; line_total_cents: number }[];
+  subtotal_cents: number; discount_cents: number; discount_reason: string | null;
+  taxes: { name: string; rate_percent: string; amount_cents: number }[];
+  total_cents: number; tip_cents: number; paid_cents: number; refunded_cents: number; balance_due_cents: number;
+  payments: { method: PaymentMethod; amount_cents: number; tip_cents: number; tendered_cents: number | null; change_cents: number | null;
+    card_brand: string | null; card_last4: string | null; card_network: string | null; wallet: string | null; entry_mode: string | null;
+    receipt: Record<string, string> | null; refunded_cents: number; split_label: string | null; at: string }[];
+}
+
+export function paymentLabel(p: { method: PaymentMethod; card_brand: string | null; card_last4: string | null; card_network?: string | null; wallet?: string | null }): string {
+  if (p.method === 'cash') return 'Cash';
+  const brand = p.card_network === 'interac' ? 'Interac' : (p.card_brand ?? 'Card');
+  const nice = brand.charAt(0).toUpperCase() + brand.slice(1);
+  const wallet = p.wallet ? ` (${p.wallet.replace('_', ' ')})` : '';
+  return p.card_last4 ? `${nice} •••• ${p.card_last4}${wallet}` : `${nice}${wallet}`;
+}

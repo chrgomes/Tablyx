@@ -81,8 +81,10 @@ All ordering channels go through `modules/orders/service.py`, so pricing and rul
 * **Lifecycle:** `open ⇄ held → closed | voided`. Items go `pending → sent → (voided)`. Pending items can
   be edited freely. Sent items can only be voided, with a reason and permission.
 * **Tables:** occupancy is derived from open orders and never stored, so it cannot drift.
-* **Payments:** Phase 1 has no payment capture. `paid_cents` and `payment_status` exist, but an order
-  closes only when nothing is owed (for example, fully comped).
+* **Payments:** `paid_cents`, `tip_cents`, `refunded_cents` and `payment_status` are derived by the payment
+  module from succeeded payments; nothing else writes them. An order closes by itself once it is fully paid
+  and nothing is waiting to be sent. Discounts or voids that would bring the total below what was paid are
+  refused (`total_below_paid`): refund first.
 
 ## Canadian tax
 
@@ -99,19 +101,51 @@ Owners or their accountants confirm or edit the rates in the back office. Rules 
 are documented but not automated yet, for example Ontario's point-of-sale rebate on prepared food of
 $4 or less.
 
-## Payments (prepared, not implemented)
+## Payments (Phase 2)
 
-`modules/payments/provider.py` defines the provider interface (card-present intent, online intent,
-capture, cancel, refund, retrieve, webhook verification), and its docstring records the Phase 2 rules:
+**Merchant model: Stripe Connect, direct charges.** Each restaurant has its own connected Stripe account
+(full Stripe Dashboard, Stripe-collected verification). The restaurant is the merchant of record. Card sales
+settle straight to its bank account, and it pays Stripe's fees. The platform never holds restaurant funds.
+An optional platform fee per card payment (`platform_fee_bps` + `platform_fee_fixed_cents` on the merchant
+account) is taken as a Stripe application fee. It is set by the platform, never by the tenant, and refunds
+return it proportionally. Onboarding uses Stripe-hosted account links, so identity and bank details never
+reach this system.
 
-* No card data ever reaches our systems.
-* Only provider responses or signed webhooks mark a payment as succeeded.
-* Every provider call carries an idempotency key.
-* Payment records are append-only.
-* Each restaurant has its own Stripe Connect account, set up after legal review.
+**Card-present: Stripe Terminal smart readers, server-driven.** The backend creates a PaymentIntent on the
+restaurant's account (`card_present` + `interac_present`, automatic capture) and tells the reader to collect
+it. The POS never handles card data. It polls `POST /payments/{id}/sync`, which asks Stripe for the
+payment's real state (PaymentIntent and reader action). Signed webhooks do the same server-side. Tap to Pay
+on iPhone and Android needs the native apps (a later step, run on real devices). Browser NFC cannot accept
+cards and is not used.
 
-Browser NFC cannot accept cards. Tap to Pay and readers come through native shells running the Stripe
-Terminal SDK. Devices already record their payment, NFC, reader and printer capabilities for that.
+**Rules**
+* A card payment succeeds only when Stripe says so. Webhook payloads are treated as hints, and the object is
+  re-read from Stripe before anything changes. Cash is recorded by staff at once.
+* Every provider call carries an idempotency key derived from our record id (`pay-{id}-intent`,
+  `ref-{id}`), and terminals send `client_payment_id` / `client_refund_id`, so retries never double-charge.
+* A payment row is one attempt. Declined, failed or cancelled attempts stay on record, and a retry is a
+  new payment. Every state change writes a `payment_events` row. The runtime database role may only
+  INSERT and SELECT that table, and may not delete payments or refunds.
+* The reader is reserved while a payment is in flight, and in-flight amounts count against the balance, so
+  an order cannot be over-collected. A payment the reader drops or the customer abandons is failed or
+  cancelled (`card_payment_timeout_seconds`).
+* Refunds need `payments.refund` or a manager PIN. Interac debit refunds must be done in person, so they
+  run on a reader with the customer's card (`refund_payment`). Other cards are refunded through the API.
+  A refund reduces the bill part of a payment first, then its tip.
+* Tips are chosen on the POS screen (presets per location plus custom) and charged with the payment.
+* Split bills are quotes (`POST /orders/{id}/split`): even shares, per seat (each seat's items with their
+  share of discount and tax, evened so they add up exactly), or selected items. Each share is then paid as
+  a normal payment.
+* Receipts carry the GST/HST (and QST) registration numbers, and for cards the EMV fields Stripe returns:
+  application name, AID, authorization code and entry mode.
+* Webhooks (`POST /webhooks/stripe`, a Connect endpoint) are de-duplicated in `webhook_events`, which holds
+  ids and types only. A SECURITY DEFINER function `payments_resolve_tenant` maps a Stripe object id to its
+  tenant, and the work then runs under that tenant's RLS context.
+* No Stripe key configured means card payments are unavailable, with a clear reason. Nothing is simulated.
+  In test mode, Stripe's own simulated reader (`simulated-wpe`) and test cards can be used from the POS.
+
+**Reconciliation.** `POST /payments/reconcile` re-checks every in-flight card payment and pending refund at
+a location with Stripe. Payout-level settlement reports come with reporting (Phase 7).
 
 ## Audit
 

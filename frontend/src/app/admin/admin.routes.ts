@@ -14,6 +14,8 @@ export const ADMIN_ROUTES: Routes = [{
     { path: 'modifiers', loadComponent: () => import('./pages/modifiers').then((m) => m.ModifiersPage) },
     { path: 'tables', loadComponent: () => import('./pages/tables').then((m) => m.TablesPage) },
     { path: 'orders', loadComponent: () => import('./pages/orders').then((m) => m.OrdersPage) },
+    { path: 'payments', loadComponent: () => import('./pages/payments').then((m) => m.PaymentsPage) },
+    { path: 'transactions', loadComponent: () => import('./pages/transactions').then((m) => m.TransactionsPage) },
     { path: 'audit', loadComponent: () => import('./pages/audit').then((m) => m.AuditPage) },
   ],
 }];

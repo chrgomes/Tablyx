@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Restaurant POS Platform API",
-  "version": "0.1.0"
+  "version": "0.2.0"
  },
  "paths": {
   "/api/v1/auth/register": {
@@ -3996,7 +3996,7 @@
      "orders"
     ],
     "summary": "Close Order",
-    "description": "Close a fully settled order. Payment capture arrives in Phase 2, so in Phase 1 only\norders with nothing to pay (e.g. fully discounted) can be closed.",
+    "description": "Close a fully settled order. Orders close by themselves when a payment settles them and\nnothing is waiting to be sent; this closes the rest (e.g. paid before the last items were sent,\nor nothing to pay).",
     "operationId": "close_order_api_v1_orders__order_id__close_post",
     "parameters": [
      {
@@ -4053,6 +4053,1261 @@
          },
          "type": "array",
          "title": "Response Pos Staff Api V1 Pos Staff Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/restaurants/{restaurant_id}/payments-status": {
+   "get": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Payments Status",
+    "operationId": "payments_status_api_v1_restaurants__restaurant_id__payments_status_get",
+    "parameters": [
+     {
+      "name": "restaurant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Restaurant Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentsStatusOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/restaurants/{restaurant_id}/merchant-account": {
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Create Merchant Account",
+    "description": "Create the restaurant's own Stripe account (connected account, direct charges).",
+    "operationId": "create_merchant_account_api_v1_restaurants__restaurant_id__merchant_account_post",
+    "parameters": [
+     {
+      "name": "restaurant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Restaurant Id"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MerchantAccountOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/restaurants/{restaurant_id}/merchant-account/onboarding-link": {
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Onboarding Link",
+    "description": "A short-lived Stripe-hosted onboarding link: identity and bank details go to Stripe, not us.",
+    "operationId": "onboarding_link_api_v1_restaurants__restaurant_id__merchant_account_onboarding_link_post",
+    "parameters": [
+     {
+      "name": "restaurant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Restaurant Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LinkOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/restaurants/{restaurant_id}/merchant-account/sync": {
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Sync Merchant Account",
+    "operationId": "sync_merchant_account_api_v1_restaurants__restaurant_id__merchant_account_sync_post",
+    "parameters": [
+     {
+      "name": "restaurant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Restaurant Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MerchantAccountOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/locations/{location_id}/payment-settings": {
+   "get": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Get Payment Settings",
+    "operationId": "get_payment_settings_api_v1_locations__location_id__payment_settings_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentSettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Patch Payment Settings",
+    "operationId": "patch_payment_settings_api_v1_locations__location_id__payment_settings_patch",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaymentSettingsIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentSettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/readers": {
+   "get": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "List Readers",
+    "operationId": "list_readers_api_v1_readers_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ReaderOut"
+         },
+         "title": "Response List Readers Api V1 Readers Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Register Reader",
+    "description": "Register a smart reader with the pairing code it shows on screen. In test mode the code\n``simulated-wpe`` (or ``simulated-s700``) registers Stripe's simulated reader.",
+    "operationId": "register_reader_api_v1_readers_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReaderCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReaderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/readers/{reader_id}": {
+   "patch": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Patch Reader",
+    "operationId": "patch_reader_api_v1_readers__reader_id__patch",
+    "parameters": [
+     {
+      "name": "reader_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Reader Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReaderPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReaderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Delete Reader",
+    "operationId": "delete_reader_api_v1_readers__reader_id__delete",
+    "parameters": [
+     {
+      "name": "reader_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Reader Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/readers/{reader_id}/sync": {
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Sync Reader",
+    "operationId": "sync_reader_api_v1_readers__reader_id__sync_post",
+    "parameters": [
+     {
+      "name": "reader_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Reader Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReaderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{device_id}/default-reader": {
+   "put": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Set Default Reader",
+    "operationId": "set_default_reader_api_v1_devices__device_id__default_reader_put",
+    "parameters": [
+     {
+      "name": "device_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Device Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DefaultReaderIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/pos/payments/config": {
+   "get": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Pos Payment Config",
+    "description": "What this terminal can accept right now, and why not if it cannot take cards.",
+    "operationId": "pos_payment_config_api_v1_pos_payments_config_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/orders/{order_id}/payments": {
+   "get": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Order Payments",
+    "operationId": "order_payments_api_v1_orders__order_id__payments_get",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/PaymentOut"
+         },
+         "title": "Response Order Payments Api V1 Orders  Order Id  Payments Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Take Payment",
+    "description": "Cash is recorded immediately. Card payments are sent to the reader and stay ``pending``\nuntil the provider confirms them; follow them with ``POST /payments/{id}/sync``.",
+    "operationId": "take_payment_api_v1_orders__order_id__payments_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaymentCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/orders/{order_id}/split": {
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Split Order",
+    "operationId": "split_order_api_v1_orders__order_id__split_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SplitIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SplitOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/payments/{payment_id}/sync": {
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Sync Payment",
+    "description": "Ask the provider for the payment's real state (the terminal polls this while waiting).",
+    "operationId": "sync_payment_api_v1_payments__payment_id__sync_post",
+    "parameters": [
+     {
+      "name": "payment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Payment Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/payments/{payment_id}/cancel": {
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Cancel Payment",
+    "operationId": "cancel_payment_api_v1_payments__payment_id__cancel_post",
+    "parameters": [
+     {
+      "name": "payment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Payment Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/payments/{payment_id}/simulate": {
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Simulate Card",
+    "description": "Test mode only: present one of Stripe's test cards to Stripe's simulated reader.",
+    "operationId": "simulate_card_api_v1_payments__payment_id__simulate_post",
+    "parameters": [
+     {
+      "name": "payment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Payment Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SimulateIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/payments/{payment_id}/refunds": {
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Refund Payment",
+    "operationId": "refund_payment_api_v1_payments__payment_id__refunds_post",
+    "parameters": [
+     {
+      "name": "payment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Payment Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RefundCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/refunds/{refund_id}/sync": {
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Sync Refund",
+    "operationId": "sync_refund_api_v1_refunds__refund_id__sync_post",
+    "parameters": [
+     {
+      "name": "refund_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Refund Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/payments": {
+   "get": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "List Payments",
+    "operationId": "list_payments_api_v1_payments_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Since"
+      }
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Until"
+      }
+     },
+     {
+      "name": "method",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/PaymentMethod"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Method"
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/PaymentState"
+       },
+       "default": [],
+       "title": "State"
+      }
+     },
+     {
+      "name": "order_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Order Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TransactionPage"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/payments/{payment_id}": {
+   "get": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Get Payment",
+    "operationId": "get_payment_api_v1_payments__payment_id__get",
+    "parameters": [
+     {
+      "name": "payment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Payment Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TransactionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/payments/{payment_id}/events": {
+   "get": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Payment Events",
+    "operationId": "payment_events_api_v1_payments__payment_id__events_get",
+    "parameters": [
+     {
+      "name": "payment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Payment Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/payments/reconcile": {
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Reconcile",
+    "description": "Re-check in-flight card payments and pending refunds at a location with the provider.",
+    "operationId": "reconcile_api_v1_payments_reconcile_post",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/orders/{order_id}/receipt": {
+   "get": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Order Receipt",
+    "operationId": "order_receipt_api_v1_orders__order_id__receipt_get",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
         }
        }
       }
@@ -4820,6 +6075,27 @@
     ],
     "title": "CurrentDeviceOut"
    },
+   "DefaultReaderIn": {
+    "properties": {
+     "reader_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reader Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reader_id"
+    ],
+    "title": "DefaultReaderIn"
+   },
    "DeviceCategory": {
     "type": "string",
     "enum": [
@@ -4963,6 +6239,18 @@
      },
      "status": {
       "$ref": "#/components/schemas/DeviceStatus"
+     },
+     "default_reader_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Reader Id"
      },
      "last_seen_at": {
       "anyOf": [
@@ -5880,6 +7168,19 @@
     ],
     "title": "LayoutItem"
    },
+   "LinkOut": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url"
+    ],
+    "title": "LinkOut"
+   },
    "LocationIn": {
     "properties": {
      "address_line1": {
@@ -6615,6 +7916,113 @@
     "type": "object",
     "title": "MenuPatch"
    },
+   "MerchantAccountOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "restaurant_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Restaurant Id"
+     },
+     "provider": {
+      "type": "string",
+      "title": "Provider"
+     },
+     "provider_account_id": {
+      "type": "string",
+      "title": "Provider Account Id"
+     },
+     "livemode": {
+      "type": "boolean",
+      "title": "Livemode"
+     },
+     "status": {
+      "$ref": "#/components/schemas/MerchantStatus"
+     },
+     "charges_enabled": {
+      "type": "boolean",
+      "title": "Charges Enabled"
+     },
+     "payouts_enabled": {
+      "type": "boolean",
+      "title": "Payouts Enabled"
+     },
+     "details_submitted": {
+      "type": "boolean",
+      "title": "Details Submitted"
+     },
+     "requirements_due": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Requirements Due"
+     },
+     "disabled_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disabled Reason"
+     },
+     "platform_fee_bps": {
+      "type": "integer",
+      "title": "Platform Fee Bps"
+     },
+     "platform_fee_fixed_cents": {
+      "type": "integer",
+      "title": "Platform Fee Fixed Cents"
+     },
+     "synced_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Synced At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "restaurant_id",
+     "provider",
+     "provider_account_id",
+     "livemode",
+     "status",
+     "charges_enabled",
+     "payouts_enabled",
+     "details_submitted",
+     "requirements_due",
+     "disabled_reason",
+     "platform_fee_bps",
+     "platform_fee_fixed_cents",
+     "synced_at"
+    ],
+    "title": "MerchantAccountOut"
+   },
+   "MerchantStatus": {
+    "type": "string",
+    "enum": [
+     "onboarding",
+     "restricted",
+     "active",
+     "disabled"
+    ],
+    "title": "MerchantStatus"
+   },
    "ModifierGroupIn": {
     "properties": {
      "restaurant_id": {
@@ -7316,6 +8724,14 @@
       "type": "integer",
       "title": "Paid Cents"
      },
+     "tip_cents": {
+      "type": "integer",
+      "title": "Tip Cents"
+     },
+     "refunded_cents": {
+      "type": "integer",
+      "title": "Refunded Cents"
+     },
      "balance_due_cents": {
       "type": "integer",
       "title": "Balance Due Cents"
@@ -7409,6 +8825,8 @@
      "tax_cents",
      "total_cents",
      "paid_cents",
+     "tip_cents",
+     "refunded_cents",
      "balance_due_cents",
      "opened_at",
      "closed_at",
@@ -7594,6 +9012,14 @@
       "type": "integer",
       "title": "Total Cents"
      },
+     "paid_cents": {
+      "type": "integer",
+      "title": "Paid Cents"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "title": "Tip Cents"
+     },
      "item_count": {
       "type": "integer",
       "title": "Item Count",
@@ -7635,11 +9061,551 @@
      "customer_name",
      "guest_count",
      "total_cents",
+     "paid_cents",
+     "tip_cents",
      "opened_at",
      "closed_at",
      "updated_at"
     ],
     "title": "OrderSummaryOut"
+   },
+   "PaymentCreate": {
+    "properties": {
+     "client_payment_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 8,
+      "title": "Client Payment Id"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "cash",
+       "card_present"
+      ],
+      "title": "Method"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "maximum": 10000000.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Amount Cents"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "maximum": 10000000.0,
+      "minimum": 0.0,
+      "title": "Tip Cents",
+      "default": 0
+     },
+     "tendered_cents": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 10000000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tendered Cents"
+     },
+     "reader_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reader Id"
+     },
+     "split_label": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 60
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Split Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_payment_id",
+     "method",
+     "amount_cents"
+    ],
+    "title": "PaymentCreate"
+   },
+   "PaymentMethod": {
+    "type": "string",
+    "enum": [
+     "cash",
+     "card_present",
+     "card_online"
+    ],
+    "title": "PaymentMethod"
+   },
+   "PaymentOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "method": {
+      "$ref": "#/components/schemas/PaymentMethod"
+     },
+     "state": {
+      "$ref": "#/components/schemas/PaymentState"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "title": "Amount Cents"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "title": "Tip Cents"
+     },
+     "refunded_cents": {
+      "type": "integer",
+      "title": "Refunded Cents"
+     },
+     "tendered_cents": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tendered Cents"
+     },
+     "change_cents": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Cents"
+     },
+     "split_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Split Label"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "provider_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider Ref"
+     },
+     "reader_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reader Id"
+     },
+     "livemode": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Livemode"
+     },
+     "failure_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failure Code"
+     },
+     "failure_message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failure Message"
+     },
+     "card_brand": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Brand"
+     },
+     "card_last4": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Last4"
+     },
+     "card_funding": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Funding"
+     },
+     "card_network": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Network"
+     },
+     "wallet": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wallet"
+     },
+     "entry_mode": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entry Mode"
+     },
+     "employee_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Employee Id"
+     },
+     "device_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Device Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "succeeded_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Succeeded At"
+     },
+     "refunds": {
+      "items": {
+       "$ref": "#/components/schemas/RefundOut"
+      },
+      "type": "array",
+      "title": "Refunds"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "order_id",
+     "location_id",
+     "method",
+     "state",
+     "currency",
+     "amount_cents",
+     "tip_cents",
+     "refunded_cents",
+     "tendered_cents",
+     "change_cents",
+     "split_label",
+     "provider",
+     "provider_ref",
+     "reader_id",
+     "livemode",
+     "failure_code",
+     "failure_message",
+     "card_brand",
+     "card_last4",
+     "card_funding",
+     "card_network",
+     "wallet",
+     "entry_mode",
+     "employee_id",
+     "device_id",
+     "created_at",
+     "succeeded_at",
+     "refunds"
+    ],
+    "title": "PaymentOut"
+   },
+   "PaymentSettingsIn": {
+    "properties": {
+     "cash_enabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cash Enabled"
+     },
+     "card_enabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Enabled"
+     },
+     "tips_enabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tips Enabled"
+     },
+     "tip_percentages": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array",
+        "maxItems": 4
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tip Percentages"
+     },
+     "tip_custom_allowed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tip Custom Allowed"
+     },
+     "receipt_header": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Receipt Header"
+     },
+     "receipt_footer": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Receipt Footer"
+     }
+    },
+    "type": "object",
+    "title": "PaymentSettingsIn"
+   },
+   "PaymentSettingsOut": {
+    "properties": {
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "cash_enabled": {
+      "type": "boolean",
+      "title": "Cash Enabled"
+     },
+     "card_enabled": {
+      "type": "boolean",
+      "title": "Card Enabled"
+     },
+     "tips_enabled": {
+      "type": "boolean",
+      "title": "Tips Enabled"
+     },
+     "tip_percentages": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Tip Percentages"
+     },
+     "tip_custom_allowed": {
+      "type": "boolean",
+      "title": "Tip Custom Allowed"
+     },
+     "receipt_header": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Receipt Header"
+     },
+     "receipt_footer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Receipt Footer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "location_id",
+     "cash_enabled",
+     "card_enabled",
+     "tips_enabled",
+     "tip_percentages",
+     "tip_custom_allowed",
+     "receipt_header",
+     "receipt_footer"
+    ],
+    "title": "PaymentSettingsOut"
+   },
+   "PaymentState": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "processing",
+     "succeeded",
+     "failed",
+     "canceled"
+    ],
+    "title": "PaymentState"
    },
    "PaymentStatus": {
     "type": "string",
@@ -7651,6 +9617,36 @@
      "partially_refunded"
     ],
     "title": "PaymentStatus"
+   },
+   "PaymentsStatusOut": {
+    "properties": {
+     "card_provider_configured": {
+      "type": "boolean",
+      "title": "Card Provider Configured"
+     },
+     "test_mode": {
+      "type": "boolean",
+      "title": "Test Mode"
+     },
+     "merchant_account": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MerchantAccountOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "card_provider_configured",
+     "test_mode",
+     "merchant_account"
+    ],
+    "title": "PaymentsStatusOut",
+    "description": "What the admin and terminal need to know about card acceptance."
    },
    "PermissionOut": {
     "properties": {
@@ -8260,6 +10256,332 @@
     },
     "type": "object",
     "title": "ProductPatch"
+   },
+   "ReaderCreate": {
+    "properties": {
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "registration_code": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 3,
+      "title": "Registration Code"
+     },
+     "label": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "location_id",
+     "registration_code",
+     "label"
+    ],
+    "title": "ReaderCreate"
+   },
+   "ReaderOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "provider_reader_id": {
+      "type": "string",
+      "title": "Provider Reader Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "device_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Device Type"
+     },
+     "serial_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Serial Number"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ReaderStatus"
+     },
+     "is_simulated": {
+      "type": "boolean",
+      "title": "Is Simulated"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "last_seen_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Seen At"
+     },
+     "synced_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Synced At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "location_id",
+     "provider_reader_id",
+     "label",
+     "device_type",
+     "serial_number",
+     "status",
+     "is_simulated",
+     "is_active",
+     "last_seen_at",
+     "synced_at"
+    ],
+    "title": "ReaderOut"
+   },
+   "ReaderPatch": {
+    "properties": {
+     "label": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     }
+    },
+    "type": "object",
+    "title": "ReaderPatch"
+   },
+   "ReaderStatus": {
+    "type": "string",
+    "enum": [
+     "online",
+     "offline",
+     "unknown"
+    ],
+    "title": "ReaderStatus"
+   },
+   "RefundCreate": {
+    "properties": {
+     "client_refund_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 8,
+      "title": "Client Refund Id"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "maximum": 10000000.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Amount Cents"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Reason"
+     },
+     "reader_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reader Id"
+     },
+     "approval": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Approval"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_refund_id",
+     "amount_cents",
+     "reason"
+    ],
+    "title": "RefundCreate"
+   },
+   "RefundOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "payment_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Payment Id"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "title": "Amount Cents"
+     },
+     "state": {
+      "$ref": "#/components/schemas/RefundState"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "provider_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider Ref"
+     },
+     "failure_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failure Code"
+     },
+     "failure_message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failure Message"
+     },
+     "employee_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Employee Id"
+     },
+     "approved_by_employee_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approved By Employee Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "succeeded_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Succeeded At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "payment_id",
+     "amount_cents",
+     "state",
+     "reason",
+     "provider_ref",
+     "failure_code",
+     "failure_message",
+     "employee_id",
+     "approved_by_employee_id",
+     "created_at",
+     "succeeded_at"
+    ],
+    "title": "RefundOut"
+   },
+   "RefundState": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "succeeded",
+     "failed",
+     "canceled"
+    ],
+    "title": "RefundState"
    },
    "RegisterDeviceIn": {
     "properties": {
@@ -8879,6 +11201,113 @@
     },
     "type": "object",
     "title": "RolePatch"
+   },
+   "SimulateIn": {
+    "properties": {
+     "card": {
+      "type": "string",
+      "enum": [
+       "visa",
+       "mastercard",
+       "declined",
+       "insufficient_funds",
+       "interac"
+      ],
+      "title": "Card",
+      "default": "visa"
+     }
+    },
+    "type": "object",
+    "title": "SimulateIn"
+   },
+   "SplitIn": {
+    "properties": {
+     "mode": {
+      "type": "string",
+      "enum": [
+       "even",
+       "items",
+       "seats"
+      ],
+      "title": "Mode"
+     },
+     "ways": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 50.0,
+        "minimum": 2.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ways"
+     },
+     "item_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "maxItems": 200,
+      "title": "Item Ids",
+      "default": []
+     }
+    },
+    "type": "object",
+    "required": [
+     "mode"
+    ],
+    "title": "SplitIn"
+   },
+   "SplitOut": {
+    "properties": {
+     "balance_due_cents": {
+      "type": "integer",
+      "title": "Balance Due Cents"
+     },
+     "shares": {
+      "items": {
+       "$ref": "#/components/schemas/SplitShare"
+      },
+      "type": "array",
+      "title": "Shares"
+     }
+    },
+    "type": "object",
+    "required": [
+     "balance_due_cents",
+     "shares"
+    ],
+    "title": "SplitOut"
+   },
+   "SplitShare": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "title": "Amount Cents"
+     },
+     "item_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "Item Ids",
+      "default": []
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "amount_cents"
+    ],
+    "title": "SplitShare"
    },
    "StaffOut": {
     "properties": {
@@ -9804,6 +12233,339 @@
      "scope"
     ],
     "title": "TokenOut"
+   },
+   "TransactionOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "method": {
+      "$ref": "#/components/schemas/PaymentMethod"
+     },
+     "state": {
+      "$ref": "#/components/schemas/PaymentState"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "title": "Amount Cents"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "title": "Tip Cents"
+     },
+     "refunded_cents": {
+      "type": "integer",
+      "title": "Refunded Cents"
+     },
+     "tendered_cents": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tendered Cents"
+     },
+     "change_cents": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Cents"
+     },
+     "split_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Split Label"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "provider_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider Ref"
+     },
+     "reader_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reader Id"
+     },
+     "livemode": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Livemode"
+     },
+     "failure_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failure Code"
+     },
+     "failure_message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failure Message"
+     },
+     "card_brand": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Brand"
+     },
+     "card_last4": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Last4"
+     },
+     "card_funding": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Funding"
+     },
+     "card_network": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Network"
+     },
+     "wallet": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wallet"
+     },
+     "entry_mode": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entry Mode"
+     },
+     "employee_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Employee Id"
+     },
+     "device_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Device Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "succeeded_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Succeeded At"
+     },
+     "refunds": {
+      "items": {
+       "$ref": "#/components/schemas/RefundOut"
+      },
+      "type": "array",
+      "title": "Refunds"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number",
+      "default": 0
+     },
+     "employee_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Employee Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "order_id",
+     "location_id",
+     "method",
+     "state",
+     "currency",
+     "amount_cents",
+     "tip_cents",
+     "refunded_cents",
+     "tendered_cents",
+     "change_cents",
+     "split_label",
+     "provider",
+     "provider_ref",
+     "reader_id",
+     "livemode",
+     "failure_code",
+     "failure_message",
+     "card_brand",
+     "card_last4",
+     "card_funding",
+     "card_network",
+     "wallet",
+     "entry_mode",
+     "employee_id",
+     "device_id",
+     "created_at",
+     "succeeded_at",
+     "refunds"
+    ],
+    "title": "TransactionOut"
+   },
+   "TransactionPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/TransactionOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "totals": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Totals"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "totals"
+    ],
+    "title": "TransactionPage"
    },
    "TransferIn": {
     "properties": {
