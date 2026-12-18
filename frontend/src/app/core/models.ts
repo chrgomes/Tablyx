@@ -196,7 +196,11 @@ export interface KitchenStation {
   id: Uuid; location_id: Uuid; name: string; kind: StationKind; color: string | null; sort_order: number; is_active: boolean;
   is_default: boolean; printer_id: Uuid | null;
 }
-export interface KitchenSettings { location_id: Uuid; warn_after_minutes: number; late_after_minutes: number; board_show_names: boolean; board_clear_minutes: number; }
+export interface KitchenSettings {
+  location_id: Uuid; warn_after_minutes: number; late_after_minutes: number; board_show_names: boolean; board_clear_minutes: number;
+  /** Bump bar layout shared by all kitchen screens at the location; null: built-in default. */
+  bump_keys?: Record<string, string[]> | null; bump_keys_updated_at?: string | null; bump_keys_updated_by?: string | null;
+}
 export interface KitchenRoute { product_id: Uuid | null; category_id: Uuid | null; station_id: Uuid | null; }
 export type TicketStatus = 'new' | 'preparing' | 'done' | 'voided';
 export interface TicketItem {

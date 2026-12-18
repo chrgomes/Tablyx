@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { API_BASE } from './api';
 
-export type LiveTopic = 'kitchen' | 'orders' | 'print';
+export type LiveTopic = 'kitchen' | 'orders' | 'print' | 'config';
 
 /** Server-Sent Events from /events for this terminal's location (authenticated by the device cookie).
  *  Events say only "something changed"; pages re-read what they show. Each subscriber also gets a
@@ -33,7 +33,7 @@ export class LiveEvents {
     this.source = es;
     es.addEventListener('hello', () => (this.connected = true));
     es.onerror = () => (this.connected = false);
-    for (const topic of ['kitchen', 'orders', 'print'] as LiveTopic[]) {
+    for (const topic of ['kitchen', 'orders', 'print', 'config'] as LiveTopic[]) {
       es.addEventListener(topic, () => this.zone.run(() => this.listeners.get(topic)?.forEach((fn) => fn())));
     }
   }

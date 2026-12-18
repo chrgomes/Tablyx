@@ -139,6 +139,22 @@ const SKIP = 'none';
             </div>
             <div class="card-footer text-end"><button class="btn btn-primary" [disabled]="busy()">Save</button></div>
           </form>
+          <div class="card mt-3" style="max-width: 560px" data-test="bump-layout">
+            <div class="card-body">
+              <h2 class="h6"><i class="bi bi-keyboard me-1"></i>Bump bar layout</h2>
+              @if (s.bump_keys) {
+                <p class="small mb-2">All kitchen screens here use a <strong>shared layout</strong>, set by {{ s.bump_keys_updated_by }}
+                  on {{ s.bump_keys_updated_at | date: 'MMM d, HH:mm' }}.</p>
+              } @else {
+                <p class="small mb-2">All kitchen screens here use the <strong>default layout</strong>.</p>
+              }
+              <p class="small text-secondary mb-2">To change it, open the keyboard button on any kitchen screen, set the keys, and choose
+                <strong>Apply to all kitchen screens</strong>. A screen can still be given its own layout there.</p>
+              @if (s.bump_keys) {
+                <button class="btn btn-sm btn-outline-danger" (click)="resetKeys()" [disabled]="busy()">Reset every screen to the default layout</button>
+              }
+            </div>
+          </div>
         }
       }
     }
@@ -426,6 +442,15 @@ export class KitchenPage {
   }
 
   // ---------- settings ----------
+  async resetKeys() {
+    const s = this.settings();
+    if (!s || !confirm('Put every kitchen screen at this location back on the default bump bar layout?')) return;
+    this.busy.set(true);
+    try {
+      this.settings.set(await this.api.delete<KitchenSettings>(`/locations/${s.location_id}/kitchen-keys`));
+      this.toasts.success('Kitchen screens are back on the default layout');
+    } catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
+  }
   async saveSettings() {
     const s = this.settings();
     if (!s) return;

@@ -5820,6 +5820,66 @@
     }
    }
   },
+  "/api/v1/kds/keys": {
+   "put": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Share Keys",
+    "description": "'Apply this layout to all kitchen screens', from a kitchen screen.",
+    "operationId": "kds_share_keys_api_v1_kds_keys_put",
+    "parameters": [
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BumpKeysIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KitchenSettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/kds/tickets/{ticket_id}/reprint": {
    "post": {
     "tags": [
@@ -6380,6 +6440,102 @@
       }
      }
     },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KitchenSettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/locations/{location_id}/kitchen-keys": {
+   "put": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Put Kitchen Keys",
+    "description": "Bump bar layout for every kitchen screen at this location (a screen can still keep its own).",
+    "operationId": "put_kitchen_keys_api_v1_locations__location_id__kitchen_keys_put",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BumpKeysIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KitchenSettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Delete Kitchen Keys",
+    "description": "Back to the built-in default layout.",
+    "operationId": "delete_kitchen_keys_api_v1_locations__location_id__kitchen_keys_delete",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -8011,6 +8167,26 @@
     },
     "type": "object",
     "title": "Body_epson_api_v1_print_epson_post"
+   },
+   "BumpKeysIn": {
+    "properties": {
+     "keys": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Keys"
+     }
+    },
+    "type": "object",
+    "required": [
+     "keys"
+    ],
+    "title": "BumpKeysIn",
+    "description": "A bump bar layout: every action with its keys (physical key codes, e.g. \"Enter\", \"Shift+Tab\")."
    },
    "Capabilities": {
     "properties": {
@@ -9651,6 +9827,46 @@
       "type": "string",
       "format": "uuid",
       "title": "Location Id"
+     },
+     "bump_keys": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bump Keys"
+     },
+     "bump_keys_updated_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bump Keys Updated At"
+     },
+     "bump_keys_updated_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bump Keys Updated By"
      }
     },
     "type": "object",

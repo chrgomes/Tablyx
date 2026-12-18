@@ -170,7 +170,9 @@ runs under RLS. Job claims use `FOR UPDATE SKIP LOCKED`.
 
 **Bump bars.** Bump bars are read as keyboard input on the kitchen display (`core/bump-bar.ts`: key ids
 are physical key codes plus modifiers, so they do not depend on the keyboard language). The key layout is
-per screen, in the browser's local storage; there is no server state.
+shared per location (`kitchen_settings.bump_keys`, validated against the known actions), and a screen may keep
+its own layout in local storage until a newer shared layout arrives. Changes reach screens through a `config`
+event on the stream, which also makes screens reload stations and timers.
 
 **Printers through a terminal.** USB and Bluetooth printers (`protocol = terminal`) are attached to a POS or
 kitchen device (`relay_device_id`). The server renders ESC/POS or StarPRNT bytes (`printing.py`) and that device's

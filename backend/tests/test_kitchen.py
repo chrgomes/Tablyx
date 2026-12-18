@@ -25,6 +25,9 @@ class Screen:
     def post(self, path, json=None, status=200):
         return ok(self.client.post(API + path, json=json), status)
 
+    def put(self, path, json=None, status=200):
+        return ok(self.client.put(API + path, json=json), status)
+
 
 @pytest.fixture
 def kitchen(tenant: Tenant):
@@ -569,3 +572,54 @@ def test_expo_roles_and_isolation(kitchen):
     assert other_kds.get("/kds/expo") == []
     other_kds.post(f"/kds/orders/{order['id']}/picked-up", status=404)
     other_kds.post(f"/kds/orders/{order['id']}/rush", {"priority": True}, status=404)
+
+
+DEFAULT_KEYS = {
+    "bump": ["Enter", "NumpadEnter"], "next": ["ArrowRight", "Tab"], "prev": ["ArrowLeft", "Shift+Tab"],
+    "itemDown": ["ArrowDown"], "itemUp": ["ArrowUp"], "toggleItem": ["Space", "NumpadDecimal"],
+    "start": ["KeyS", "Numpad0"], "recall": ["KeyR", "NumpadSubtract"], "rush": ["KeyU", "NumpadMultiply"],
+    "reprint": ["KeyP", "NumpadDivide"], "pageDown": ["PageDown", "NumpadAdd"], "pageUp": ["PageUp"],
+    "switchView": ["KeyV"], "expo": ["KeyE"], "help": ["F1", "Shift+Slash"],
+}
+
+
+def test_shared_bump_bar_layout(kitchen):
+    k, t = kitchen, kitchen["t"]
+    other_screen = Screen(t, "kds", "Fryer screen")
+    assert k["kds"].get("/kds/config")["settings"]["bump_keys"] is None  # built-in default
+    layout = {**DEFAULT_KEYS, "bump": ["KeyB"], "help": ["F1"]}
+    saved = k["kds"].put("/kds/keys", {"keys": layout})
+    assert saved["bump_keys"]["bump"] == ["KeyB"] and saved["bump_keys_updated_by"] == "Line 1"
+    # every kitchen screen at the location gets it
+    cfg = other_screen.get("/kds/config")["settings"]
+    assert cfg["bump_keys"] == layout and cfg["bump_keys_updated_at"]
+    # the back office sees it, can replace it, and can go back to the default
+    loc = t.location_id
+    assert t.get(f"/locations/{loc}/kitchen-settings")["bump_keys_updated_by"] == "Line 1"
+    t.put(f"/locations/{loc}/kitchen-keys", {"keys": DEFAULT_KEYS})
+    assert other_screen.get("/kds/config")["settings"]["bump_keys_updated_by"] == "Back office"
+    t.delete(f"/locations/{loc}/kitchen-keys", status=200)
+    assert other_screen.get("/kds/config")["settings"]["bump_keys"] is None
+    # saving timers keeps the layout untouched
+    k["kds"].put("/kds/keys", {"keys": layout})
+    t.put(f"/locations/{loc}/kitchen-settings", {"warn_after_minutes": 6, "late_after_minutes": 10})
+    assert other_screen.get("/kds/config")["settings"]["bump_keys"] == layout
+
+
+def test_shared_bump_bar_layout_is_validated_and_scoped(kitchen):
+    k, t = kitchen, kitchen["t"]
+    bad = [
+        {k2: v for k2, v in DEFAULT_KEYS.items() if k2 != "help"},  # an action missing
+        {**DEFAULT_KEYS, "launch": ["KeyL"]},  # an unknown action
+        {**DEFAULT_KEYS, "bump": ["Enter"], "next": ["Enter"]},  # one key on two actions
+        {**DEFAULT_KEYS, "bump": ["Digit1"]},  # 1-9 jump to tickets
+        {**DEFAULT_KEYS, "bump": ["<script>"]},
+    ]
+    for keys in bad:
+        k["kds"].put("/kds/keys", {"keys": keys}, status=422)
+    k["board"].put("/kds/keys", {"keys": DEFAULT_KEYS}, status=403)
+    assert k["term"].client.put(f"{API}/kds/keys", json={"keys": DEFAULT_KEYS}).status_code == 403
+    other = Tenant(new_client())
+    other.put(f"/locations/{t.location_id}/kitchen-keys", {"keys": DEFAULT_KEYS}, status=404)
+    Screen(other, "kds").put("/kds/keys", {"keys": {**DEFAULT_KEYS, "bump": ["KeyB"]}})
+    assert k["kds"].get("/kds/config")["settings"]["bump_keys"] is None  # the other restaurant's layout stays there

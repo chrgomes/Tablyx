@@ -86,16 +86,21 @@ app. Numeric keypads and ordinary keyboards work the same way, also over Bluetoo
   ready; otherwise the screen says how many stations are still cooking), Space marks the selected station
   done, R undoes the last hand-off.
 * Every key can be changed on the screen (keyboard button in the header → **Add key**, then press the bump bar
-  button). The layout is saved in that screen's browser, so each station can match its own bump bar.
+  button). **Apply to all kitchen screens** saves the layout for the location (`PUT /kds/keys`); every kitchen
+  screen there switches to it straight away (a `config` event), including screens that had their own layout.
+  A change made on one screen afterwards stays on that screen (its own layout, kept in its browser) until the
+  next "apply to all"; **Use the shared layout** drops it. The back office shows who set the shared layout and
+  can put every screen back on the default (**Kitchen & printers → Timers & board**).
 * A held button bumps once (key repeat is ignored for bump and recall). Keys are ignored while a dialog is open.
 * Old serial-only (RS-232) bump bars are not supported. No physical bump bar was tested; the key handling is
   covered by the browser walkthrough.
 
 ## Verification
-* `pytest`: 91 pass and 2 live Stripe tests are skipped. 23 of them are kitchen tests: routing precedence;
+* `pytest`: 93 pass and 2 live Stripe tests are skipped. 25 of them are kitchen tests: routing precedence;
   the full KDS flow (start, item ready, bump, ready board, names setting, recall, pickup, re-fire); the expo
   view (whole orders, rush first, station progress, hand-off only when ready, undo, rush from expo, device roles,
-  tenant isolation); rush
+  tenant isolation); the shared bump bar layout (applied from a screen, seen by the others, replaced and reset in
+  the back office, validated, limited to kitchen screens and to the restaurant); rush
   ordering; voids; device roles; tenant isolation for tickets and printers; station admin rules; Star
   CloudPRNT (poll, fetch, confirm, failure retry, reprint, secret rotation, 58 mm width, old firmware
   without tokens, stale claims); Epson Server Direct Print (GetRequest, SetResponse, and an XML entity bomb
@@ -107,7 +112,8 @@ app. Numeric keypads and ordinary keyboards work the same way, also over Bluetoo
 * `e2e/smoke.mjs` runs three browsers (POS, kitchen display, pickup board). It checks the Kitchen admin
   pages and printer set-up, routing on the KDS (burger to Grill, coffee to Bar, lager not sent), a rush
   takeout order, keyboard control (number key selects, Space ticks an item, Enter on Expo warns that the
-  order is not ready, reassigning and resetting a key), the expo view of it (both stations, hand-off locked until ready), item ticking, bump, recall
+  order is not ready, reassigning a key, applying the layout to all screens, and a back-office reset reaching
+  the running kitchen screen), the expo view of it (both stations, hand-off locked until ready), item ticking, bump, recall
   and re-bump, the order appearing as ready on the board and the POS, the pickup and the expo "Handed over"
   list, a USB/Bluetooth printer attached to the kitchen display, and the Kitchen performance page.
 

@@ -291,9 +291,10 @@ await kds.locator('[data-test=assign-bump]').click();
 await kds.locator('[data-test=bump-listening]').waitFor();
 await kds.keyboard.press('KeyB');
 await kds.locator('[data-test=bump-keys] tr', { hasText: 'Bump the selected ticket' }).getByText('B', { exact: true }).waitFor();
+await kds.locator('[data-test=bump-source]').getByText('its own layout').waitFor();
+await kds.locator('[data-test=bump-apply-all]').click();  // confirm dialog is accepted
+await kds.locator('[data-test=bump-source]').getByText('layout shared by all kitchen screens').waitFor();
 await shotOf(kds, '10a4-kds-keys');
-await kds.getByRole('button', { name: 'Reset to default' }).click();
-await kds.locator('[data-test=bump-keys] tr', { hasText: 'Bump the selected ticket' }).getByText('B', { exact: true }).waitFor({ state: 'detached' });
 await kds.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
 
 step('cook ticks the fish, bumps both tickets; recall one and bump again');
@@ -338,6 +339,16 @@ await snap('10-admin-transactions');
 await page.getByRole('link', { name: 'Payments' }).click();
 await page.locator('[data-test=not-configured]').waitFor();
 await snap('11-admin-payments');
+
+step('back office: the shared bump bar layout, reset for every screen');
+await page.goto(`${base}/admin/kitchen`);
+await page.locator('[data-test=tab-settings]').click();
+await page.locator('[data-test=bump-layout]').getByText('set by Line screen', { exact: false }).waitFor();
+await page.getByRole('button', { name: 'Reset every screen to the default layout' }).click();
+await page.locator('[data-test=bump-layout]').getByText('default layout').first().waitFor();
+await kds.locator('[data-test=bump-settings]').click();  // the running kitchen screen follows, without a reload
+await kds.locator('[data-test=bump-source]').getByText('default layout').waitFor();
+await kds.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
 
 step('back office: kitchen performance');
 await page.getByRole('link', { name: 'Kitchen performance' }).click();

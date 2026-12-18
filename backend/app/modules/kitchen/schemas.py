@@ -25,8 +25,41 @@ class KitchenSettingsIn(Schema):
         return self
 
 
+BUMP_ACTIONS = ("next", "prev", "itemDown", "itemUp", "bump", "toggleItem", "start", "recall", "rush", "reprint",
+                "pageDown", "pageUp", "switchView", "expo", "help")
+KEY_ID = r"^(?:(?:Ctrl|Alt|Meta|Shift)\+){0,4}[A-Za-z0-9]{1,30}$"
+
+
+class BumpKeysIn(Schema):
+    """A bump bar layout: every action with its keys (physical key codes, e.g. "Enter", "Shift+Tab")."""
+    keys: dict[str, list[str]]
+
+    @model_validator(mode="after")
+    def _check(self):  # noqa: ANN202
+        import re
+
+        if set(self.keys) != set(BUMP_ACTIONS):
+            raise ValueError(f"give keys for exactly these actions: {', '.join(BUMP_ACTIONS)}")
+        seen: set[str] = set()
+        for action, ids in self.keys.items():
+            if len(ids) > 10:
+                raise ValueError(f"at most 10 keys for {action}")
+            for k in ids:
+                if not re.match(KEY_ID, k):
+                    raise ValueError(f"not a key: {k!r}")
+                if re.match(r"^(?:Digit|Numpad)[1-9]$", k):
+                    raise ValueError("number keys 1-9 are kept for jumping to a ticket")
+                if k in seen:
+                    raise ValueError(f"{k} is assigned twice")
+                seen.add(k)
+        return self
+
+
 class KitchenSettingsOut(KitchenSettingsIn):
     location_id: uuid.UUID
+    bump_keys: dict[str, list[str]] | None = None
+    bump_keys_updated_at: datetime | None = None
+    bump_keys_updated_by: str | None = None
 
 
 class StationIn(Schema):

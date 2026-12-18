@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 
 /** Kitchen display actions a bump bar (or any keyboard / keypad) can trigger. */
 export type BumpAction =
@@ -74,11 +74,32 @@ export function digitOf(id: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** Which key does what on this screen. Saved in this browser, so each kitchen screen can match the
- *  bump bar plugged into it. */
+type KeyMap = Record<BumpAction, string[]>;
+/** This screen's own layout, and when it was made (an "apply to all" made later replaces it). */
+interface OwnLayout { keys: KeyMap; savedAt: number; }
+export interface SharedLayout { keys: Record<string, string[]> | null; updatedAt: string | null; updatedBy: string | null; }
+
+/** Which key does what on this kitchen screen. Every screen at a location follows the shared layout
+ *  (set with "Apply this layout to all kitchen screens" or in the back office), or the built-in default
+ *  when there is none. A screen can be given its own layout, kept in its browser, until the next
+ *  "apply to all". */
 @Injectable({ providedIn: 'root' })
 export class BumpBarKeys {
-  readonly keys = signal<Record<BumpAction, string[]>>(this.read());
+  private own = signal<OwnLayout | null>(this.read());
+  readonly shared = signal<SharedLayout>({ keys: null, updatedAt: null, updatedBy: null });
+  /** Server clock minus this screen's clock (ms), so own-layout times compare with the server's. */
+  clockSkew = 0;
+  /** Where the layout in use comes from. */
+  readonly source = computed<'own' | 'shared' | 'default'>(() => this.own() ? 'own' : this.shared().keys ? 'shared' : 'default');
+  readonly keys = computed<KeyMap>(() => this.own()?.keys ?? normalize(this.shared().keys) ?? structuredClone(DEFAULT_KEYS));
+
+  /** The location's layout, from the kitchen screen's config. A shared layout newer than this screen's
+   *  own one replaces it: "apply to all" means all. */
+  setShared(layout: SharedLayout) {
+    this.shared.set(layout);
+    const own = this.own();
+    if (own && layout.updatedAt && new Date(layout.updatedAt).getTime() > own.savedAt) this.useShared();
+  }
 
   actionFor(id: string): BumpAction | null {
     const map = this.keys();
@@ -86,31 +107,46 @@ export class BumpBarKeys {
     return null;
   }
 
-  /** Give `id` to `action`, taking it away from any other action. */
+  /** Give `id` to `action` on this screen, taking it away from any other action. */
   assign(action: BumpAction, id: string) {
-    const next = { ...this.keys() };
+    const next = structuredClone(this.keys());
     for (const a of Object.keys(next) as BumpAction[]) next[a] = next[a].filter((k) => k !== id);
     next[action] = [...next[action], id];
-    this.save(next);
+    this.saveOwn(next);
   }
-  remove(action: BumpAction, id: string) { this.save({ ...this.keys(), [action]: this.keys()[action].filter((k) => k !== id) }); }
-  reset() { this.save(structuredClone(DEFAULT_KEYS)); }
+  remove(action: BumpAction, id: string) {
+    const next = structuredClone(this.keys());
+    next[action] = next[action].filter((k) => k !== id);
+    this.saveOwn(next);
+  }
+  /** This screen only: the built-in default. */
+  reset() { this.saveOwn(structuredClone(DEFAULT_KEYS)); }
+  /** Drop this screen's own layout and follow the shared one (or the default). */
+  useShared() { this.own.set(null); localStorage.removeItem(STORE); }
 
-  private save(map: Record<BumpAction, string[]>) {
-    this.keys.set(map);
-    localStorage.setItem(STORE, JSON.stringify(map));
+  private saveOwn(keys: KeyMap) {
+    const own = { keys, savedAt: Date.now() + this.clockSkew };
+    this.own.set(own);
+    localStorage.setItem(STORE, JSON.stringify(own));
   }
-  private read(): Record<BumpAction, string[]> {
-    const base = structuredClone(DEFAULT_KEYS);
+  private read(): OwnLayout | null {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORE) ?? 'null') as Partial<Record<BumpAction, unknown>> | null;
-      if (saved) {
-        for (const a of Object.keys(base) as BumpAction[]) {
-          const v = saved[a];
-          if (Array.isArray(v)) base[a] = v.filter((k): k is string => typeof k === 'string');
-        }
-      }
-    } catch { /* fall back to the defaults */ }
-    return base;
+      const saved = JSON.parse(localStorage.getItem(STORE) ?? 'null') as { keys?: unknown; savedAt?: unknown } | null;
+      if (!saved || typeof saved !== 'object') return null;
+      // older format: the map itself, with no date
+      const keys = normalize((saved.keys ?? saved) as Record<string, unknown>);
+      return keys ? { keys, savedAt: typeof saved.savedAt === 'number' ? saved.savedAt : 0 } : null;
+    } catch { return null; }
   }
+}
+
+/** A complete layout from stored data: unknown actions dropped, missing ones from the default. */
+function normalize(data: Record<string, unknown> | null | undefined): KeyMap | null {
+  if (!data || typeof data !== 'object') return null;
+  const base = structuredClone(DEFAULT_KEYS);
+  for (const a of Object.keys(base) as BumpAction[]) {
+    const v = data[a];
+    if (Array.isArray(v)) base[a] = v.filter((k): k is string => typeof k === 'string');
+  }
+  return base;
 }

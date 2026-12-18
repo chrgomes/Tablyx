@@ -36,9 +36,10 @@ from app.modules.kitchen import service as ks
 from app.modules.kitchen.cloudprint import finish, next_job
 from app.modules.kitchen.realtime import TOPICS, hub, notify
 from app.modules.kitchen.schemas import (
-    BoardEntry, BoardOut, ExpoOrderOut, KdsConfigOut, KitchenSettingsIn, KitchenSettingsOut, PerformanceOut, PerfRow,
-    PrinterIn, PrinterOut, PrinterPatch, PrinterSetupOut, PrintJobOut, PriorityIn, ReadyOrderOut, RelayJobOut,
-    RelayPrinterOut, RelayResultIn, RelayStatusIn, RouteOut, RoutesIn, StationIn, StationOut, StationPatch, TicketOut,
+    BoardEntry, BoardOut, BumpKeysIn, ExpoOrderOut, KdsConfigOut, KitchenSettingsIn, KitchenSettingsOut,
+    PerformanceOut, PerfRow, PrinterIn, PrinterOut, PrinterPatch, PrinterSetupOut, PrintJobOut, PriorityIn,
+    ReadyOrderOut, RelayJobOut, RelayPrinterOut, RelayResultIn, RelayStatusIn, RouteOut, RoutesIn, StationIn,
+    StationOut, StationPatch, TicketOut,
 )
 from app.modules.orders import service as order_svc
 
@@ -178,6 +179,13 @@ def kds_priority(ticket_id: uuid.UUID, body: PriorityIn, ctx: Ctx = Depends(kds_
     ks.set_priority(ctx.db, t, body.priority)
     ctx.db.commit()
     return t
+
+
+@router.put("/kds/keys", response_model=KitchenSettingsOut)
+def kds_share_keys(body: BumpKeysIn, ctx: Ctx = Depends(kds_ctx)):
+    """'Apply this layout to all kitchen screens', from a kitchen screen."""
+    device = ctx.db.get(Device, ctx.principal.device_id)
+    return _save_keys(ctx, ctx.principal.location_id, body.keys, device.name)
 
 
 @router.post("/kds/tickets/{ticket_id}/reprint", status_code=204)
@@ -334,8 +342,34 @@ def put_kitchen_settings(location_id: uuid.UUID, body: KitchenSettingsIn,
         audit(ctx, "kitchen.settings_updated", entity_type="location", entity_id=location_id, data=changes,
               location_id=location_id)
         notify(ctx.db, location_id, "kitchen")
+        notify(ctx.db, location_id, "config")
     ctx.db.commit()
     return _settings_out(s)
+
+
+def _save_keys(ctx: Ctx, location_id: uuid.UUID, keys: dict | None, by: str) -> KitchenSettingsOut:
+    s = ks.settings_for(ctx.db, location_id)
+    s.bump_keys = keys
+    s.bump_keys_updated_at, s.bump_keys_updated_by = (utcnow(), by[:120]) if keys is not None else (None, None)
+    audit(ctx, "kitchen.bump_keys_updated" if keys is not None else "kitchen.bump_keys_reset", entity_type="location",
+          entity_id=location_id, location_id=location_id, data={"by": by})
+    notify(ctx.db, location_id, "config")  # every kitchen screen here reloads its layout
+    ctx.db.commit()
+    return _settings_out(s)
+
+
+@router.put("/locations/{location_id}/kitchen-keys", response_model=KitchenSettingsOut)
+def put_kitchen_keys(location_id: uuid.UUID, body: BumpKeysIn, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    """Bump bar layout for every kitchen screen at this location (a screen can still keep its own)."""
+    _loc(ctx, location_id)
+    return _save_keys(ctx, location_id, body.keys, "Back office")
+
+
+@router.delete("/locations/{location_id}/kitchen-keys", response_model=KitchenSettingsOut)
+def delete_kitchen_keys(location_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    """Back to the built-in default layout."""
+    _loc(ctx, location_id)
+    return _save_keys(ctx, location_id, None, "Back office")
 
 
 # ---------- admin: stations ----------

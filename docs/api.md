@@ -53,13 +53,15 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | | `POST /payments/reconcile?location_id=` | `payments.manage` |
 | Webhooks | `POST /webhooks/stripe` (Stripe-Signature verified) | Stripe |
 | Kitchen screens | `GET /kds/config` · `GET /kds/tickets?view=active\|done&station_id=` | kitchen display (device cookie) |
+| | `PUT /kds/keys` (bump bar layout for all kitchen screens at the location) | kitchen display |
 | | `GET /kds/expo?view=active\|done` · `POST /kds/orders/{id}/picked-up` · `/undo-pickup` · `/rush` | kitchen display (expo) |
 | | `POST /kds/tickets/{id}/start` · `/bump` · `/recall` · `/priority` · `/reprint` · `/items/{item}/toggle` | kitchen display |
 | | `GET /board` (pickup board: preparing and ready order numbers) | pickup board or kitchen display |
 | | `GET /events` (Server-Sent Events: `kitchen`, `orders`) | any registered device |
 | Fulfillment | `GET /orders/{id}/tickets` · `GET /pos/kitchen/ready` | `pos.access` / POS |
 | | `POST /orders/{id}/send` (body `{"rush": true}` optional) · `POST /orders/{id}/rush` · `POST /orders/{id}/picked-up` | POS + `orders.create` |
-| Kitchen set-up | `GET/PUT /locations/{id}/kitchen-settings` · `GET/PUT /locations/{id}/kitchen-routes` | `kitchen.manage` |
+| Kitchen set-up | `PUT/DELETE /locations/{id}/kitchen-keys` (shared bump bar layout) | `kitchen.manage` |
+| | `GET/PUT /locations/{id}/kitchen-settings` · `GET/PUT /locations/{id}/kitchen-routes` | `kitchen.manage` |
 | | `GET/POST /kitchen-stations` · `PATCH/DELETE /kitchen-stations/{id}` | `kitchen.manage` |
 | | `GET/POST /kitchen-printers` · `PATCH/DELETE /kitchen-printers/{id}` · `POST /kitchen-printers/{id}/rotate-secret` · `/test` · `GET /kitchen-printers/{id}/jobs` | `kitchen.manage` |
 | | `GET /kitchen/performance?location_id=&since=&until=` | `kitchen.manage` |

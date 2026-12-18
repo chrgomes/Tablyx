@@ -22,6 +22,10 @@ class KitchenSettings(Timestamps, TenantScoped, Base):
     late_after_minutes: Mapped[int] = mapped_column(Integer, default=12)
     board_show_names: Mapped[bool] = mapped_column(Boolean, default=False)  # first name on the "Now ready" board
     board_clear_minutes: Mapped[int] = mapped_column(Integer, default=30)  # ready orders drop off after this
+    # Bump bar layout shared by every kitchen screen here ({action: [key id, ...]}); NULL: built-in default.
+    bump_keys: Mapped[dict | None] = mapped_column(JSONB)
+    bump_keys_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bump_keys_updated_by: Mapped[str | None] = mapped_column(String(120))  # screen or person, for display
 
 
 class KitchenStation(UUIDPk, Timestamps, TenantScoped, Base):

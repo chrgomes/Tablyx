@@ -210,12 +210,13 @@ export class KdsPage implements OnInit, OnDestroy {
       this.skew = new Date(cfg.server_time).getTime() - Date.now();
       if (this.station() && this.station() !== EXPO && !cfg.stations.some((s) => s.id === this.station())) this.station.set(null);
       this.cfg.set(cfg);
+      this.applyKeys(cfg);
       await this.load();
       if (this.state() !== 'ready') {
         this.state.set('ready');
         this.live.on('kitchen', () => this.load(), this.destroyRef, 15_000);
+        this.live.on('config', () => this.refreshConfig(), this.destroyRef, 120_000);  // stations, timers, shared keys
         this.printRelay.start(this.destroyRef);  // USB / Bluetooth printers attached to this screen
-        this.cfgTimer = setInterval(() => this.refreshConfig(), 120_000);  // station/threshold changes
       }
     } catch (e) {
       const err = toApiError(e);
@@ -225,8 +226,14 @@ export class KdsPage implements OnInit, OnDestroy {
     }
   }
 
+  private applyKeys(cfg: KdsConfig) {
+    const s = cfg.settings;
+    this.keys.clockSkew = this.skew;
+    this.keys.setShared({ keys: s.bump_keys ?? null, updatedAt: s.bump_keys_updated_at ?? null, updatedBy: s.bump_keys_updated_by ?? null });
+  }
+
   private async refreshConfig() {
-    try { this.cfg.set(await this.api.get<KdsConfig>('/kds/config')); } catch { /* keep the last one */ }
+    try { const cfg = await this.api.get<KdsConfig>('/kds/config'); this.cfg.set(cfg); this.applyKeys(cfg); } catch { /* keep the last one */ }
   }
 
   async load() {

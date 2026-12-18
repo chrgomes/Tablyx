@@ -1,16 +1,39 @@
+import { DatePipe } from '@angular/common';
 import { Component, HostListener, inject, input, output, signal } from '@angular/core';
+import { Api } from '../core/api';
+import { KitchenSettings } from '../core/models';
+import { Toasts } from '../shared/toast';
 import { BUMP_ACTIONS, BumpAction, BumpBarKeys, digitOf, keyId, keyLabel } from '../core/bump-bar';
 import { Modal } from '../shared/modal';
 
 /** Bump bar / keyboard layout for this kitchen screen: what each key does, and "press a key to assign". */
 @Component({
   selector: 'app-bump-bar-settings',
-  imports: [Modal],
+  imports: [Modal, DatePipe],
   template: `
     <app-modal [title]="editable() ? 'Bump bar and keyboard' : 'Keys on this screen'" size="lg" (closed)="closed.emit()">
       @if (editable()) {
         <p class="small text-secondary">Plug a USB bump bar, keypad or keyboard into this screen (Bluetooth keypads work too). To change
-          a key, choose <strong>Add key</strong> and press the button on the bump bar. These settings are kept on this screen only.</p>
+          a key, choose <strong>Add key</strong> and press the button on the bump bar.</p>
+      }
+      <div class="alert py-2 small d-flex align-items-center gap-2" [class]="keys.source() === 'own' ? 'alert-warning' : 'alert-secondary'" data-test="bump-source">
+        <i class="bi bi-diagram-3"></i>
+        <span class="me-auto">
+          @switch (keys.source()) {
+            @case ('own') { This screen has <strong>its own layout</strong>. Other kitchen screens are not changed. }
+            @case ('shared') { This screen uses the <strong>layout shared by all kitchen screens</strong>
+              (set by {{ keys.shared().updatedBy }}, {{ keys.shared().updatedAt | date: 'MMM d, HH:mm' }}). }
+            @default { This screen uses the <strong>default layout</strong>, like every kitchen screen here. }
+          }
+        </span>
+        @if (editable() && keys.source() === 'own') {
+          <button class="btn btn-sm btn-outline-secondary text-nowrap" (click)="keys.useShared()" data-test="bump-use-shared">
+            {{ keys.shared().keys ? 'Use the shared layout' : 'Use the default layout' }}</button>
+        }
+      </div>
+      @if (editable() && keys.source() === 'own') {
+        <p class="small text-secondary mb-2">Changes here apply to this screen only, until you share them with
+          <strong>Apply to all kitchen screens</strong>.</p>
       }
       <table class="table table-sm align-middle small mb-2" data-test="bump-keys">
         <thead><tr><th>Action</th><th>Keys</th>@if (editable()) { <th></th> }</tr></thead>
@@ -40,7 +63,11 @@ import { Modal } from '../shared/modal';
       </table>
       @if (note()) { <div class="small text-danger" role="alert">{{ note() }}</div> }
       <div footer>
-        @if (editable()) { <button class="btn btn-outline-secondary me-auto" (click)="reset()">Reset to default</button> }
+        @if (editable()) {
+          <button class="btn btn-outline-secondary" (click)="reset()">Reset to default</button>
+          <button class="btn btn-outline-primary me-auto" (click)="applyToAll()" [disabled]="sharing()" data-test="bump-apply-all">
+            <i class="bi bi-broadcast me-1"></i>Apply to all kitchen screens</button>
+        }
         <button class="btn btn-primary" (click)="closed.emit()">Done</button>
       </div>
     </app-modal>`,
@@ -53,9 +80,25 @@ export class BumpBarSettings {
   listening = signal<BumpAction | null>(null);
   note = signal('');
   label = keyLabel;
+  sharing = signal(false);
+  private api = inject(Api).anon;
+  private toasts = inject(Toasts);
+
+  /** Make this layout the one every kitchen screen at the location uses (screens with their own
+   *  layout switch to it too). */
+  async applyToAll() {
+    if (!confirm('Use this layout on every kitchen screen at this location? Screens with their own layout switch to it too.')) return;
+    this.sharing.set(true);
+    try {
+      const s = await this.api.put<KitchenSettings>('/kds/keys', { keys: this.keys.keys() });
+      this.keys.useShared();
+      this.keys.setShared({ keys: s.bump_keys ?? null, updatedAt: s.bump_keys_updated_at ?? null, updatedBy: s.bump_keys_updated_by ?? null });
+      this.toasts.success('All kitchen screens now use this layout');
+    } catch (e) { this.toasts.error(e); } finally { this.sharing.set(false); }
+  }
 
   listen(a: BumpAction) { this.note.set(''); this.listening.set(a); }
-  reset() { if (confirm('Go back to the default keys on this screen?')) this.keys.reset(); }
+  reset() { if (confirm('Use the default keys on this screen only?')) this.keys.reset(); }
 
   /** The ticket screen ignores keys while this dialog is open, so an assigned key does nothing else. */
   @HostListener('window:keydown', ['$event'])
