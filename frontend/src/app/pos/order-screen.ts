@@ -1,9 +1,10 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Api, toApiError } from '../core/api';
+import { LiveEvents } from '../core/live-events';
 import { PosSession } from '../core/pos-session';
-import { Order, OrderChannel, OrderItem, Payment, PaymentResult, PosProduct, TableStatus, paymentLabel } from '../core/models';
+import { KitchenTicket, Order, OrderChannel, fulfillmentBadge, OrderItem, Payment, PaymentResult, PosProduct, TableStatus, paymentLabel } from '../core/models';
 import { Modal } from '../shared/modal';
 import { MoneyPipe } from '../shared/money';
 import { Toasts } from '../shared/toast';
@@ -26,6 +27,11 @@ export class OrderScreen {
   private toasts = inject(Toasts);
   session = inject(PosSession);
   store = inject(PosStore);
+  private live = inject(LiveEvents);
+  private destroyRef = inject(DestroyRef);
+  fb = fulfillmentBadge;
+  rush = signal(false);
+  tickets = signal<KitchenTicket[] | null>(null);
 
   // route inputs: /pos/order/:id  or  /pos/new?channel=&table=&label=&guests=
   id = input<string>();
@@ -90,6 +96,47 @@ export class OrderScreen {
     } else {
       this.details.guest_count = this.guests() ? Number(this.guests()) : null;
     }
+    this.live.on('orders', () => this.refreshKitchen(), this.destroyRef, 30_000);
+  }
+
+  /** Pick up kitchen progress (ready, picked up) without disturbing anything being edited. */
+  private async refreshKitchen() {
+    const o = this.order();
+    if (!o || this.busy()) return;
+    try {
+      const fresh = await this.api.get<Order>(`/orders/${o.id}`);
+      const cur = this.order();
+      if (cur?.id === fresh.id && cur.version === o.version) this.order.set(fresh);
+      else if (cur?.id === fresh.id) this.order.set({ ...cur, fulfillment_status: fresh.fulfillment_status, ready_at: fresh.ready_at, picked_up_at: fresh.picked_up_at, is_rush: fresh.is_rush });
+    } catch { /* next tick */ }
+  }
+
+  async openTickets() {
+    const o = this.order();
+    if (!o) return;
+    try { this.tickets.set(await this.api.get<KitchenTicket[]>(`/orders/${o.id}/tickets`)); } catch (e) { this.toasts.error(e); }
+  }
+  ticketBadge(s: string) { return { new: 'text-bg-secondary', preparing: 'text-bg-info', done: 'text-bg-success', voided: 'text-bg-light' }[s] ?? ''; }
+
+  async pickedUp() {
+    const o = this.order();
+    if (!o) return;
+    this.busy.set(true);
+    try {
+      await this.api.post(`/orders/${o.id}/picked-up`);
+      this.order.set(await this.api.get<Order>(`/orders/${o.id}`));
+      this.toasts.success(`#${o.order_number} ${o.channel === 'dine_in' ? 'served' : 'picked up'}`);
+    } catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
+  }
+
+  async toggleRush() {
+    const o = this.order();
+    if (!o) return;
+    this.busy.set(true);
+    try {
+      await this.api.post(`/orders/${o.id}/rush`, { priority: !o.is_rush });
+      this.order.set(await this.api.get<Order>(`/orders/${o.id}`));
+    } catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
   }
 
   private async setOrder(o: Order) {
@@ -154,7 +201,11 @@ export class OrderScreen {
   async send() {
     const o = this.order(); if (!o) return;
     this.busy.set(true);
-    try { this.order.set(await this.api.post<Order>(`/orders/${o.id}/send`)); this.toasts.success(`Sent to kitchen`); }
+    try {
+      this.order.set(await this.api.post<Order>(`/orders/${o.id}/send`, { rush: this.rush() }));
+      this.toasts.success(this.rush() ? 'Sent to kitchen as a rush' : 'Sent to kitchen');
+      this.rush.set(false);
+    }
     catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
   }
   async hold() {

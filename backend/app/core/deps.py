@@ -18,8 +18,8 @@ from app.models.enums import DeviceStatus
 @dataclass
 class Principal:
     tenant_id: uuid.UUID
-    employee_id: uuid.UUID
-    scope: str  # "admin" (email/password) | "pos" (PIN on a registered device)
+    employee_id: uuid.UUID | None  # None for device-only principals (kitchen screens)
+    scope: str  # "admin" (email/password) | "pos" (PIN on a registered device) | "device" (KDS/board)
     permissions: frozenset[str]
     all_locations: bool
     location_ids: frozenset[uuid.UUID]

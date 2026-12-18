@@ -2,11 +2,11 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, Integer, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk, str_enum
-from app.models.enums import DiscountType, OrderChannel, OrderItemStatus, OrderStatus, PaymentStatus
+from app.models.enums import DiscountType, FulfillmentStatus, OrderChannel, OrderItemStatus, OrderStatus, PaymentStatus
 
 
 class Order(UUIDPk, Timestamps, TenantScoped, Base):
@@ -46,6 +46,13 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
     paid_cents: Mapped[int] = mapped_column(BigInteger, default=0)  # applied to the bill, excluding tips
     tip_cents: Mapped[int] = mapped_column(BigInteger, default=0)
     refunded_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+
+    # Kitchen progress (Phase 3), maintained by the kitchen module from its tickets.
+    fulfillment_status: Mapped[FulfillmentStatus] = mapped_column(
+        str_enum(FulfillmentStatus), default=FulfillmentStatus.NONE, server_default="none")
+    is_rush: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    picked_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

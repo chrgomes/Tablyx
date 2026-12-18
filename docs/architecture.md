@@ -147,6 +147,41 @@ cards and is not used.
 **Reconciliation.** `POST /payments/reconcile` re-checks every in-flight card payment and pending refund at
 a location with Stripe. Payout-level settlement reports come with reporting (Phase 7).
 
+## Kitchen and fulfillment (Phase 3)
+
+**Model.** `kitchen_stations` (per location, one default catch-all, optional printer), `kitchen_routes`
+(product or category → station, or NULL for "not sent to the kitchen"), `kitchen_tickets` (one per station
+per send, with snapshots of the order details) and `kitchen_ticket_items`, `kitchen_settings` (timer
+thresholds and board options per location), `kitchen_printers` and `print_jobs`. Orders gain
+`fulfillment_status`, `is_rush`, `ready_at` and `picked_up_at`. All tables are tenant-scoped under RLS.
+
+**Device-only screens.** Kitchen displays (`kds`), expo displays (`expo`) and pickup boards (`display`)
+authenticate with the device cookie alone (scope `device`, no employee). Their actions are audited against the device. They cannot use
+PIN login, and the board endpoints are read-only. Expo is kept apart from the line: only an `expo` device may
+hand orders over, undo a hand-off or rush a whole order; both kinds of kitchen screen run the same `/kds` app,
+which shows the expo board or the station tickets by the role `GET /kds/config` reports.
+
+**Real time.** `kitchen/realtime.py` sends `pg_notify('tablyx_events', {loc, topic})` inside the writing
+transaction. One LISTEN connection per API process fans out to open `GET /events` streams for that location.
+Streams end every 10 minutes so a revoked device is noticed when it reconnects. Clients also poll as a
+fallback.
+
+**Cloud printers.** Printers poll without a tenant. The SECURITY DEFINER function `kitchen_printer_tenant`
+maps a printer id to its tenant only, then the secret is checked (constant-time compare) and the request
+runs under RLS. Job claims use `FOR UPDATE SKIP LOCKED`.
+
+**Bump bars.** Bump bars are read as keyboard input on the kitchen display (`core/bump-bar.ts`: key ids
+are physical key codes plus modifiers, so they do not depend on the keyboard language). The key layout is
+shared per location (`kitchen_settings.bump_keys`, validated against the known actions), and a screen may keep
+its own layout in local storage until a newer shared layout arrives. Changes reach screens through a `config`
+event on the stream, which also makes screens reload stations and timers.
+
+**Printers through a terminal.** USB and Bluetooth printers (`protocol = terminal`) are attached to a POS or
+kitchen device (`relay_device_id`). The server renders ESC/POS or StarPRNT bytes (`printing.py`) and that device's
+browser claims and relays them (`/device-print/*`, `frontend/src/app/core/print-relay.ts`) over WebUSB, Web
+Serial or Web Bluetooth. These requests use the device cookie and normal RLS; a device can only claim jobs of
+printers attached to it. A `print` topic on the event stream wakes the terminal when a job is queued.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

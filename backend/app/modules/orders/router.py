@@ -13,6 +13,7 @@ from app.models import Employee, Order, OrderItem
 from app.models.enums import OrderChannel, OrderItemStatus, OrderStatus, PaymentStatus
 from app.modules.common import apply_patch
 from app.modules.menu.catalog import location_menu
+from app.modules.kitchen import service as kitchen
 from app.modules.orders import service as svc
 from app.modules.orders.schemas import (
     AddItemsIn, DiscountIn, ItemPatch, OrderCreate, OrderOut, OrderPage, OrderPatch, OrderSummaryOut, RemoveDiscountIn,
@@ -160,20 +161,28 @@ def void_item(order_id: uuid.UUID, item_id: uuid.UUID, body: VoidIn, ctx: Ctx = 
     if item.status == OrderItemStatus.VOIDED:
         raise Conflict("Item already voided", code="already_voided")
     approver = svc.authorize(ctx, P.ORDERS_VOID, body.approval, order.location_id)
+    was_sent = item.status == OrderItemStatus.SENT
     item.status = OrderItemStatus.VOIDED
     item.voided_at = utcnow()
     item.voided_by_employee_id = approver
     item.void_reason = body.reason
     svc.recalculate(ctx, order)
+    if was_sent:
+        kitchen.item_voided(ctx.db, order, item)
     audit(ctx, "order.item_voided", entity_type="order", entity_id=order.id, data={
         "item_id": str(item.id), "name": item.name, "quantity": item.quantity, "amount_cents": item.line_total_cents,
         "reason": body.reason, "approved_by": str(approver)})
     return _commit(ctx, order)
 
 
+class SendIn(Schema):
+    rush: bool = False
+
+
 @router.post("/orders/{order_id}/send", response_model=OrderOut)
-def send_order(order_id: uuid.UUID, ctx: Ctx = Depends(POS)):
-    """Fire pending items to the kitchen. (Phase 3 routes these to KDS stations/printers.)"""
+def send_order(order_id: uuid.UUID, body: SendIn | None = None, ctx: Ctx = Depends(POS)):
+    """Fire pending items to the kitchen: one ticket per station (see kitchen routing), shown on
+    kitchen screens and printed on the station's cloud printer."""
     order = svc.load_editable(ctx, order_id)
     pending = [i for i in order.items if i.status == OrderItemStatus.PENDING]
     if not pending:
@@ -185,7 +194,9 @@ def send_order(order_id: uuid.UUID, ctx: Ctx = Depends(POS)):
     if order.status == OrderStatus.HELD:
         order.status = OrderStatus.OPEN
     order.updated_at = ts
-    audit(ctx, "order.sent", entity_type="order", entity_id=order.id, data={"items": len(pending)})
+    tickets = kitchen.fire(ctx.db, order, pending, rush=bool(body and body.rush))
+    audit(ctx, "order.sent", entity_type="order", entity_id=order.id,
+          data={"items": len(pending), "tickets": len(tickets), "rush": bool(body and body.rush)})
     return _commit(ctx, order)
 
 
@@ -268,6 +279,7 @@ def void_order(order_id: uuid.UUID, body: VoidIn, ctx: Ctx = Depends(POS)):
     total_before = order.total_cents
     order.status, order.voided_at, order.void_reason = OrderStatus.VOIDED, ts, body.reason
     svc.recalculate(ctx, order)
+    kitchen.order_voided(ctx.db, order)
     audit(ctx, "order.voided", entity_type="order", entity_id=order.id, data={
         "order_number": order.order_number, "total_cents": total_before, "reason": body.reason,
         "approved_by": str(approver)})

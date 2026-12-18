@@ -1,14 +1,18 @@
-import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { toApiError } from '../core/api';
+import { Api, toApiError } from '../core/api';
+import { LiveEvents } from '../core/live-events';
+import { CHANNEL_LABEL, ReadyOrder } from '../core/models';
 import { PosSession } from '../core/pos-session';
 import { PinPad } from '../shared/pin-pad';
+import { PrinterRelayButton } from '../shared/printer-relay';
+import { PrintRelay } from '../core/print-relay';
 import { Toasts } from '../shared/toast';
 import { PosStore } from './pos-store';
 
 @Component({
   selector: 'app-pos-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton],
   template: `
     @if (!session.deviceChecked()) {
       <div class="vh-100 d-flex align-items-center justify-content-center"><span class="spinner-border"></span></div>
@@ -23,6 +27,14 @@ import { PosStore } from './pos-store';
             <a class="btn btn-primary" routerLink="/admin/devices">Go to back office</a>
             @if (offline()) { <p class="small text-danger mt-3 mb-0">Cannot reach the server.</p> }
           </div>
+        </div>
+      </div>
+    } @else if (session.device()!.device.role !== 'pos') {
+      <div class="vh-100 d-flex align-items-center justify-content-center bg-body-tertiary p-3">
+        <div class="card shadow-sm text-center p-4" style="max-width: 460px">
+          <h1 class="h4">This device is a {{ session.device()!.device.role === 'kds' ? 'kitchen display' : 'pickup board' }}</h1>
+          <p class="text-secondary">It cannot be used to take orders.</p>
+          <a class="btn btn-primary" [routerLink]="session.device()!.device.role === 'kds' ? '/kds' : '/board'">Open it</a>
         </div>
       </div>
     } @else if (!session.unlocked()) {
@@ -47,16 +59,41 @@ import { PosStore } from './pos-store';
             <a class="btn btn-dark" routerLink="new" [queryParams]="{ channel: 'takeout' }"><i class="bi bi-bag"></i><span class="d-none d-md-inline ms-1">Takeout</span></a>
             <a class="btn btn-dark" routerLink="orders" routerLinkActive="active"><i class="bi bi-receipt"></i><span class="d-none d-md-inline ms-1">Orders</span></a>
           </div>
+          @if (ready().length) {
+            <div class="position-relative me-2">
+              <button class="btn btn-success" (click)="readyOpen.set(!readyOpen())" data-test="ready-button">
+                <i class="bi bi-bell-fill me-1"></i>Ready <span class="badge text-bg-light">{{ ready().length }}</span></button>
+              @if (readyOpen()) {
+                <div class="ready-menu list-group shadow">
+                  @for (r of ready(); track r.order_id) {
+                    <button class="list-group-item list-group-item-action d-flex" (click)="openReady(r)">
+                      <span class="fw-bold me-2">#{{ r.order_number }}</span>
+                      <span class="me-auto">{{ channelLabel[r.channel] }} @if (r.customer_name) { · {{ r.customer_name }} }</span>
+                      <i class="bi bi-chevron-right"></i></button>
+                  }
+                </div>
+              }
+            </div>
+          }
+          <app-printer-relay class="me-2" [dark]="true" />
           <span class="text-light small me-2 text-truncate"><i class="bi bi-person-circle me-1"></i>{{ session.me()!.display_name || session.me()!.first_name }}</span>
           <button class="btn btn-outline-light" (click)="lock()" aria-label="Lock"><i class="bi bi-lock"></i><span class="d-none d-md-inline ms-1">Lock</span></button>
         </nav>
         <div class="flex-grow-1 overflow-hidden"><router-outlet /></div>
       </div>
     }`,
-  styles: `:host { display: block; user-select: none; -webkit-user-select: none; } .pos .btn { min-height: 44px; }`,
+  styles: `:host { display: block; user-select: none; -webkit-user-select: none; } .pos .btn { min-height: 44px; }
+    .ready-menu { position: absolute; right: 0; top: 100%; z-index: 1050; min-width: 280px; max-height: 60vh; overflow: auto; }`,
 })
 export class PosShell implements OnInit {
   session = inject(PosSession);
+  private api = inject(Api).pos;
+  private live = inject(LiveEvents);
+  private destroyRef = inject(DestroyRef);
+  private printRelay = inject(PrintRelay);
+  ready = signal<ReadyOrder[]>([]);
+  readyOpen = signal(false);
+  channelLabel = CHANNEL_LABEL;
   private store = inject(PosStore);
   private router = inject(Router);
   private toasts = inject(Toasts);
@@ -68,6 +105,20 @@ export class PosShell implements OnInit {
   async ngOnInit() {
     setInterval(() => this.clock.set(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })), 15000);
     try { await this.session.checkDevice(); } catch { this.offline.set(true); this.session.deviceChecked.set(true); }
+    if (this.session.device()?.device.role === 'pos') {
+      this.live.on('orders', () => this.loadReady(), this.destroyRef, 30_000);
+      this.printRelay.start(this.destroyRef);  // USB / Bluetooth printers attached to this terminal
+    }
+  }
+
+  async loadReady() {
+    if (!this.session.unlocked()) { this.ready.set([]); return; }
+    try { this.ready.set(await this.api.get<ReadyOrder[]>('/pos/kitchen/ready')); } catch { /* keep showing the last list */ }
+  }
+
+  openReady(r: ReadyOrder) {
+    this.readyOpen.set(false);
+    this.router.navigate(['/pos/order', r.order_id]);
   }
 
   async unlock(pin: string) {
@@ -75,6 +126,7 @@ export class PosShell implements OnInit {
     this.pinError.set(null);
     try {
       await this.session.pinLogin(pin);
+      this.loadReady();
       await this.store.refreshMenu().catch((e) => this.toasts.error(e));
       if (this.router.url === '/pos' || this.router.url === '/pos/') this.router.navigateByUrl('/pos/floor');
     } catch (e) {

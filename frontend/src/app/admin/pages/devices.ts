@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Api, ApiError } from '../../core/api';
 import { detectCapabilities } from '../../core/device-info';
-import { CurrentDevice, Device, Reader } from '../../core/models';
+import { CurrentDevice, Device, DeviceRole, Reader } from '../../core/models';
 import { Modal } from '../../shared/modal';
 import { Toasts } from '../../shared/toast';
 import { AdminContext } from '../admin-context';
@@ -21,16 +21,17 @@ import { AdminContext } from '../admin-context';
       <div class="alert alert-success d-flex align-items-center">
         <i class="bi bi-check-circle-fill me-2"></i>
         <div class="me-auto">This browser is registered as <strong>{{ c.device.name }}</strong> at {{ c.location_name }}.</div>
-        <button class="btn btn-sm btn-success" (click)="router.navigateByUrl('/pos')">Open POS</button>
+        <button class="btn btn-sm btn-success" (click)="router.navigateByUrl(openUrl(c.device.role))">Open {{ roleLabel(c.device.role) }}</button>
       </div>
     }
     <div class="card"><div class="table-responsive">
       <table class="table align-middle mb-0">
-        <thead><tr><th>Name</th><th>Location</th><th>Device</th><th>Capabilities</th><th>Card reader</th><th>Last seen</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Use</th><th>Location</th><th>Device</th><th>Capabilities</th><th>Card reader</th><th>Last seen</th><th>Status</th><th></th></tr></thead>
         <tbody>
           @for (d of devices(); track d.id) {
             <tr [class.text-secondary]="d.status !== 'active'">
               <td class="fw-semibold">{{ d.name }} @if (d.id === current()?.device?.id) { <span class="badge text-bg-primary">This device</span> }</td>
+              <td><span class="badge text-bg-light border"><i class="bi me-1" [class]="roleIcon(d.role)"></i>{{ roleLabel(d.role) }}</span></td>
               <td>{{ ctx.locationName(d.location_id) }}</td>
               <td class="small"><i class="bi me-1" [class]="icon(d)"></i>{{ d.os_name ?? 'Unknown' }} {{ d.os_version }}<br>
                 <span class="text-secondary">{{ d.browser_name }} {{ d.browser_version }} · app {{ d.app_version ?? '?' }}</span></td>
@@ -39,7 +40,7 @@ import { AdminContext } from '../admin-context';
                 <span class="badge ms-1" [class]="d.nfc_available ? 'text-bg-success' : 'text-bg-light'">Tap to Pay</span>
                 <span class="badge ms-1" [class]="d.printer_compatible ? 'text-bg-success' : 'text-bg-light'">Printer</span></td>
               <td class="small">
-                @if (readersAt(d.location_id).length && d.status === 'active') {
+                @if (d.role === 'pos' && readersAt(d.location_id).length && d.status === 'active') {
                   <select class="form-select form-select-sm" [ngModel]="d.default_reader_id ?? ''" (ngModelChange)="setReader(d, $event)" [attr.aria-label]="'Card reader for ' + d.name">
                     <option value="">None</option>
                     @for (r of readersAt(d.location_id); track r.id) { <option [value]="r.id">{{ r.label }}</option> }</select>
@@ -54,7 +55,7 @@ import { AdminContext } from '../admin-context';
                 }
               </td>
             </tr>
-          } @empty { <tr><td colspan="8" class="text-center text-secondary py-4">No devices registered yet</td></tr> }
+          } @empty { <tr><td colspan="9" class="text-center text-secondary py-4">No devices registered yet</td></tr> }
         </tbody>
       </table>
     </div></div>
@@ -62,10 +63,18 @@ import { AdminContext } from '../admin-context';
       Tap to Pay on iPhone/Android needs the native POS app. Web browsers cannot accept payment cards over NFC.</p>
 
     @if (reg) {
-      <app-modal title="Register this device as a POS terminal" (closed)="reg = null">
+      <app-modal title="Register this device" (closed)="reg = null">
         <form id="dr" class="row g-3" (ngSubmit)="register()">
-          <div class="col-12"><label class="form-label" for="dn">Terminal name</label>
-            <input id="dn" class="form-control" name="name" [(ngModel)]="reg.name" required placeholder="e.g. Front counter iPad"></div>
+          <div class="col-12"><span class="form-label d-block">Use this device as</span>
+            <div class="d-grid gap-2" style="grid-template-columns: repeat(2, 1fr)">
+              @for (r of roles; track r.value) {
+                <button type="button" class="btn text-start" [class]="reg.role === r.value ? 'btn-primary' : 'btn-outline-secondary'" (click)="reg.role = r.value" [attr.data-test]="'role-' + r.value">
+                  <i class="bi d-block fs-4" [class]="r.icon"></i><span class="fw-semibold">{{ r.label }}</span>
+                  <span class="d-block small" [class.text-secondary]="reg.role !== r.value">{{ r.hint }}</span></button>
+              }
+            </div></div>
+          <div class="col-12"><label class="form-label" for="dn">Name</label>
+            <input id="dn" class="form-control" name="name" [(ngModel)]="reg.name" required placeholder="e.g. Front counter iPad, Grill screen"></div>
           <div class="col-12"><label class="form-label" for="dl">Location</label>
             <select id="dl" class="form-select" name="loc" [(ngModel)]="reg.location_id">
               @for (l of ctx.locations(); track l.id) { <option [value]="l.id">{{ l.name }}</option> }</select></div>
@@ -83,7 +92,16 @@ export class DevicesPage implements OnInit {
   devices = signal<Device[]>([]);
   current = signal<CurrentDevice | null>(null);
   caps = detectCapabilities();
-  reg: { name: string; location_id: string } | null = null;
+  reg: { name: string; location_id: string; role: DeviceRole } | null = null;
+  roles: { value: DeviceRole; label: string; icon: string; hint: string }[] = [
+    { value: 'pos', label: 'POS terminal', icon: 'bi-tablet-landscape', hint: 'Staff sign in with a PIN' },
+    { value: 'kds', label: 'Kitchen display', icon: 'bi-display', hint: 'Tickets by station on the line, no PIN' },
+    { value: 'expo', label: 'Expo display', icon: 'bi-grid-3x3-gap', hint: 'Whole orders and hand-off, no PIN' },
+    { value: 'display', label: 'Pickup board', icon: 'bi-tv', hint: 'Customer-facing, read-only' },
+  ];
+  roleLabel(r: DeviceRole) { return this.roles.find((x) => x.value === r)?.label ?? r; }
+  roleIcon(r: DeviceRole) { return this.roles.find((x) => x.value === r)?.icon ?? 'bi-question'; }
+  openUrl(r: DeviceRole) { return r === 'kds' ? '/kds' : r === 'expo' ? '/expo' : r === 'display' ? '/board' : '/pos'; }
   readers = signal<Reader[]>([]);
   readersAt(loc: string) { return this.readers().filter((r) => r.location_id === loc); }
   async setReader(d: Device, readerId: string) {
@@ -108,12 +126,12 @@ export class DevicesPage implements OnInit {
 
   icon(d: Device) { return { phone: 'bi-phone', tablet: 'bi-tablet', desktop: 'bi-pc-display', laptop: 'bi-laptop', unknown: 'bi-question-circle' }[d.category]; }
 
-  startRegister() { this.reg = { name: '', location_id: this.ctx.location()?.id ?? '' }; }
+  startRegister() { this.reg = { name: '', location_id: this.ctx.location()?.id ?? '', role: 'pos' }; }
 
   async register() {
     if (!this.reg) return;
     try {
-      await this.api.admin.post('/devices/register', { ...this.reg, role: 'pos', capabilities: this.caps });
+      await this.api.admin.post('/devices/register', { ...this.reg, capabilities: this.caps });
       this.reg = null;
       this.toasts.success('Device registered');
       await this.load();

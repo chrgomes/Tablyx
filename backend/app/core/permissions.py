@@ -22,6 +22,7 @@ class P(StrEnum):
     PAYMENTS_REFUND = "payments.refund"
     PAYMENTS_VIEW = "payments.view"
     PAYMENTS_MANAGE = "payments.manage"
+    KITCHEN_MANAGE = "kitchen.manage"
 
 
 PERMISSION_DESCRIPTIONS: dict[str, str] = {
@@ -44,6 +45,7 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     P.PAYMENTS_REFUND: "Refund payments (manager approval)",
     P.PAYMENTS_VIEW: "View transaction history for the location",
     P.PAYMENTS_MANAGE: "Manage card readers and location payment settings",
+    P.KITCHEN_MANAGE: "Manage kitchen stations, routing, printers and view kitchen performance",
 }
 
 ALL_PERMISSIONS = [p.value for p in P]

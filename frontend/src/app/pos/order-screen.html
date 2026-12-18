@@ -44,6 +44,22 @@
       </div>
       <button class="btn btn-outline-secondary btn-sm" (click)="openDialog('details')" [disabled]="!editable()" aria-label="Order details"><i class="bi bi-pencil"></i></button>
     </div>
+    @if (order(); as o) {
+      @if (fb(o.fulfillment_status); as f) {
+        <div class="kitchen-bar px-3 py-1 border-bottom d-flex align-items-center gap-2" [class.bg-success-subtle]="o.fulfillment_status === 'ready'">
+          <span class="badge" [class]="f.cls" data-test="kitchen-status">{{ f.label }}</span>
+          @if (o.is_rush && o.fulfillment_status === 'in_kitchen') { <span class="badge text-bg-danger">Rush</span> }
+          <button class="btn btn-link btn-sm p-0 me-auto" (click)="openTickets()">Kitchen tickets</button>
+          @if (o.fulfillment_status === 'ready') {
+            <button class="btn btn-success btn-sm" (click)="pickedUp()" [disabled]="busy()" data-test="picked-up">
+              <i class="bi bi-bag-check me-1"></i>{{ o.channel === 'dine_in' ? 'Served' : 'Picked up' }}</button>
+          } @else if (o.fulfillment_status === 'in_kitchen' && editable()) {
+            <button class="btn btn-outline-danger btn-sm" (click)="toggleRush()" [disabled]="busy()">
+              <i class="bi bi-lightning me-1"></i>{{ o.is_rush ? 'Clear rush' : 'Rush' }}</button>
+          }
+        </div>
+      }
+    }
 
     <div class="lines flex-grow-1 overflow-auto">
       @if (loading()) { <div class="text-center p-4"><span class="spinner-border"></span></div> }
@@ -87,8 +103,12 @@
       </div>
       <div class="actions p-2 border-top d-grid gap-2">
         @if (editable()) {
-          <button class="btn btn-success btn-lg" [disabled]="!pendingCount() || busy()" (click)="send()">
-            <i class="bi bi-send me-1"></i>Send @if (pendingCount()) { ({{ pendingCount() }}) }</button>
+          <div class="d-flex gap-2">
+            <button class="btn btn-success btn-lg flex-grow-1" [disabled]="!pendingCount() || busy()" (click)="send()" data-test="send">
+              <i class="bi bi-send me-1"></i>Send @if (pendingCount()) { ({{ pendingCount() }}) } @if (rush()) { · Rush }</button>
+            <button class="btn btn-lg flex-shrink-0 rush-btn" [class]="rush() ? 'btn-danger' : 'btn-outline-danger'" [disabled]="!pendingCount() || busy()"
+                    (click)="rush.set(!rush())" [attr.aria-pressed]="rush()" title="Send as a rush order" aria-label="Rush"><i class="bi bi-lightning-fill"></i></button>
+          </div>
           <div class="d-grid gap-2" style="grid-template-columns: repeat(4, 1fr)">
             <button class="btn btn-outline-secondary" (click)="hold()"><i class="bi d-block" [class]="o.status === 'held' ? 'bi-play' : 'bi-pause'"></i>{{ o.status === 'held' ? 'Resume' : 'Hold' }}</button>
             <button class="btn btn-outline-secondary" (click)="openDialog('discount')"><i class="bi bi-percent d-block"></i>Discount</button>
@@ -220,4 +240,22 @@
 
 @if (approval(); as a) {
   <app-approval-dialog [reason]="a.reason" [error]="a.error" [busy]="busy()" (approve)="approve($event)" (cancel)="approval.set(null)" />
+}
+
+@if (tickets(); as ts) {
+  <app-modal title="Kitchen tickets" (closed)="tickets.set(null)">
+    @for (t of ts; track t.id) {
+      <div class="border rounded p-2 mb-2" [class.opacity-50]="t.status === 'voided'">
+        <div class="d-flex align-items-center mb-1">
+          <span class="fw-semibold me-auto">{{ t.station_name }} @if (t.fire_number > 1) { <span class="text-secondary small">· send {{ t.fire_number }}</span> }</span>
+          <span class="badge" [class]="ticketBadge(t.status)">{{ t.status === 'done' ? 'ready' : t.status }}</span>
+        </div>
+        @for (i of t.items; track i.id) {
+          <div class="small" [class.text-decoration-line-through]="i.status === 'voided'">
+            {{ i.quantity }} × {{ i.name }} @if (i.status === 'ready') { <i class="bi bi-check2 text-success"></i> }</div>
+        }
+      </div>
+    } @empty { <div class="text-secondary">Nothing has been sent to the kitchen.</div> }
+    <div footer><button class="btn btn-secondary" (click)="tickets.set(null)">Close</button></div>
+  </app-modal>
 }

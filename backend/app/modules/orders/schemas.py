@@ -5,7 +5,7 @@ from decimal import Decimal
 from pydantic import Field, model_validator
 
 from app.core.schemas import Pin, Schema
-from app.models.enums import DiscountType, OrderChannel, OrderItemStatus, OrderStatus, PaymentStatus
+from app.models.enums import DiscountType, FulfillmentStatus, OrderChannel, OrderItemStatus, OrderStatus, PaymentStatus
 
 
 class Approval(Schema):
@@ -152,6 +152,10 @@ class OrderOut(Schema):
     tip_cents: int
     refunded_cents: int
     balance_due_cents: int
+    fulfillment_status: FulfillmentStatus = FulfillmentStatus.NONE
+    is_rush: bool = False
+    ready_at: datetime | None = None
+    picked_up_at: datetime | None = None
     opened_at: datetime
     closed_at: datetime | None
     voided_at: datetime | None
@@ -177,6 +181,9 @@ class OrderSummaryOut(Schema):
     paid_cents: int
     tip_cents: int
     item_count: int = 0
+    fulfillment_status: FulfillmentStatus = FulfillmentStatus.NONE
+    is_rush: bool = False
+    ready_at: datetime | None = None
     opened_at: datetime
     closed_at: datetime | None
     updated_at: datetime

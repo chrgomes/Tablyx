@@ -24,7 +24,9 @@ class DeviceStatus(StrEnum):
 
 class DeviceRole(StrEnum):
     POS = "pos"
-    KDS = "kds"  # Phase 3
+    KDS = "kds"  # kitchen display: device-authenticated, no PIN
+    DISPLAY = "display"  # customer-facing "Now ready" board: read-only
+    EXPO = "expo"  # expediter screen: whole orders and hand-off, kept apart from the line's kitchen displays
 
 
 class OrderChannel(StrEnum):
@@ -104,3 +106,58 @@ class ReaderStatus(StrEnum):
     ONLINE = "online"
     OFFLINE = "offline"
     UNKNOWN = "unknown"
+
+
+class StationKind(StrEnum):
+    GRILL = "grill"
+    FRYER = "fryer"
+    PANTRY = "pantry"
+    BEVERAGE = "beverage"
+    DESSERT = "dessert"
+    GENERAL = "general"
+
+
+class TicketStatus(StrEnum):
+    NEW = "new"  # fired, nobody has started it
+    PREPARING = "preparing"
+    DONE = "done"  # bumped off the screen (recallable)
+    VOIDED = "voided"  # every item on it was voided / the order was voided
+
+
+class TicketItemStatus(StrEnum):
+    NEW = "new"
+    READY = "ready"
+    VOIDED = "voided"
+
+
+class FulfillmentStatus(StrEnum):
+    NONE = "none"  # nothing sent to the kitchen yet
+    IN_KITCHEN = "in_kitchen"
+    READY = "ready"  # every ticket done
+    PICKED_UP = "picked_up"  # handed to the customer (takeout) / served
+
+
+class PrinterProtocol(StrEnum):
+    STAR_CLOUDPRNT = "star_cloudprnt"
+    EPSON_SDP = "epson_sdp"  # Epson Server Direct Print
+    TERMINAL = "terminal"  # USB / Bluetooth printer attached to a registered POS or kitchen screen
+
+
+class PrinterCommandSet(StrEnum):
+    """Byte-level language of a printer driven through a terminal."""
+    ESCPOS = "escpos"  # Epson ESC/POS and the many printers that copy it
+    STARPRNT = "starprnt"  # Star StarPRNT / Line Mode
+
+
+class PrintJobStatus(StrEnum):
+    QUEUED = "queued"
+    PRINTING = "printing"  # handed to the printer, awaiting its result
+    DONE = "done"
+    FAILED = "failed"
+
+
+class PrintJobKind(StrEnum):
+    TICKET = "ticket"
+    VOID = "void"
+    REPRINT = "reprint"
+    TEST = "test"

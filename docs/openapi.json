@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Restaurant POS Platform API",
-  "version": "0.2.0"
+  "version": "0.3.0"
  },
  "paths": {
   "/api/v1/auth/register": {
@@ -3653,7 +3653,7 @@
      "orders"
     ],
     "summary": "Send Order",
-    "description": "Fire pending items to the kitchen. (Phase 3 routes these to KDS stations/printers.)",
+    "description": "Fire pending items to the kitchen: one ticket per station (see kitchen routing), shown on\nkitchen screens and printed on the station's cloud printer.",
     "operationId": "send_order_api_v1_orders__order_id__send_post",
     "parameters": [
      {
@@ -3667,6 +3667,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/SendIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -5315,6 +5332,2346 @@
     }
    }
   },
+  "/api/v1/events": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Events",
+    "description": "Server-Sent Events for this terminal's location: ``kitchen`` (tickets changed) and ``orders``\n(an order's kitchen status changed). Messages carry no data; re-read the endpoints you show.",
+    "operationId": "events_api_v1_events_get",
+    "parameters": [
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/config": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Config",
+    "operationId": "kds_config_api_v1_kds_config_get",
+    "parameters": [
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KdsConfigOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/tickets": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Tickets",
+    "operationId": "kds_tickets_api_v1_kds_tickets_get",
+    "parameters": [
+     {
+      "name": "view",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^(active|done)$",
+       "default": "active",
+       "title": "View"
+      }
+     },
+     {
+      "name": "station_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Station Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TicketOut"
+         },
+         "title": "Response Kds Tickets Api V1 Kds Tickets Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/tickets/{ticket_id}/start": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Start",
+    "operationId": "kds_start_api_v1_kds_tickets__ticket_id__start_post",
+    "parameters": [
+     {
+      "name": "ticket_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Ticket Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TicketOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/tickets/{ticket_id}/items/{item_id}/toggle": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Toggle Item",
+    "operationId": "kds_toggle_item_api_v1_kds_tickets__ticket_id__items__item_id__toggle_post",
+    "parameters": [
+     {
+      "name": "ticket_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Ticket Id"
+      }
+     },
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Item Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TicketOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/tickets/{ticket_id}/bump": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Bump",
+    "operationId": "kds_bump_api_v1_kds_tickets__ticket_id__bump_post",
+    "parameters": [
+     {
+      "name": "ticket_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Ticket Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TicketOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/tickets/{ticket_id}/recall": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Recall",
+    "operationId": "kds_recall_api_v1_kds_tickets__ticket_id__recall_post",
+    "parameters": [
+     {
+      "name": "ticket_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Ticket Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TicketOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/tickets/{ticket_id}/priority": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Priority",
+    "operationId": "kds_priority_api_v1_kds_tickets__ticket_id__priority_post",
+    "parameters": [
+     {
+      "name": "ticket_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Ticket Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PriorityIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TicketOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/keys": {
+   "put": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Share Keys",
+    "description": "'Apply this layout to all kitchen screens', from a kitchen screen.",
+    "operationId": "kds_share_keys_api_v1_kds_keys_put",
+    "parameters": [
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BumpKeysIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KitchenSettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/tickets/{ticket_id}/reprint": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Reprint",
+    "operationId": "kds_reprint_api_v1_kds_tickets__ticket_id__reprint_post",
+    "parameters": [
+     {
+      "name": "ticket_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Ticket Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/expo": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Expo",
+    "description": "Expo screen: every order in the kitchen or waiting to go out, with all of its station tickets.",
+    "operationId": "kds_expo_api_v1_kds_expo_get",
+    "parameters": [
+     {
+      "name": "view",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^(active|done)$",
+       "default": "active",
+       "title": "View"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ExpoOrderOut"
+         },
+         "title": "Response Kds Expo Api V1 Kds Expo Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/orders/{order_id}/picked-up": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Picked Up",
+    "description": "Expo hands the order over (collected, or served to the table).",
+    "operationId": "kds_picked_up_api_v1_kds_orders__order_id__picked_up_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/orders/{order_id}/undo-pickup": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Undo Pickup",
+    "operationId": "kds_undo_pickup_api_v1_kds_orders__order_id__undo_pickup_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/orders/{order_id}/rush": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Rush",
+    "operationId": "kds_rush_api_v1_kds_orders__order_id__rush_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PriorityIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/board": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Board",
+    "description": "Customer-facing pickup board: order numbers being prepared and ready. Takeout-style orders only;\nnames only if the location enables it (first name only).",
+    "operationId": "board_api_v1_board_get",
+    "parameters": [
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BoardOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/orders/{order_id}/tickets": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Order Tickets",
+    "operationId": "order_tickets_api_v1_orders__order_id__tickets_get",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TicketOut"
+         },
+         "title": "Response Order Tickets Api V1 Orders  Order Id  Tickets Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/orders/{order_id}/rush": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Order Rush",
+    "operationId": "order_rush_api_v1_orders__order_id__rush_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PriorityIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/orders/{order_id}/picked-up": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Order Picked Up",
+    "description": "Hand-off: the customer collected a ready order (or a ready dine-in order was served).",
+    "operationId": "order_picked_up_api_v1_orders__order_id__picked_up_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/pos/kitchen/ready": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Pos Ready",
+    "description": "Orders at this location whose food is ready and not yet handed over (for a POS banner).",
+    "operationId": "pos_ready_api_v1_pos_kitchen_ready_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ReadyOrderOut"
+         },
+         "type": "array",
+         "title": "Response Pos Ready Api V1 Pos Kitchen Ready Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/locations/{location_id}/kitchen-settings": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Get Kitchen Settings",
+    "operationId": "get_kitchen_settings_api_v1_locations__location_id__kitchen_settings_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KitchenSettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Put Kitchen Settings",
+    "operationId": "put_kitchen_settings_api_v1_locations__location_id__kitchen_settings_put",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KitchenSettingsIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KitchenSettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/locations/{location_id}/kitchen-keys": {
+   "put": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Put Kitchen Keys",
+    "description": "Bump bar layout for every kitchen screen at this location (a screen can still keep its own).",
+    "operationId": "put_kitchen_keys_api_v1_locations__location_id__kitchen_keys_put",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BumpKeysIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KitchenSettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Delete Kitchen Keys",
+    "description": "Back to the built-in default layout.",
+    "operationId": "delete_kitchen_keys_api_v1_locations__location_id__kitchen_keys_delete",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KitchenSettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kitchen-stations": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "List Stations",
+    "operationId": "list_stations_api_v1_kitchen_stations_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/StationOut"
+         },
+         "title": "Response List Stations Api V1 Kitchen Stations Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Create Station",
+    "operationId": "create_station_api_v1_kitchen_stations_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StationIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kitchen-stations/{station_id}": {
+   "patch": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Patch Station",
+    "operationId": "patch_station_api_v1_kitchen_stations__station_id__patch",
+    "parameters": [
+     {
+      "name": "station_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Station Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StationPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Delete Station",
+    "description": "Delete a station. Its routing rules go with it (those items fall back to the default station);\nopen tickets move to the default station.",
+    "operationId": "delete_station_api_v1_kitchen_stations__station_id__delete",
+    "parameters": [
+     {
+      "name": "station_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Station Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/locations/{location_id}/kitchen-routes": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Get Routes",
+    "operationId": "get_routes_api_v1_locations__location_id__kitchen_routes_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RouteOut"
+         },
+         "title": "Response Get Routes Api V1 Locations  Location Id  Kitchen Routes Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Put Routes",
+    "description": "Replace the location's routing rules. Products/categories without a rule use the default station.",
+    "operationId": "put_routes_api_v1_locations__location_id__kitchen_routes_put",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RoutesIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RouteOut"
+         },
+         "title": "Response Put Routes Api V1 Locations  Location Id  Kitchen Routes Put"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kitchen-printers": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "List Printers",
+    "operationId": "list_printers_api_v1_kitchen_printers_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/PrinterOut"
+         },
+         "title": "Response List Printers Api V1 Kitchen Printers Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Create Printer",
+    "description": "Add a printer. Cloud printers get a password, shown only once (rotate it if it is lost).\nTerminal printers are then connected on the chosen terminal (USB or Bluetooth).",
+    "operationId": "create_printer_api_v1_kitchen_printers_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PrinterIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrinterSetupOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kitchen-printers/{printer_id}": {
+   "patch": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Patch Printer",
+    "operationId": "patch_printer_api_v1_kitchen_printers__printer_id__patch",
+    "parameters": [
+     {
+      "name": "printer_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Printer Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PrinterPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrinterOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Delete Printer",
+    "operationId": "delete_printer_api_v1_kitchen_printers__printer_id__delete",
+    "parameters": [
+     {
+      "name": "printer_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Printer Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kitchen-printers/{printer_id}/rotate-secret": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Rotate Printer Secret",
+    "operationId": "rotate_printer_secret_api_v1_kitchen_printers__printer_id__rotate_secret_post",
+    "parameters": [
+     {
+      "name": "printer_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Printer Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrinterSetupOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kitchen-printers/{printer_id}/test": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Test Printer",
+    "operationId": "test_printer_api_v1_kitchen_printers__printer_id__test_post",
+    "parameters": [
+     {
+      "name": "printer_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Printer Id"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrintJobOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kitchen-printers/{printer_id}/jobs": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Printer Jobs",
+    "operationId": "printer_jobs_api_v1_kitchen_printers__printer_id__jobs_get",
+    "parameters": [
+     {
+      "name": "printer_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Printer Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/PrintJobOut"
+         },
+         "title": "Response Printer Jobs Api V1 Kitchen Printers  Printer Id  Jobs Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/device-print/printers": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Relay Printers",
+    "description": "Printers this terminal is responsible for.",
+    "operationId": "relay_printers_api_v1_device_print_printers_get",
+    "parameters": [
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RelayPrinterOut"
+         },
+         "title": "Response Relay Printers Api V1 Device Print Printers Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/device-print/printers/{printer_id}/status": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Relay Status",
+    "description": "Heartbeat from the terminal: whether it has a live connection to the printer.",
+    "operationId": "relay_status_api_v1_device_print_printers__printer_id__status_post",
+    "parameters": [
+     {
+      "name": "printer_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Printer Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RelayStatusIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/device-print/printers/{printer_id}/next": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Relay Next",
+    "description": "Claim the next job, rendered in the printer's command language. 204 when there is none.",
+    "operationId": "relay_next_api_v1_device_print_printers__printer_id__next_post",
+    "parameters": [
+     {
+      "name": "printer_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Printer Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RelayJobOut"
+        }
+       }
+      }
+     },
+     "204": {
+      "description": "No job waiting"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/device-print/jobs/{job_id}/result": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Relay Result",
+    "description": "The terminal reports whether the bytes reached the printer. Failures are retried (3 tries).",
+    "operationId": "relay_result_api_v1_device_print_jobs__job_id__result_post",
+    "parameters": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Job Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RelayResultIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kitchen/performance": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Performance",
+    "description": "Ticket times (fired to bumped) for completed tickets in the period: overall, by station, by\nhour of day (location time) and for the most-ordered items. Default period: today, location time.",
+    "operationId": "performance_api_v1_kitchen_performance_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Since"
+      }
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Until"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PerformanceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/print/star": {
+   "post": {
+    "tags": [
+     "cloud printers"
+    ],
+    "summary": "Star Poll",
+    "operationId": "star_poll_api_v1_print_star_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "type": "object",
+          "additionalProperties": true
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Status"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "cloud printers"
+    ],
+    "summary": "Star Fetch",
+    "operationId": "star_fetch_api_v1_print_star_get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Token"
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "text/plain",
+       "title": "Type"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "cloud printers"
+    ],
+    "summary": "Star Result",
+    "operationId": "star_result_api_v1_print_star_delete",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "",
+       "title": "Code"
+      }
+     },
+     {
+      "name": "token",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/print/epson": {
+   "post": {
+    "tags": [
+     "cloud printers"
+    ],
+    "summary": "Epson",
+    "operationId": "epson_api_v1_print_epson_post",
+    "requestBody": {
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_epson_api_v1_print_epson_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/audit-logs": {
    "get": {
     "tags": [
@@ -5723,6 +8080,113 @@
      "total"
     ],
     "title": "AuditPage"
+   },
+   "BoardEntry": {
+    "properties": {
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_number"
+    ],
+    "title": "BoardEntry"
+   },
+   "BoardOut": {
+    "properties": {
+     "location_name": {
+      "type": "string",
+      "title": "Location Name"
+     },
+     "preparing": {
+      "items": {
+       "$ref": "#/components/schemas/BoardEntry"
+      },
+      "type": "array",
+      "title": "Preparing"
+     },
+     "ready": {
+      "items": {
+       "$ref": "#/components/schemas/BoardEntry"
+      },
+      "type": "array",
+      "title": "Ready"
+     },
+     "server_time": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Server Time"
+     }
+    },
+    "type": "object",
+    "required": [
+     "location_name",
+     "preparing",
+     "ready",
+     "server_time"
+    ],
+    "title": "BoardOut"
+   },
+   "Body_epson_api_v1_print_epson_post": {
+    "properties": {
+     "ConnectionType": {
+      "type": "string",
+      "title": "Connectiontype",
+      "default": ""
+     },
+     "ResponseFile": {
+      "type": "string",
+      "title": "Responsefile",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "title": "Body_epson_api_v1_print_epson_post"
+   },
+   "BumpKeysIn": {
+    "properties": {
+     "keys": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Keys"
+     }
+    },
+    "type": "object",
+    "required": [
+     "keys"
+    ],
+    "title": "BumpKeysIn",
+    "description": "A bump bar layout: actions with their keys (physical key codes, e.g. \"Enter\", \"Shift+Tab\"). Screens\ngive an action that is left out its default keys, so layouts saved before an action existed keep working."
    },
    "Capabilities": {
     "properties": {
@@ -6336,7 +8800,9 @@
     "type": "string",
     "enum": [
      "pos",
-     "kds"
+     "kds",
+     "display",
+     "expo"
     ],
     "title": "DeviceRole"
    },
@@ -6734,6 +9200,137 @@
     "type": "object",
     "title": "EmployeePatch"
    },
+   "ExpoOrderOut": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "channel": {
+      "$ref": "#/components/schemas/OrderChannel"
+     },
+     "table_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table Label"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "server_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server Name"
+     },
+     "order_notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Notes"
+     },
+     "is_rush": {
+      "type": "boolean",
+      "title": "Is Rush"
+     },
+     "fulfillment_status": {
+      "$ref": "#/components/schemas/FulfillmentStatus"
+     },
+     "first_fired_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "First Fired At"
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
+     },
+     "picked_up_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Picked Up At"
+     },
+     "tickets": {
+      "items": {
+       "$ref": "#/components/schemas/TicketOut"
+      },
+      "type": "array",
+      "title": "Tickets"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_id",
+     "order_number",
+     "channel",
+     "table_label",
+     "customer_name",
+     "server_name",
+     "order_notes",
+     "is_rush",
+     "fulfillment_status",
+     "first_fired_at",
+     "ready_at",
+     "picked_up_at",
+     "tickets"
+    ],
+    "title": "ExpoOrderOut",
+    "description": "One order on the expo screen, with every station's ticket for it."
+   },
+   "FulfillmentStatus": {
+    "type": "string",
+    "enum": [
+     "none",
+     "in_kitchen",
+     "ready",
+     "picked_up"
+    ],
+    "title": "FulfillmentStatus"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -7113,6 +9710,177 @@
     },
     "type": "object",
     "title": "ItemPatch"
+   },
+   "KdsConfigOut": {
+    "properties": {
+     "device_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Device Id"
+     },
+     "device_name": {
+      "type": "string",
+      "title": "Device Name"
+     },
+     "device_role": {
+      "$ref": "#/components/schemas/DeviceRole"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "location_name": {
+      "type": "string",
+      "title": "Location Name"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     },
+     "stations": {
+      "items": {
+       "$ref": "#/components/schemas/StationOut"
+      },
+      "type": "array",
+      "title": "Stations"
+     },
+     "settings": {
+      "$ref": "#/components/schemas/KitchenSettingsOut"
+     },
+     "server_time": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Server Time"
+     }
+    },
+    "type": "object",
+    "required": [
+     "device_id",
+     "device_name",
+     "device_role",
+     "location_id",
+     "location_name",
+     "timezone",
+     "stations",
+     "settings",
+     "server_time"
+    ],
+    "title": "KdsConfigOut"
+   },
+   "KitchenSettingsIn": {
+    "properties": {
+     "warn_after_minutes": {
+      "type": "integer",
+      "maximum": 240.0,
+      "minimum": 1.0,
+      "title": "Warn After Minutes"
+     },
+     "late_after_minutes": {
+      "type": "integer",
+      "maximum": 240.0,
+      "minimum": 1.0,
+      "title": "Late After Minutes"
+     },
+     "board_show_names": {
+      "type": "boolean",
+      "title": "Board Show Names",
+      "default": false
+     },
+     "board_clear_minutes": {
+      "type": "integer",
+      "maximum": 240.0,
+      "minimum": 1.0,
+      "title": "Board Clear Minutes",
+      "default": 30
+     }
+    },
+    "type": "object",
+    "required": [
+     "warn_after_minutes",
+     "late_after_minutes"
+    ],
+    "title": "KitchenSettingsIn"
+   },
+   "KitchenSettingsOut": {
+    "properties": {
+     "warn_after_minutes": {
+      "type": "integer",
+      "maximum": 240.0,
+      "minimum": 1.0,
+      "title": "Warn After Minutes"
+     },
+     "late_after_minutes": {
+      "type": "integer",
+      "maximum": 240.0,
+      "minimum": 1.0,
+      "title": "Late After Minutes"
+     },
+     "board_show_names": {
+      "type": "boolean",
+      "title": "Board Show Names",
+      "default": false
+     },
+     "board_clear_minutes": {
+      "type": "integer",
+      "maximum": 240.0,
+      "minimum": 1.0,
+      "title": "Board Clear Minutes",
+      "default": 30
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "bump_keys": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bump Keys"
+     },
+     "bump_keys_updated_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bump Keys Updated At"
+     },
+     "bump_keys_updated_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bump Keys Updated By"
+     }
+    },
+    "type": "object",
+    "required": [
+     "warn_after_minutes",
+     "late_after_minutes",
+     "location_id"
+    ],
+    "title": "KitchenSettingsOut"
    },
    "LayoutItem": {
     "properties": {
@@ -8736,6 +11504,39 @@
       "type": "integer",
       "title": "Balance Due Cents"
      },
+     "fulfillment_status": {
+      "$ref": "#/components/schemas/FulfillmentStatus",
+      "default": "none"
+     },
+     "is_rush": {
+      "type": "boolean",
+      "title": "Is Rush",
+      "default": false
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
+     },
+     "picked_up_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Picked Up At"
+     },
      "opened_at": {
       "type": "string",
       "format": "date-time",
@@ -9024,6 +11825,27 @@
       "type": "integer",
       "title": "Item Count",
       "default": 0
+     },
+     "fulfillment_status": {
+      "$ref": "#/components/schemas/FulfillmentStatus",
+      "default": "none"
+     },
+     "is_rush": {
+      "type": "boolean",
+      "title": "Is Rush",
+      "default": false
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
      },
      "opened_at": {
       "type": "string",
@@ -9648,6 +12470,132 @@
     "title": "PaymentsStatusOut",
     "description": "What the admin and terminal need to know about card acceptance."
    },
+   "PerfRow": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "tickets": {
+      "type": "integer",
+      "title": "Tickets"
+     },
+     "items": {
+      "type": "integer",
+      "title": "Items"
+     },
+     "avg_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Seconds"
+     },
+     "p90_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P90 Seconds"
+     },
+     "late": {
+      "type": "integer",
+      "title": "Late"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "label",
+     "tickets",
+     "items",
+     "avg_seconds",
+     "p90_seconds",
+     "late"
+    ],
+    "title": "PerfRow"
+   },
+   "PerformanceOut": {
+    "properties": {
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "since": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Since"
+     },
+     "until": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Until"
+     },
+     "late_after_minutes": {
+      "type": "integer",
+      "title": "Late After Minutes"
+     },
+     "total": {
+      "$ref": "#/components/schemas/PerfRow"
+     },
+     "stations": {
+      "items": {
+       "$ref": "#/components/schemas/PerfRow"
+      },
+      "type": "array",
+      "title": "Stations"
+     },
+     "hours": {
+      "items": {
+       "$ref": "#/components/schemas/PerfRow"
+      },
+      "type": "array",
+      "title": "Hours"
+     },
+     "products": {
+      "items": {
+       "$ref": "#/components/schemas/PerfRow"
+      },
+      "type": "array",
+      "title": "Products"
+     },
+     "open_tickets": {
+      "type": "integer",
+      "title": "Open Tickets"
+     },
+     "open_late": {
+      "type": "integer",
+      "title": "Open Late"
+     }
+    },
+    "type": "object",
+    "required": [
+     "location_id",
+     "since",
+     "until",
+     "late_after_minutes",
+     "total",
+     "stations",
+     "hours",
+     "products",
+     "open_tickets",
+     "open_late"
+    ],
+    "title": "PerformanceOut"
+   },
    "PermissionOut": {
     "properties": {
      "code": {
@@ -9693,6 +12641,433 @@
      "pin"
     ],
     "title": "PinLoginIn"
+   },
+   "PrintJobKind": {
+    "type": "string",
+    "enum": [
+     "ticket",
+     "void",
+     "reprint",
+     "test"
+    ],
+    "title": "PrintJobKind"
+   },
+   "PrintJobOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "printer_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Printer Id"
+     },
+     "ticket_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ticket Id"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/PrintJobKind"
+     },
+     "status": {
+      "$ref": "#/components/schemas/PrintJobStatus"
+     },
+     "attempts": {
+      "type": "integer",
+      "title": "Attempts"
+     },
+     "claimed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Claimed At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "created_at",
+     "updated_at",
+     "printer_id",
+     "ticket_id",
+     "kind",
+     "status",
+     "attempts",
+     "claimed_at",
+     "finished_at",
+     "result"
+    ],
+    "title": "PrintJobOut"
+   },
+   "PrintJobStatus": {
+    "type": "string",
+    "enum": [
+     "queued",
+     "printing",
+     "done",
+     "failed"
+    ],
+    "title": "PrintJobStatus"
+   },
+   "PrinterCommandSet": {
+    "type": "string",
+    "enum": [
+     "escpos",
+     "starprnt"
+    ],
+    "title": "PrinterCommandSet",
+    "description": "Byte-level language of a printer driven through a terminal."
+   },
+   "PrinterIn": {
+    "properties": {
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "protocol": {
+      "$ref": "#/components/schemas/PrinterProtocol"
+     },
+     "paper_width_mm": {
+      "type": "integer",
+      "title": "Paper Width Mm",
+      "default": 80
+     },
+     "relay_device_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relay Device Id"
+     },
+     "command_set": {
+      "$ref": "#/components/schemas/PrinterCommandSet",
+      "default": "escpos"
+     }
+    },
+    "type": "object",
+    "required": [
+     "location_id",
+     "name",
+     "protocol"
+    ],
+    "title": "PrinterIn"
+   },
+   "PrinterOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "protocol": {
+      "$ref": "#/components/schemas/PrinterProtocol"
+     },
+     "paper_width_mm": {
+      "type": "integer",
+      "title": "Paper Width Mm"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "last_poll_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Poll At"
+     },
+     "last_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Status"
+     },
+     "device_mac": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Device Mac"
+     },
+     "relay_device_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relay Device Id"
+     },
+     "command_set": {
+      "$ref": "#/components/schemas/PrinterCommandSet",
+      "default": "escpos"
+     },
+     "online": {
+      "type": "boolean",
+      "title": "Online",
+      "default": false
+     },
+     "queued_jobs": {
+      "type": "integer",
+      "title": "Queued Jobs",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "created_at",
+     "updated_at",
+     "location_id",
+     "name",
+     "protocol",
+     "paper_width_mm",
+     "is_active",
+     "last_poll_at",
+     "last_status",
+     "device_mac"
+    ],
+    "title": "PrinterOut"
+   },
+   "PrinterPatch": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 80,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "paper_width_mm": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paper Width Mm"
+     },
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     },
+     "relay_device_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relay Device Id"
+     },
+     "command_set": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PrinterCommandSet"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "title": "PrinterPatch"
+   },
+   "PrinterProtocol": {
+    "type": "string",
+    "enum": [
+     "star_cloudprnt",
+     "epson_sdp",
+     "terminal"
+    ],
+    "title": "PrinterProtocol"
+   },
+   "PrinterSetupOut": {
+    "properties": {
+     "printer": {
+      "$ref": "#/components/schemas/PrinterOut"
+     },
+     "server_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server Url"
+     },
+     "username": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Username"
+     },
+     "password": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Password"
+     },
+     "poll_interval_seconds": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Poll Interval Seconds"
+     }
+    },
+    "type": "object",
+    "required": [
+     "printer"
+    ],
+    "title": "PrinterSetupOut",
+    "description": "Cloud printers: shown once, what to type into the printer's web configuration page.\nTerminal printers have no credentials: they are connected on the terminal itself."
+   },
+   "PriorityIn": {
+    "properties": {
+     "priority": {
+      "type": "boolean",
+      "title": "Priority"
+     }
+    },
+    "type": "object",
+    "required": [
+     "priority"
+    ],
+    "title": "PriorityIn"
    },
    "ProductIn": {
     "properties": {
@@ -10407,6 +13782,67 @@
     ],
     "title": "ReaderStatus"
    },
+   "ReadyOrderOut": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "channel": {
+      "$ref": "#/components/schemas/OrderChannel"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "table_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table Id"
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_id",
+     "order_number",
+     "channel",
+     "customer_name",
+     "table_id",
+     "ready_at"
+    ],
+    "title": "ReadyOrderOut"
+   },
    "RefundCreate": {
     "properties": {
      "client_refund_id": {
@@ -10719,6 +14155,129 @@
      "province"
     ],
     "title": "RegisterTenantIn"
+   },
+   "RelayJobOut": {
+    "properties": {
+     "job_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Job Id"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/PrintJobKind"
+     },
+     "data_base64": {
+      "type": "string",
+      "title": "Data Base64"
+     }
+    },
+    "type": "object",
+    "required": [
+     "job_id",
+     "kind",
+     "data_base64"
+    ],
+    "title": "RelayJobOut"
+   },
+   "RelayPrinterOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "command_set": {
+      "$ref": "#/components/schemas/PrinterCommandSet"
+     },
+     "paper_width_mm": {
+      "type": "integer",
+      "title": "Paper Width Mm"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "queued_jobs": {
+      "type": "integer",
+      "title": "Queued Jobs",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "command_set",
+     "paper_width_mm",
+     "is_active"
+    ],
+    "title": "RelayPrinterOut"
+   },
+   "RelayResultIn": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok"
+    ],
+    "title": "RelayResultIn"
+   },
+   "RelayStatusIn": {
+    "properties": {
+     "connected": {
+      "type": "boolean",
+      "title": "Connected"
+     },
+     "connection": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Connection"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "connected"
+    ],
+    "title": "RelayStatusIn"
    },
    "RemoveDiscountIn": {
     "properties": {
@@ -11202,6 +14761,123 @@
     "type": "object",
     "title": "RolePatch"
    },
+   "RouteIn": {
+    "properties": {
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "category_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Id"
+     },
+     "station_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Station Id"
+     }
+    },
+    "type": "object",
+    "title": "RouteIn"
+   },
+   "RouteOut": {
+    "properties": {
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "category_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Id"
+     },
+     "station_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Station Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "category_id",
+     "station_id"
+    ],
+    "title": "RouteOut"
+   },
+   "RoutesIn": {
+    "properties": {
+     "routes": {
+      "items": {
+       "$ref": "#/components/schemas/RouteIn"
+      },
+      "type": "array",
+      "maxItems": 2000,
+      "title": "Routes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "routes"
+    ],
+    "title": "RoutesIn"
+   },
+   "SendIn": {
+    "properties": {
+     "rush": {
+      "type": "boolean",
+      "title": "Rush",
+      "default": false
+     }
+    },
+    "type": "object",
+    "title": "SendIn"
+   },
    "SimulateIn": {
     "properties": {
      "card": {
@@ -11327,6 +15003,228 @@
      "name"
     ],
     "title": "StaffOut"
+   },
+   "StationIn": {
+    "properties": {
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/StationKind",
+      "default": "general"
+     },
+     "color": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Color"
+     },
+     "sort_order": {
+      "type": "integer",
+      "title": "Sort Order",
+      "default": 0
+     },
+     "printer_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Printer Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "location_id",
+     "name"
+    ],
+    "title": "StationIn"
+   },
+   "StationKind": {
+    "type": "string",
+    "enum": [
+     "grill",
+     "fryer",
+     "pantry",
+     "beverage",
+     "dessert",
+     "general"
+    ],
+    "title": "StationKind"
+   },
+   "StationOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/StationKind"
+     },
+     "color": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Color"
+     },
+     "sort_order": {
+      "type": "integer",
+      "title": "Sort Order"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "is_default": {
+      "type": "boolean",
+      "title": "Is Default"
+     },
+     "printer_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Printer Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "created_at",
+     "updated_at",
+     "location_id",
+     "name",
+     "kind",
+     "color",
+     "sort_order",
+     "is_active",
+     "is_default",
+     "printer_id"
+    ],
+    "title": "StationOut"
+   },
+   "StationPatch": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 60,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/StationKind"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "color": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Color"
+     },
+     "sort_order": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sort Order"
+     },
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     },
+     "printer_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Printer Id"
+     }
+    },
+    "type": "object",
+    "title": "StationPatch"
    },
    "TableIn": {
     "properties": {
@@ -12199,6 +16097,315 @@
     },
     "type": "object",
     "title": "TenantPatch"
+   },
+   "TicketItemOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "order_item_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Item Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "variant_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Name"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     },
+     "modifiers": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Modifiers"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "seat": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seat"
+     },
+     "course": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Course"
+     },
+     "status": {
+      "$ref": "#/components/schemas/TicketItemStatus"
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
+     },
+     "voided_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Voided At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "order_item_id",
+     "name",
+     "variant_name",
+     "quantity",
+     "modifiers",
+     "notes",
+     "seat",
+     "course",
+     "status",
+     "ready_at",
+     "voided_at"
+    ],
+    "title": "TicketItemOut"
+   },
+   "TicketItemStatus": {
+    "type": "string",
+    "enum": [
+     "new",
+     "ready",
+     "voided"
+    ],
+    "title": "TicketItemStatus"
+   },
+   "TicketOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "station_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Station Id"
+     },
+     "station_name": {
+      "type": "string",
+      "title": "Station Name"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "fire_number": {
+      "type": "integer",
+      "title": "Fire Number"
+     },
+     "channel": {
+      "$ref": "#/components/schemas/OrderChannel"
+     },
+     "table_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table Label"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "server_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server Name"
+     },
+     "order_notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Notes"
+     },
+     "status": {
+      "$ref": "#/components/schemas/TicketStatus"
+     },
+     "priority": {
+      "type": "boolean",
+      "title": "Priority"
+     },
+     "fired_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Fired At"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "done_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done At"
+     },
+     "voided_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Voided At"
+     },
+     "recall_count": {
+      "type": "integer",
+      "title": "Recall Count"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/TicketItemOut"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "order_id",
+     "station_id",
+     "station_name",
+     "order_number",
+     "fire_number",
+     "channel",
+     "table_label",
+     "customer_name",
+     "server_name",
+     "order_notes",
+     "status",
+     "priority",
+     "fired_at",
+     "started_at",
+     "done_at",
+     "voided_at",
+     "recall_count",
+     "items"
+    ],
+    "title": "TicketOut"
+   },
+   "TicketStatus": {
+    "type": "string",
+    "enum": [
+     "new",
+     "preparing",
+     "done",
+     "voided"
+    ],
+    "title": "TicketStatus"
    },
    "TokenOut": {
     "properties": {
