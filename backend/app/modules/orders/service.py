@@ -26,7 +26,10 @@ def can_see(ctx: Ctx, order: Order) -> bool:
     p = ctx.principal
     if not p.can_access_location(order.location_id):
         return False
-    return p.has(P.ORDERS_VIEW_ALL) or p.employee_id in (order.server_employee_id, order.created_by_employee_id)
+    if p.has(P.ORDERS_VIEW_ALL) or p.employee_id in (order.server_employee_id, order.created_by_employee_id):
+        return True
+    # catering deposits and balances are taken at the counter by whoever can take payments
+    return order.channel == OrderChannel.CATERING and (p.has(P.PAYMENTS_TAKE) or p.has(P.CATERING_MANAGE))
 
 
 def load(ctx: Ctx, order_id: uuid.UUID, *, for_update: bool = False) -> Order:

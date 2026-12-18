@@ -52,6 +52,7 @@ def pos_menu(ctx: Ctx = Depends(require_pos(P.POS_ACCESS))):
 def list_orders(
     status: list[OrderStatus] = Query(default=[]),
     channel: OrderChannel | None = None,
+    exclude_channel: list[OrderChannel] = Query(default=[]),
     table_id: uuid.UUID | None = None,
     location_id: uuid.UUID | None = None,
     since: datetime | None = None,
@@ -76,6 +77,8 @@ def list_orders(
         stmt = stmt.where(Order.status.in_(status))
     if channel:
         stmt = stmt.where(Order.channel == channel)
+    if exclude_channel:
+        stmt = stmt.where(Order.channel.notin_(exclude_channel))
     if table_id:
         stmt = stmt.where(Order.table_id == table_id)
     if since:

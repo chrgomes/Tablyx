@@ -9,19 +9,26 @@ from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal, set_tenant
+from app.modules.catering import service as catering
 from app.modules.online import deliveries, lifecycle, notify
 
 log = logging.getLogger(__name__)
 
 
 def run_once() -> dict[str, int]:
-    totals = {"fired": 0, "expired": 0, "deliveries": 0, "messages": 0}
+    totals = {"fired": 0, "expired": 0, "deliveries": 0, "catering_fired": 0, "quotes_expired": 0, "reminders": 0,
+              "messages": 0}
     with SessionLocal() as db:
-        tenants = [r[0] for r in db.execute(text("SELECT * FROM online_due_tenants()"))]
+        online = {r[0] for r in db.execute(text("SELECT * FROM online_due_tenants()"))}
+        cater = {r[0] for r in db.execute(text("SELECT * FROM catering_due_tenants()"))}
         db.rollback()
-    for tid in tenants:
-        for key, fn in (("fired", lifecycle.release_due), ("expired", lifecycle.expire_unpaid),
-                        ("deliveries", deliveries.due), ("messages", notify.send_due)):
+    for tid in online | cater:
+        steps = [("fired", lifecycle.release_due), ("expired", lifecycle.expire_unpaid), ("deliveries", deliveries.due)]
+        if tid in cater:  # catering: production time, lapsed quotes, balance reminders (their emails go out below)
+            steps += [("catering_fired", catering.release_due), ("quotes_expired", catering.expire_quotes),
+                      ("reminders", catering.send_reminders)]
+        steps.append(("messages", notify.send_due))
+        for key, fn in steps:
             with SessionLocal() as db:
                 set_tenant(db, tid)
                 try:

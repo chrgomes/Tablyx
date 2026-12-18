@@ -24,6 +24,7 @@ class P(StrEnum):
     PAYMENTS_MANAGE = "payments.manage"
     KITCHEN_MANAGE = "kitchen.manage"
     ONLINE_MANAGE = "online.manage"
+    CATERING_MANAGE = "catering.manage"
 
 
 PERMISSION_DESCRIPTIONS: dict[str, str] = {
@@ -48,6 +49,7 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     P.PAYMENTS_MANAGE: "Manage card readers and location payment settings",
     P.KITCHEN_MANAGE: "Manage kitchen stations, routing, printers and view kitchen performance",
     P.ONLINE_MANAGE: "Manage online and QR ordering, promo codes, delivery services and customers",
+    P.CATERING_MANAGE: "Manage catering packages, quotes, events, deposits and cancellations",
 }
 
 ALL_PERMISSIONS = [p.value for p in P]
