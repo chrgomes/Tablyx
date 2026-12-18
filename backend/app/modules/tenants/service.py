@@ -1,0 +1,58 @@
+"""Tenant onboarding: creates the company, its first restaurant and location, system roles,
+tax categories and default provincial taxes, and the owner account, in one transaction."""
+import re
+import secrets
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.db import set_tenant
+from app.core.permissions import SYSTEM_ROLES
+from app.core.security import hash_password
+from app.models import Employee, Location, Restaurant, Role, TaxCategory, Tenant
+from app.modules.locations.service import seed_location_taxes
+from app.modules.locations.tax_defaults import DEFAULT_TAX_CATEGORIES
+
+
+def slugify(name: str) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:60] or "restaurant"
+    return f"{base}-{secrets.token_hex(3)}"
+
+
+def create_tenant(db: Session, data) -> tuple[Tenant, Employee]:  # noqa: ANN001
+    tenant_id = uuid.uuid4()
+    set_tenant(db, tenant_id)
+    tenant = Tenant(id=tenant_id, name=data.company_name, slug=slugify(data.company_name), timezone=data.timezone)
+    db.add(tenant)
+    db.flush()
+
+    for code, (name, desc) in DEFAULT_TAX_CATEGORIES.items():
+        db.add(TaxCategory(code=code, name=name, description=desc))
+    roles = {}
+    for name, (perms, all_locations) in SYSTEM_ROLES.items():
+        roles[name] = Role(name=name, permissions=list(perms), all_locations=all_locations, is_system=True)
+        db.add(roles[name])
+    restaurant = Restaurant(name=data.restaurant_name, legal_name=data.company_name)
+    db.add(restaurant)
+    db.flush()
+
+    location = Location(
+        restaurant_id=restaurant.id, name=data.location_name, province=data.province, city=data.city,
+        address_line1=data.address_line1, postal_code=data.postal_code, timezone=data.timezone,
+    )
+    db.add(location)
+    db.flush()
+    seed_location_taxes(db, location)
+
+    owner = Employee(
+        role_id=roles["Owner"].id, first_name=data.owner_first_name, last_name=data.owner_last_name,
+        email=data.email.lower(), password_hash=hash_password(data.password),
+    )
+    db.add(owner)
+    db.flush()
+    return tenant, owner
+
+
+def tax_category_ids(db: Session) -> dict[str, uuid.UUID]:
+    return {c.code: c.id for c in db.scalars(select(TaxCategory))}

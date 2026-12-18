@@ -1,0 +1,12 @@
+import { Routes } from '@angular/router';
+import { PosShell } from './pos-shell';
+
+export const POS_ROUTES: Routes = [{
+  path: '', component: PosShell, children: [
+    { path: '', pathMatch: 'full', redirectTo: 'floor' },
+    { path: 'floor', loadComponent: () => import('./floor').then((m) => m.PosFloor) },
+    { path: 'orders', loadComponent: () => import('./orders-list').then((m) => m.PosOrders) },
+    { path: 'new', loadComponent: () => import('./order-screen').then((m) => m.OrderScreen) },
+    { path: 'order/:id', loadComponent: () => import('./order-screen').then((m) => m.OrderScreen) },
+  ],
+}];

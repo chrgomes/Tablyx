@@ -1,1 +1,70 @@
 # Tablyx
+
+Multi-tenant restaurant POS and hospitality management platform for the Canadian market.
+
+- **Backend:** Python 3.13 · FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL 16 (row-level security)
+- **Frontend:** Angular 22 · TypeScript (strict) · Bootstrap 5, as one responsive PWA with lazy-loaded areas
+- **Payments (Phase 2):** Stripe Terminal (in person) and Stripe Payments (online), through a provider-independent layer
+
+**Status:** Phase 1 (Core POS Foundation). See [docs/phase1-checklist.md](docs/phase1-checklist.md).
+
+| Doc | Contents |
+| --- | --- |
+| [docs/architecture.md](docs/architecture.md) | System design, tenancy and security model, domain modules, data model |
+| [docs/conventions.md](docs/conventions.md) | Coding, database and API conventions |
+| [docs/api.md](docs/api.md) | API contract overview (full schema in [docs/openapi.json](docs/openapi.json)) |
+| [docs/phase1-checklist.md](docs/phase1-checklist.md) | Phase 1 scope, status and known limits; roadmap |
+
+## Repository layout
+
+```
+backend/    FastAPI modular monolith (app/), Alembic migrations, tests, scripts/seed_demo.py
+frontend/   Angular app: /admin (back office) and /pos (terminal), e2e/smoke.mjs
+docs/       Architecture, conventions, API contract
+```
+
+## Local development
+
+### 1. Database
+
+PostgreSQL 16. The app uses **two roles**: an owner for migrations, and a non-owner runtime role, so that
+row-level security is enforced on every query.
+
+```sql
+CREATE ROLE pos_app   LOGIN PASSWORD 'pos_app';
+CREATE ROLE pos_owner LOGIN PASSWORD 'pos_owner' CREATEDB;
+CREATE DATABASE restaurant_pos      OWNER pos_owner;
+CREATE DATABASE restaurant_pos_test OWNER pos_owner;
+```
+
+### 2. Backend
+
+```bash
+cd backend
+python3.13 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+alembic upgrade head                                   # dev database
+alembic -x url=postgresql+psycopg://pos_owner:pos_owner@localhost:5432/restaurant_pos_test upgrade head
+pytest                                                 # runs against restaurant_pos_test
+uvicorn app.main:app --reload --port 8000              # API docs: http://localhost:8000/api/v1/docs
+python scripts/seed_demo.py --email owner@example.com  # demo restaurant, menu, tables, staff PINs
+```
+
+### 3. Frontend
+
+```bash
+cd frontend
+npm ci
+npm start            # http://localhost:4200, with /api proxied to :8000 (proxy.conf.json)
+```
+
+### 4. Try it
+
+1. Sign in at `/admin` with the seeded owner (`owner@example.com` / `demo-password-123`).
+2. **Devices → Register this device**: this browser becomes a POS terminal.
+3. Open `/pos` and enter a staff PIN (seed: server `2222`, manager `1111`).
+4. Seat a table, add items, send to the kitchen, and apply a discount (a manager PIN approves it).
+
+End-to-end smoke test, with the stack running and demo data seeded:
+`node e2e/smoke.mjs http://localhost:4200 owner@example.com demo-password-123` (needs Playwright).

@@ -1,0 +1,54 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Api, ApiError } from './api';
+import { detectCapabilities } from './device-info';
+import { CurrentDevice, Me, TokenOut } from './models';
+
+/** Terminal session. The device credential is an HttpOnly cookie; the staff PIN session token is
+ *  kept in memory only, so a reload or idle timeout returns the terminal to the PIN pad. */
+@Injectable({ providedIn: 'root' })
+export class PosSession {
+  private api = inject(Api);
+  readonly device = signal<CurrentDevice | null>(null);
+  readonly deviceChecked = signal(false);
+  readonly token = signal<string | null>(null);
+  readonly me = signal<Me | null>(null);
+  readonly unlocked = computed(() => this.me() !== null);
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  readonly idleMinutes = 5;
+
+  has(perm: string): boolean { return this.me()?.permissions.includes(perm) ?? false; }
+
+  async checkDevice(): Promise<CurrentDevice | null> {
+    try {
+      const d = await this.api.anon.get<CurrentDevice>('/devices/current');
+      this.device.set(d);
+      this.api.anon.post('/devices/current/heartbeat', detectCapabilities()).catch(() => undefined);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) this.device.set(null);
+      else throw e;
+    } finally {
+      this.deviceChecked.set(true);
+    }
+    return this.device();
+  }
+
+  async pinLogin(pin: string): Promise<void> {
+    const t = await this.api.anon.post<TokenOut>('/auth/pin-login', { pin });
+    this.token.set(t.access_token);
+    this.me.set(await this.api.pos.get<Me>('/auth/me'));
+    this.touch();
+  }
+
+  /** Reset the idle auto-lock timer (called on user interaction). */
+  touch(): void {
+    if (!this.me()) return;
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => this.lock(), this.idleMinutes * 60_000);
+  }
+
+  lock(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.token.set(null);
+    this.me.set(null);
+  }
+}

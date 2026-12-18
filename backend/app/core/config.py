@@ -1,0 +1,46 @@
+"""Application configuration, loaded from environment variables (prefix POS_)."""
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="POS_", env_file=".env", extra="ignore")
+
+    environment: str = "development"  # development | test | production
+    # Runtime connection: a NON-owner role so PostgreSQL row-level security applies.
+    database_url: str = "postgresql+psycopg://pos_app:pos_app@localhost:5432/restaurant_pos"
+    # Migration connection: the schema owner.
+    migration_database_url: str = "postgresql+psycopg://pos_owner:pos_owner@localhost:5432/restaurant_pos"
+
+    # Secrets. Development defaults only; production refuses to start with them (see validate_for_production).
+    jwt_secret: str = Field(default="dev-only-jwt-secret-change-me-0123456789abcdef", min_length=32)
+    pin_pepper: str = Field(default="dev-only-pin-pepper-change-me-0123456789abcdef", min_length=32)
+    jwt_issuer: str = "restaurant-pos"
+
+    access_token_minutes: int = 15
+    pos_session_minutes: int = 12 * 60
+    refresh_token_days: int = 14
+    device_token_days: int = 365
+
+    cookie_secure: bool = True
+    api_prefix: str = "/api/v1"
+    cors_origins: list[str] = ["http://localhost:4200"]
+
+    login_max_failures: int = 5
+    login_lockout_minutes: int = 15
+
+    def validate_for_production(self) -> None:
+        if self.environment == "production":
+            if self.jwt_secret.startswith("dev-only") or self.pin_pepper.startswith("dev-only"):
+                raise RuntimeError("POS_JWT_SECRET and POS_PIN_PEPPER must be set in production")
+            if not self.cookie_secure:
+                raise RuntimeError("POS_COOKIE_SECURE must be true in production")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    s = Settings()
+    s.validate_for_production()
+    return s
