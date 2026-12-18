@@ -32,6 +32,8 @@ class Device(UUIDPk, Timestamps, TenantScoped, Base):
     # Credential: hash of the current token id; rotating it invalidates the old cookie.
     token_hash: Mapped[str | None] = mapped_column(String(64))
     registered_by_employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL")
+    # Card reader this terminal sends card payments to by default.
+    default_reader_id: Mapped[uuid.UUID | None] = fk("terminal_readers.id", nullable=True, ondelete="SET NULL")
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failed_pin_count: Mapped[int] = mapped_column(Integer, default=0)
     pin_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

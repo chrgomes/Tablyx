@@ -149,6 +149,8 @@ class OrderOut(Schema):
     tax_cents: int
     total_cents: int
     paid_cents: int
+    tip_cents: int
+    refunded_cents: int
     balance_due_cents: int
     opened_at: datetime
     closed_at: datetime | None
@@ -172,6 +174,8 @@ class OrderSummaryOut(Schema):
     customer_name: str | None
     guest_count: int | None
     total_cents: int
+    paid_cents: int
+    tip_cents: int
     item_count: int = 0
     opened_at: datetime
     closed_at: datetime | None

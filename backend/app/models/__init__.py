@@ -7,11 +7,16 @@ from app.models.menu import (
     ProductLocationOverride, ProductModifierGroup, ProductVariant,
 )
 from app.models.orders import Order, OrderItem, OrderItemModifier, OrderTax
+from app.models.payments import (
+    LocationPaymentSettings, MerchantAccount, Payment, PaymentEvent, Refund, TerminalReader, WebhookEvent,
+)
 from app.models.staff import Employee, EmployeeLocation, RefreshToken, Role
 from app.models.tenancy import Location, LocationCounter, Restaurant, TaxCategory, TaxRate, TaxRateCategory, Tenant
 
 __all__ = [
     "AuditLog", "Base", "CategoryProduct", "Device", "DiningTable", "Employee", "EmployeeLocation", "FloorArea",
+    "LocationPaymentSettings", "MerchantAccount", "Payment", "PaymentEvent", "Refund", "TerminalReader",
+    "WebhookEvent",
     "Location", "LocationCounter", "Menu", "MenuCategory", "MenuLocation", "Modifier", "ModifierGroup", "Order",
     "OrderItem", "OrderItemModifier", "OrderTax", "Product", "ProductLocationOverride", "ProductModifierGroup",
     "ProductVariant", "RefreshToken", "Restaurant", "Role", "TaxCategory", "TaxRate", "TaxRateCategory", "Tenant",

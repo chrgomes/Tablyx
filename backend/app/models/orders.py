@@ -42,7 +42,10 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
     discount_cents: Mapped[int] = mapped_column(BigInteger, default=0)
     tax_cents: Mapped[int] = mapped_column(BigInteger, default=0)
     total_cents: Mapped[int] = mapped_column(BigInteger, default=0)
-    paid_cents: Mapped[int] = mapped_column(BigInteger, default=0)  # maintained by the payment module (Phase 2)
+    # Maintained by the payment module from succeeded payments (never set directly).
+    paid_cents: Mapped[int] = mapped_column(BigInteger, default=0)  # applied to the bill, excluding tips
+    tip_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+    refunded_cents: Mapped[int] = mapped_column(BigInteger, default=0)
 
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -59,7 +62,7 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
 
     @property
     def balance_due_cents(self) -> int:
-        return self.total_cents - self.paid_cents
+        return (self.total_cents or 0) - (self.paid_cents or 0)
 
 
 class OrderItem(UUIDPk, Timestamps, TenantScoped, Base):
