@@ -234,3 +234,20 @@ class AssistanceKind(StrEnum):
 class AssistanceStatus(StrEnum):
     OPEN = "open"
     DONE = "done"
+
+
+class CateringStatus(StrEnum):
+    """A catering event's commercial life. Kitchen progress (in production, ready, handed over) comes from the
+    linked order's fulfillment status."""
+    DRAFT = "draft"  # being prepared by staff, or a customer's request waiting for a quote
+    QUOTED = "quoted"  # quote sent to the customer
+    ACCEPTED = "accepted"  # the customer accepted the quote; waiting for the deposit
+    CONFIRMED = "confirmed"  # deposit paid (or none required, or confirmed by a manager)
+    CANCELLED = "cancelled"  # cancelled after acceptance: the cancellation policy applied
+    DECLINED = "declined"  # turned down before acceptance (by the restaurant or the customer)
+    EXPIRED = "expired"  # the quote was not accepted in time
+
+
+class CateringPricing(StrEnum):
+    PER_PERSON = "per_person"
+    PER_PACKAGE = "per_package"  # a tray / box serving a set number of people

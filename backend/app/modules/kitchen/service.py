@@ -98,12 +98,15 @@ def fire(db: Session, order: Order, items: list[OrderItem], *, rush: bool = Fals
     if rush:
         order.is_rush = True
     resolve = resolver(db, order.location_id)
-    groups: dict[uuid.UUID, tuple[KitchenStation, list[OrderItem]]] = {}
+    # (item, component): a catering package line goes to the kitchen as its components, each to its own station
+    groups: dict[uuid.UUID, tuple[KitchenStation, list[tuple[OrderItem, dict | None]]]] = {}
     for it in items:
-        st = resolve(it.product_id)
-        if st is _SKIP:
-            continue
-        groups.setdefault(st.id, (st, []))[1].append(it)
+        for comp in (it.components or [None]):
+            pid = it.product_id if comp is None else (uuid.UUID(comp["product_id"]) if comp.get("product_id") else None)
+            st = resolve(pid)
+            if st is _SKIP:
+                continue
+            groups.setdefault(st.id, (st, []))[1].append((it, comp))
     if not groups:
         _sync_order(db, order)
         return []
@@ -124,7 +127,11 @@ def fire(db: Session, order: Order, items: list[OrderItem], *, rush: bool = Fals
             order_item_id=it.id, product_id=it.product_id, position=n, name=it.name, variant_name=it.variant_name,
             quantity=it.quantity, modifiers=[m.name for m in it.modifiers], notes=it.notes, seat=it.seat,
             course=it.course,
-        ) for n, it in enumerate(its)]
+        ) if comp is None else KitchenTicketItem(
+            order_item_id=it.id, product_id=uuid.UUID(comp["product_id"]) if comp.get("product_id") else None,
+            position=n, name=comp["name"], variant_name=None, quantity=max(int(comp["quantity"]), 1),
+            modifiers=[f"for {it.name} × {it.quantity}"], notes=it.notes, seat=None, course=None,
+        ) for n, (it, comp) in enumerate(its)]
         db.add(t)
         tickets.append(t)
         _queue_print(db, st, t, PrintJobKind.TICKET)
@@ -261,6 +268,8 @@ def is_takeout(order: Order) -> bool:
 
 def takeout_lane(order: Order) -> str:
     """Which lane of the takeout screen an order belongs to."""
+    if order.channel == OrderChannel.CATERING:
+        return "catering"
     if order.fulfillment_type == FulfillmentType.DELIVERY or order.channel == OrderChannel.DELIVERY:
         return "delivery"
     return "online" if order.channel == OrderChannel.ONLINE else "counter"

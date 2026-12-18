@@ -222,6 +222,32 @@ kitchen; status comes from webhooks (verified, then read back from the provider)
 **Background jobs.** `online/jobs.py` runs in the API process: `online_due_tenants()` lists tenants with due
 work, and each is handled in its own RLS-scoped session; rows are claimed with `SKIP LOCKED`.
 
+## Catering (Phase 5)
+
+**Model.** `catering_settings` (per location: deposit %, notice, quote validity, production lead time, delivery,
+cancellation policy as JSON tiers, terms), `catering_packages` and `catering_package_items` (per restaurant),
+and `catering_events` (per location, one per order: status, event and serve times, guests, contact, dietary
+counts and notes, deposit, balance deadline, quote version and expiry, acceptance, the **policy snapshot** taken
+at acceptance, cancellation). Order lines gain `catering_package_id` and `components` (the package's items times
+the quantity). All under RLS; events cannot be deleted.
+
+**One engine.** Every event owns an ordinary order with `channel = catering`. Lines are priced by the POS code
+(`build_item`, `recalculate`), payments are ordinary payments (cash, terminal, or `card_online` from the quote
+page), refunds are ordinary refunds. The payment service calls back into catering when a payment succeeds
+(deposit met → confirmed) or a refund settles (a cancelled event's charge comes down). Kitchen tickets come from
+`kitchen.fire`; a package line becomes one ticket line per component, routed by the component's menu item.
+
+**Customer link.** `/catering/<token>`: the token is an HMAC of the event id; only its SHA-256 is stored and
+`catering_resolve()` maps it to the tenant. Staff drafts are not visible until a quote is sent.
+
+**Cancellation.** The tier for the hours of notice decides what is kept (`none`, `deposit`, `percent`, `all`).
+Online card payments above that are refunded at once (newest first); the rest is refunded at the POS. The
+order's lines are voided and replaced by a "Cancellation charge" equal to what is kept (or what is still paid,
+until the in-person refunds are made), so the order closes, stays open for what is owed, or is voided.
+
+**Jobs.** `catering_due_tenants()` adds tenants with quotes to expire, confirmed events due in the kitchen, and
+balance reminders to send; they run in the Phase 4 job loop.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

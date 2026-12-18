@@ -1,5 +1,6 @@
 from app.models.audit import AuditLog
 from app.models.base import Base
+from app.models.catering import CateringEvent, CateringPackage, CateringPackageItem, CateringSettings
 from app.models.devices import Device
 from app.models.floor import DiningTable, FloorArea
 from app.models.kitchen import (
@@ -21,6 +22,7 @@ from app.models.staff import Employee, EmployeeLocation, RefreshToken, Role
 from app.models.tenancy import Location, LocationCounter, Restaurant, TaxCategory, TaxRate, TaxRateCategory, Tenant
 
 __all__ = [
+    "CateringEvent", "CateringPackage", "CateringPackageItem", "CateringSettings",
     "AssistanceRequest", "Customer", "Delivery", "DeliveryIntegration", "Notification", "PromoCode",
     "PromoRedemption", "Storefront", "TableSession",
     "AuditLog", "Base", "CategoryProduct", "Device", "DiningTable", "Employee", "EmployeeLocation", "FloorArea",

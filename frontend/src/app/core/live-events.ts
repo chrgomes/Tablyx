@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { API_BASE } from './api';
 
-export type LiveTopic = 'kitchen' | 'orders' | 'print' | 'config' | 'assist';
+export type LiveTopic = 'kitchen' | 'orders' | 'print' | 'config' | 'assist' | 'catering';
 
 /** Server-Sent Events from /events for this terminal's location (authenticated by the device cookie).
  *  Events say only "something changed"; pages re-read what they show. Each subscriber also gets a

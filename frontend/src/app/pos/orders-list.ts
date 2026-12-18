@@ -60,7 +60,7 @@ export class PosOrders implements OnInit {
   async load() {
     const since = new Date(); since.setHours(0, 0, 0, 0);
     const t = this.tabs.find((x) => x.key === this.tab())!;
-    try { this.page.set(await this.api.get<Page<OrderSummary>>('/orders', { status: t.status, limit: 100, since: t.key === 'done' ? since.toISOString() : undefined })); }
+    try { this.page.set(await this.api.get<Page<OrderSummary>>('/orders', { status: t.status, exclude_channel: ['catering'], limit: 100, since: t.key === 'done' ? since.toISOString() : undefined })); }
     catch (e) { this.toasts.error(e); }
   }
 }

@@ -81,6 +81,14 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | | `GET /kitchen/performance?location_id=&since=&until=` | `kitchen.manage` |
 | Printers through a terminal | `GET /device-print/printers` · `POST /device-print/printers/{id}/status` · `POST /device-print/printers/{id}/next` (204 when empty) · `POST /device-print/jobs/{id}/result` | POS or kitchen device the printer is attached to |
 | Cloud printers | `POST/GET/DELETE /print/star` (Star CloudPRNT) · `POST /print/epson` (Epson Server Direct Print) | printer (HTTP Basic) |
+| Catering | `GET/PUT /locations/{id}/catering-settings` | `catering.manage` |
+| | `GET /catering/packages?restaurant_id=` · `POST /catering/packages` · `PUT/DELETE /catering/packages/{id}` | any staff (read) · `catering.manage` |
+| | `GET /catering/events?location_id=&view=upcoming\|requests\|past&q=` · `POST /catering/events` · `GET/PATCH /catering/events/{id}` · `PUT /catering/events/{id}/lines` | `catering.manage` |
+| | `POST /catering/events/{id}/send-quote` · `/accept` · `/confirm` · `/decline` · `/cancel` · `/send-to-kitchen` · `GET /catering/events/{id}/cancel-preview?keep_cents=` | `catering.manage` |
+| | `GET /catering/events/{id}/quote.pdf` · `/invoice.pdf` · `GET /catering/production?location_id=&date=` | `catering.manage` |
+| | `GET /pos/catering` (orders to take a deposit or balance on) | POS + `payments.take` |
+| Catering (customer) | `GET /public/stores/{slug}/catering` · `POST /public/stores/{slug}/catering/requests` | anon (rate-limited) |
+| | `GET /public/catering/{token}` · `/document.pdf` · `/cancel-preview` · `POST .../accept` · `/pay` · `/cancel` | holder of the private link |
 | Audit | `GET /audit-logs` | `audit.view` |
 | Health | `GET /health` | anon |
 

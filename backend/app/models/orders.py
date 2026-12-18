@@ -121,6 +121,10 @@ class OrderItem(UUIDPk, Timestamps, TenantScoped, Base):
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     voided_by_employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL")
     void_reason: Mapped[str | None] = mapped_column(String(200))
+    # Catering package lines (Phase 5): the package billed, and what the kitchen makes for it
+    # ([{"product_id", "name", "quantity"}], quantities already multiplied out).
+    catering_package_id: Mapped[uuid.UUID | None] = fk("catering_packages.id", nullable=True, ondelete="SET NULL")
+    components: Mapped[list | None] = mapped_column(JSONB)
 
     order: Mapped[Order] = relationship(back_populates="items")
     modifiers: Mapped[list["OrderItemModifier"]] = relationship(cascade="all, delete-orphan", lazy="selectin")

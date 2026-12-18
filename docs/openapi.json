@@ -3151,6 +3151,19 @@
       }
      },
      {
+      "name": "exclude_channel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/OrderChannel"
+       },
+       "default": [],
+       "title": "Exclude Channel"
+      }
+     },
+     {
       "name": "table_id",
       "in": "query",
       "required": false,
@@ -10408,6 +10421,1471 @@
     }
    }
   },
+  "/api/v1/locations/{location_id}/catering-settings": {
+   "get": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Get Settings ",
+    "operationId": "get_settings__api_v1_locations__location_id__catering_settings_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CateringSettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Put Settings",
+    "operationId": "put_settings_api_v1_locations__location_id__catering_settings_put",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CateringSettingsIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CateringSettingsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/packages": {
+   "get": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "List Packages",
+    "operationId": "list_packages_api_v1_catering_packages_get",
+    "parameters": [
+     {
+      "name": "restaurant_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Restaurant Id"
+      }
+     },
+     {
+      "name": "include_inactive",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": true,
+       "title": "Include Inactive"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/PackageOut"
+         },
+         "title": "Response List Packages Api V1 Catering Packages Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Create Package",
+    "operationId": "create_package_api_v1_catering_packages_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PackageIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PackageOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/packages/{package_id}": {
+   "put": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Update Package",
+    "operationId": "update_package_api_v1_catering_packages__package_id__put",
+    "parameters": [
+     {
+      "name": "package_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Package Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PackageIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PackageOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Delete Package",
+    "description": "Packages already on orders keep their lines (the line copies name and price); the link is cleared.",
+    "operationId": "delete_package_api_v1_catering_packages__package_id__delete",
+    "parameters": [
+     {
+      "name": "package_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Package Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/events": {
+   "get": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "List Events",
+    "operationId": "list_events_api_v1_catering_events_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/CateringStatus"
+       },
+       "default": [],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "view",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^(upcoming|requests|past|all)$",
+       "default": "upcoming",
+       "title": "View"
+      }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Since"
+      }
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Until"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_EventSummaryOut_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Create Event",
+    "operationId": "create_event_api_v1_catering_events_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EventCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/events/{event_id}": {
+   "get": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Get Event",
+    "operationId": "get_event_api_v1_catering_events__event_id__get",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Update Event",
+    "description": "Event details. A change to a sent quote takes it back to draft: send the new version.",
+    "operationId": "update_event_api_v1_catering_events__event_id__patch",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EventPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/events/{event_id}/lines": {
+   "put": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Put Lines",
+    "operationId": "put_lines_api_v1_catering_events__event_id__lines_put",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LinesIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/events/{event_id}/send-quote": {
+   "post": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Send Quote",
+    "operationId": "send_quote_api_v1_catering_events__event_id__send_quote_post",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/events/{event_id}/accept": {
+   "post": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Accept",
+    "description": "The customer agreed by phone or in person: staff record the acceptance.",
+    "operationId": "accept_api_v1_catering_events__event_id__accept_post",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/events/{event_id}/confirm": {
+   "post": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Confirm",
+    "description": "Confirm without waiting for the deposit (a regular client, a cheque in the mail...).",
+    "operationId": "confirm_api_v1_catering_events__event_id__confirm_post",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/events/{event_id}/decline": {
+   "post": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Decline",
+    "operationId": "decline_api_v1_catering_events__event_id__decline_post",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReasonIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/events/{event_id}/cancel-preview": {
+   "get": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Cancel Preview",
+    "operationId": "cancel_preview_api_v1_catering_events__event_id__cancel_preview_get",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     },
+     {
+      "name": "keep_cents",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Keep Cents"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CancelPreviewOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/events/{event_id}/cancel": {
+   "post": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Cancel",
+    "operationId": "cancel_api_v1_catering_events__event_id__cancel_post",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CancelIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/events/{event_id}/send-to-kitchen": {
+   "post": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Send To Kitchen",
+    "description": "Start production now instead of at the scheduled time.",
+    "operationId": "send_to_kitchen_api_v1_catering_events__event_id__send_to_kitchen_post",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/events/{event_id}/{kind}.pdf": {
+   "get": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Document",
+    "operationId": "document_api_v1_catering_events__event_id___kind__pdf_get",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Kind"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/catering/production": {
+   "get": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Production",
+    "operationId": "production_api_v1_catering_production_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "date",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Date"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProductionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/pos/catering": {
+   "get": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Pos Catering",
+    "description": "Accepted and confirmed catering at this terminal's location, soonest first, to take a deposit or balance.",
+    "operationId": "pos_catering_api_v1_pos_catering_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/EventSummaryOut"
+         },
+         "type": "array",
+         "title": "Response Pos Catering Api V1 Pos Catering Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/stores/{slug}/catering": {
+   "get": {
+    "tags": [
+     "catering (customer)"
+    ],
+    "summary": "Catering Info",
+    "operationId": "catering_info_api_v1_public_stores__slug__catering_get",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicCateringOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/stores/{slug}/catering/requests": {
+   "post": {
+    "tags": [
+     "catering (customer)"
+    ],
+    "summary": "Request Catering",
+    "operationId": "request_catering_api_v1_public_stores__slug__catering_requests_post",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CateringRequestIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CateringRequestOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/catering/{token}": {
+   "get": {
+    "tags": [
+     "catering (customer)"
+    ],
+    "summary": "View",
+    "operationId": "view_api_v1_public_catering__token__get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicEventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/catering/{token}/document.pdf": {
+   "get": {
+    "tags": [
+     "catering (customer)"
+    ],
+    "summary": "Document",
+    "operationId": "document_api_v1_public_catering__token__document_pdf_get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/catering/{token}/accept": {
+   "post": {
+    "tags": [
+     "catering (customer)"
+    ],
+    "summary": "Accept",
+    "operationId": "accept_api_v1_public_catering__token__accept_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuoteAcceptIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicEventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/catering/{token}/pay": {
+   "post": {
+    "tags": [
+     "catering (customer)"
+    ],
+    "summary": "Pay",
+    "description": "Start an online card payment for the deposit or the balance (the customer accepts first, or the payment\naccepts the quote: paying the deposit is agreeing to it).",
+    "operationId": "pay_api_v1_public_catering__token__pay_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PayIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentStartOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/catering/{token}/cancel-preview": {
+   "get": {
+    "tags": [
+     "catering (customer)"
+    ],
+    "summary": "Cancel Preview",
+    "operationId": "cancel_preview_api_v1_public_catering__token__cancel_preview_get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CancelPreviewOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/catering/{token}/cancel": {
+   "post": {
+    "tags": [
+     "catering (customer)"
+    ],
+    "summary": "Cancel",
+    "operationId": "cancel_api_v1_public_catering__token__cancel_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReasonIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicEventOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -10995,6 +12473,93 @@
     "title": "BumpKeysIn",
     "description": "A bump bar layout: actions with their keys (physical key codes, e.g. \"Enter\", \"Shift+Tab\"). Screens\ngive an action that is left out its default keys, so layouts saved before an action existed keep working."
    },
+   "CancelIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Reason"
+     },
+     "keep_cents": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 100000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Keep Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "CancelIn"
+   },
+   "CancelPreviewOut": {
+    "properties": {
+     "hours_notice": {
+      "type": "number",
+      "title": "Hours Notice"
+     },
+     "tier": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PolicyTier"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "total_cents": {
+      "type": "integer",
+      "title": "Total Cents"
+     },
+     "paid_cents": {
+      "type": "integer",
+      "title": "Paid Cents"
+     },
+     "keep_cents": {
+      "type": "integer",
+      "title": "Keep Cents"
+     },
+     "refund_cents": {
+      "type": "integer",
+      "title": "Refund Cents"
+     },
+     "online_refund_cents": {
+      "type": "integer",
+      "title": "Online Refund Cents"
+     },
+     "in_person_refund_cents": {
+      "type": "integer",
+      "title": "In Person Refund Cents"
+     },
+     "owed_cents": {
+      "type": "integer",
+      "title": "Owed Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "hours_notice",
+     "tier",
+     "total_cents",
+     "paid_cents",
+     "keep_cents",
+     "refund_cents",
+     "online_refund_cents",
+     "in_person_refund_cents",
+     "owed_cents"
+    ],
+    "title": "CancelPreviewOut"
+   },
    "Capabilities": {
     "properties": {
      "category": {
@@ -11385,6 +12950,479 @@
     },
     "type": "object",
     "title": "CategoryPatch"
+   },
+   "CateringPricing": {
+    "type": "string",
+    "enum": [
+     "per_person",
+     "per_package"
+    ],
+    "title": "CateringPricing"
+   },
+   "CateringRequestIn": {
+    "properties": {
+     "event_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Name"
+     },
+     "event_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Event At"
+     },
+     "serve_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Serve At"
+     },
+     "guest_count": {
+      "type": "integer",
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Guest Count"
+     },
+     "fulfillment": {
+      "type": "string",
+      "enum": [
+       "pickup",
+       "delivery"
+      ],
+      "title": "Fulfillment",
+      "default": "pickup"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AddressIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "contact_name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Contact Name"
+     },
+     "contact_email": {
+      "type": "string",
+      "format": "email",
+      "title": "Contact Email"
+     },
+     "contact_phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Phone"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "event_instructions": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Instructions"
+     },
+     "dietary": {
+      "$ref": "#/components/schemas/Dietary",
+      "default": {
+       "counts": {}
+      }
+     },
+     "client_request_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 8,
+      "title": "Client Request Id"
+     },
+     "packages": {
+      "items": {
+       "$ref": "#/components/schemas/RequestLineIn"
+      },
+      "type": "array",
+      "maxItems": 30,
+      "title": "Packages",
+      "default": []
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "event_at",
+     "guest_count",
+     "contact_name",
+     "contact_email",
+     "client_request_id"
+    ],
+    "title": "CateringRequestIn"
+   },
+   "CateringRequestOut": {
+    "properties": {
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "token": {
+      "type": "string",
+      "title": "Token"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_number",
+     "token",
+     "url"
+    ],
+    "title": "CateringRequestOut"
+   },
+   "CateringSettingsIn": {
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "title": "Enabled",
+      "default": false
+     },
+     "accept_requests": {
+      "type": "boolean",
+      "title": "Accept Requests",
+      "default": true
+     },
+     "min_notice_hours": {
+      "type": "integer",
+      "maximum": 1440.0,
+      "minimum": 0.0,
+      "title": "Min Notice Hours",
+      "default": 48
+     },
+     "max_days_ahead": {
+      "type": "integer",
+      "maximum": 730.0,
+      "minimum": 1.0,
+      "title": "Max Days Ahead",
+      "default": 180
+     },
+     "min_guests": {
+      "type": "integer",
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Min Guests",
+      "default": 10
+     },
+     "deposit_percent": {
+      "type": "integer",
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Deposit Percent",
+      "default": 25
+     },
+     "balance_due_days": {
+      "type": "integer",
+      "maximum": 90.0,
+      "minimum": 0.0,
+      "title": "Balance Due Days",
+      "default": 3
+     },
+     "quote_valid_days": {
+      "type": "integer",
+      "maximum": 90.0,
+      "minimum": 1.0,
+      "title": "Quote Valid Days",
+      "default": 7
+     },
+     "production_lead_minutes": {
+      "type": "integer",
+      "maximum": 1440.0,
+      "minimum": 15.0,
+      "title": "Production Lead Minutes",
+      "default": 180
+     },
+     "delivery_enabled": {
+      "type": "boolean",
+      "title": "Delivery Enabled",
+      "default": true
+     },
+     "delivery_fee_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Delivery Fee Cents",
+      "default": 0
+     },
+     "delivery_minutes": {
+      "type": "integer",
+      "maximum": 240.0,
+      "minimum": 0.0,
+      "title": "Delivery Minutes",
+      "default": 30
+     },
+     "cancellation_policy": {
+      "items": {
+       "$ref": "#/components/schemas/PolicyTier"
+      },
+      "type": "array",
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Cancellation Policy"
+     },
+     "terms": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terms"
+     },
+     "notify_email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "email"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notify Email"
+     }
+    },
+    "type": "object",
+    "required": [
+     "cancellation_policy"
+    ],
+    "title": "CateringSettingsIn"
+   },
+   "CateringSettingsOut": {
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "title": "Enabled",
+      "default": false
+     },
+     "accept_requests": {
+      "type": "boolean",
+      "title": "Accept Requests",
+      "default": true
+     },
+     "min_notice_hours": {
+      "type": "integer",
+      "maximum": 1440.0,
+      "minimum": 0.0,
+      "title": "Min Notice Hours",
+      "default": 48
+     },
+     "max_days_ahead": {
+      "type": "integer",
+      "maximum": 730.0,
+      "minimum": 1.0,
+      "title": "Max Days Ahead",
+      "default": 180
+     },
+     "min_guests": {
+      "type": "integer",
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Min Guests",
+      "default": 10
+     },
+     "deposit_percent": {
+      "type": "integer",
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Deposit Percent",
+      "default": 25
+     },
+     "balance_due_days": {
+      "type": "integer",
+      "maximum": 90.0,
+      "minimum": 0.0,
+      "title": "Balance Due Days",
+      "default": 3
+     },
+     "quote_valid_days": {
+      "type": "integer",
+      "maximum": 90.0,
+      "minimum": 1.0,
+      "title": "Quote Valid Days",
+      "default": 7
+     },
+     "production_lead_minutes": {
+      "type": "integer",
+      "maximum": 1440.0,
+      "minimum": 15.0,
+      "title": "Production Lead Minutes",
+      "default": 180
+     },
+     "delivery_enabled": {
+      "type": "boolean",
+      "title": "Delivery Enabled",
+      "default": true
+     },
+     "delivery_fee_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Delivery Fee Cents",
+      "default": 0
+     },
+     "delivery_minutes": {
+      "type": "integer",
+      "maximum": 240.0,
+      "minimum": 0.0,
+      "title": "Delivery Minutes",
+      "default": 30
+     },
+     "cancellation_policy": {
+      "items": {
+       "$ref": "#/components/schemas/PolicyTier"
+      },
+      "type": "array",
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Cancellation Policy"
+     },
+     "terms": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terms"
+     },
+     "notify_email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "email"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notify Email"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "request_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Url"
+     },
+     "email_configured": {
+      "type": "boolean",
+      "title": "Email Configured"
+     }
+    },
+    "type": "object",
+    "required": [
+     "cancellation_policy",
+     "location_id",
+     "request_url",
+     "email_configured"
+    ],
+    "title": "CateringSettingsOut"
+   },
+   "CateringStatus": {
+    "type": "string",
+    "enum": [
+     "draft",
+     "quoted",
+     "accepted",
+     "confirmed",
+     "cancelled",
+     "declined",
+     "expired"
+    ],
+    "title": "CateringStatus",
+    "description": "A catering event's commercial life. Kitchen progress (in production, ready, handed over) comes from the\nlinked order's fulfillment status."
+   },
+   "CateringTaxOut": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "title": "Amount Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "amount_cents"
+    ],
+    "title": "CateringTaxOut"
    },
    "CheckoutIn": {
     "properties": {
@@ -12485,6 +14523,32 @@
     ],
     "title": "DeviceStatus"
    },
+   "Dietary": {
+    "properties": {
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Counts",
+      "default": {}
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "title": "Dietary"
+   },
    "DiscountIn": {
     "properties": {
      "type": {
@@ -12869,6 +14933,969 @@
     },
     "type": "object",
     "title": "EmployeePatch"
+   },
+   "EventCreate": {
+    "properties": {
+     "event_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Name"
+     },
+     "event_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Event At"
+     },
+     "serve_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Serve At"
+     },
+     "guest_count": {
+      "type": "integer",
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Guest Count"
+     },
+     "fulfillment": {
+      "type": "string",
+      "enum": [
+       "pickup",
+       "delivery"
+      ],
+      "title": "Fulfillment",
+      "default": "pickup"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AddressIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "contact_name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Contact Name"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "email"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "contact_phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Phone"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "event_instructions": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Instructions"
+     },
+     "dietary": {
+      "$ref": "#/components/schemas/Dietary",
+      "default": {
+       "counts": {}
+      }
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/LineIn"
+      },
+      "type": "array",
+      "maxItems": 200,
+      "title": "Lines",
+      "default": []
+     },
+     "internal_notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Internal Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "event_at",
+     "guest_count",
+     "contact_name",
+     "location_id"
+    ],
+    "title": "EventCreate"
+   },
+   "EventOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "location_name": {
+      "type": "string",
+      "title": "Location Name"
+     },
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "status": {
+      "$ref": "#/components/schemas/CateringStatus"
+     },
+     "stage": {
+      "type": "string",
+      "title": "Stage"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "event_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Name"
+     },
+     "event_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Event At"
+     },
+     "serve_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Serve At"
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
+     },
+     "fire_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fire At"
+     },
+     "guest_count": {
+      "type": "integer",
+      "title": "Guest Count"
+     },
+     "fulfillment": {
+      "$ref": "#/components/schemas/FulfillmentType"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "contact_name": {
+      "type": "string",
+      "title": "Contact Name"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "contact_phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Phone"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "event_instructions": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Instructions"
+     },
+     "dietary": {
+      "$ref": "#/components/schemas/Dietary"
+     },
+     "internal_notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Internal Notes"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/LineOut"
+      },
+      "type": "array",
+      "title": "Lines"
+     },
+     "subtotal_cents": {
+      "type": "integer",
+      "title": "Subtotal Cents"
+     },
+     "discount_type": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DiscountType"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "discount_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discount Value"
+     },
+     "discount_cents": {
+      "type": "integer",
+      "title": "Discount Cents"
+     },
+     "delivery_fee_cents": {
+      "type": "integer",
+      "title": "Delivery Fee Cents"
+     },
+     "taxes": {
+      "items": {
+       "$ref": "#/components/schemas/CateringTaxOut"
+      },
+      "type": "array",
+      "title": "Taxes"
+     },
+     "tax_cents": {
+      "type": "integer",
+      "title": "Tax Cents"
+     },
+     "total_cents": {
+      "type": "integer",
+      "title": "Total Cents"
+     },
+     "paid_cents": {
+      "type": "integer",
+      "title": "Paid Cents"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "title": "Tip Cents"
+     },
+     "balance_cents": {
+      "type": "integer",
+      "title": "Balance Cents"
+     },
+     "deposit_percent": {
+      "type": "integer",
+      "title": "Deposit Percent"
+     },
+     "deposit_cents": {
+      "type": "integer",
+      "title": "Deposit Cents"
+     },
+     "deposit_paid": {
+      "type": "boolean",
+      "title": "Deposit Paid"
+     },
+     "deposit_due_cents": {
+      "type": "integer",
+      "title": "Deposit Due Cents"
+     },
+     "balance_due_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Balance Due At"
+     },
+     "overdue": {
+      "type": "boolean",
+      "title": "Overdue"
+     },
+     "payment_status": {
+      "$ref": "#/components/schemas/PaymentStatus"
+     },
+     "order_status": {
+      "$ref": "#/components/schemas/OrderStatus"
+     },
+     "fulfillment_status": {
+      "$ref": "#/components/schemas/FulfillmentStatus"
+     },
+     "quote_version": {
+      "type": "integer",
+      "title": "Quote Version"
+     },
+     "quote_sent_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quote Sent At"
+     },
+     "quote_expires_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quote Expires At"
+     },
+     "accepted_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accepted At"
+     },
+     "accepted_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accepted By"
+     },
+     "confirmed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confirmed At"
+     },
+     "policy": {
+      "items": {
+       "$ref": "#/components/schemas/PolicyTier"
+      },
+      "type": "array",
+      "title": "Policy"
+     },
+     "terms": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terms"
+     },
+     "cancelled_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancelled At"
+     },
+     "cancelled_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancelled By"
+     },
+     "cancel_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancel Reason"
+     },
+     "kept_cents": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kept Cents"
+     },
+     "refund_owed_cents": {
+      "type": "integer",
+      "title": "Refund Owed Cents"
+     },
+     "payments": {
+      "items": {
+       "$ref": "#/components/schemas/PaymentLineOut"
+      },
+      "type": "array",
+      "title": "Payments"
+     },
+     "customer_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Url"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "location_id",
+     "location_name",
+     "order_id",
+     "order_number",
+     "status",
+     "stage",
+     "source",
+     "event_name",
+     "event_at",
+     "serve_at",
+     "ready_at",
+     "fire_at",
+     "guest_count",
+     "fulfillment",
+     "address",
+     "contact_name",
+     "contact_email",
+     "contact_phone",
+     "company",
+     "event_instructions",
+     "dietary",
+     "lines",
+     "subtotal_cents",
+     "discount_type",
+     "discount_value",
+     "discount_cents",
+     "delivery_fee_cents",
+     "taxes",
+     "tax_cents",
+     "total_cents",
+     "paid_cents",
+     "tip_cents",
+     "balance_cents",
+     "deposit_percent",
+     "deposit_cents",
+     "deposit_paid",
+     "deposit_due_cents",
+     "balance_due_at",
+     "overdue",
+     "payment_status",
+     "order_status",
+     "fulfillment_status",
+     "quote_version",
+     "quote_sent_at",
+     "quote_expires_at",
+     "accepted_at",
+     "accepted_by",
+     "confirmed_at",
+     "policy",
+     "terms",
+     "cancelled_at",
+     "cancelled_by",
+     "cancel_reason",
+     "kept_cents",
+     "refund_owed_cents",
+     "payments",
+     "created_at"
+    ],
+    "title": "EventOut"
+   },
+   "EventPatch": {
+    "properties": {
+     "event_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Name"
+     },
+     "event_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Event At"
+     },
+     "serve_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Serve At"
+     },
+     "guest_count": {
+      "type": "integer",
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Guest Count"
+     },
+     "fulfillment": {
+      "type": "string",
+      "enum": [
+       "pickup",
+       "delivery"
+      ],
+      "title": "Fulfillment",
+      "default": "pickup"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AddressIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "contact_name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Contact Name"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "email"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "contact_phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Phone"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "event_instructions": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Instructions"
+     },
+     "dietary": {
+      "$ref": "#/components/schemas/Dietary",
+      "default": {
+       "counts": {}
+      }
+     },
+     "internal_notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Internal Notes"
+     },
+     "deposit_percent": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deposit Percent"
+     }
+    },
+    "type": "object",
+    "required": [
+     "event_at",
+     "guest_count",
+     "contact_name"
+    ],
+    "title": "EventPatch"
+   },
+   "EventSummaryOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "status": {
+      "$ref": "#/components/schemas/CateringStatus"
+     },
+     "stage": {
+      "type": "string",
+      "title": "Stage"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "event_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Name"
+     },
+     "event_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Event At"
+     },
+     "serve_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Serve At"
+     },
+     "guest_count": {
+      "type": "integer",
+      "title": "Guest Count"
+     },
+     "fulfillment": {
+      "$ref": "#/components/schemas/FulfillmentType"
+     },
+     "contact_name": {
+      "type": "string",
+      "title": "Contact Name"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "total_cents": {
+      "type": "integer",
+      "title": "Total Cents"
+     },
+     "paid_cents": {
+      "type": "integer",
+      "title": "Paid Cents"
+     },
+     "balance_cents": {
+      "type": "integer",
+      "title": "Balance Cents"
+     },
+     "deposit_cents": {
+      "type": "integer",
+      "title": "Deposit Cents"
+     },
+     "deposit_paid": {
+      "type": "boolean",
+      "title": "Deposit Paid"
+     },
+     "deposit_due_cents": {
+      "type": "integer",
+      "title": "Deposit Due Cents"
+     },
+     "balance_due_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Balance Due At"
+     },
+     "overdue": {
+      "type": "boolean",
+      "title": "Overdue"
+     },
+     "quote_expires_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quote Expires At"
+     },
+     "contact_phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Phone"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "location_id",
+     "order_id",
+     "order_number",
+     "status",
+     "stage",
+     "source",
+     "event_name",
+     "event_at",
+     "serve_at",
+     "guest_count",
+     "fulfillment",
+     "contact_name",
+     "company",
+     "total_cents",
+     "paid_cents",
+     "balance_cents",
+     "deposit_cents",
+     "deposit_paid",
+     "deposit_due_cents",
+     "balance_due_at",
+     "overdue",
+     "quote_expires_at",
+     "contact_phone",
+     "created_at"
+    ],
+    "title": "EventSummaryOut"
    },
    "ExpoOrderOut": {
     "properties": {
@@ -13677,6 +16704,334 @@
      "id"
     ],
     "title": "LayoutItem"
+   },
+   "LineIn": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "package",
+       "product",
+       "custom"
+      ],
+      "title": "Kind"
+     },
+     "package_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Package Id"
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "variant_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Id"
+     },
+     "modifiers": {
+      "items": {
+       "$ref": "#/components/schemas/ItemModifierIn"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Modifiers",
+      "default": []
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "unit_price_cents": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 100000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Price Cents"
+     },
+     "tax_category_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tax Category Id"
+     },
+     "quantity": {
+      "type": "integer",
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Quantity"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "quantity"
+    ],
+    "title": "LineIn"
+   },
+   "LineOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "package",
+       "product",
+       "custom"
+      ],
+      "title": "Kind"
+     },
+     "package_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Package Id"
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "variant_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Id"
+     },
+     "modifier_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "Modifier Ids",
+      "default": []
+     },
+     "tax_category_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tax Category Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "variant_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Name"
+     },
+     "modifiers": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Modifiers"
+     },
+     "unit_price_cents": {
+      "type": "integer",
+      "title": "Unit Price Cents"
+     },
+     "modifiers_cents": {
+      "type": "integer",
+      "title": "Modifiers Cents"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     },
+     "line_total_cents": {
+      "type": "integer",
+      "title": "Line Total Cents"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "components": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Components"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "package_id",
+     "product_id",
+     "name",
+     "variant_name",
+     "modifiers",
+     "unit_price_cents",
+     "modifiers_cents",
+     "quantity",
+     "line_total_cents",
+     "notes",
+     "components",
+     "status"
+    ],
+    "title": "LineOut"
+   },
+   "LinesIn": {
+    "properties": {
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/LineIn"
+      },
+      "type": "array",
+      "maxItems": 200,
+      "title": "Lines"
+     },
+     "discount_type": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DiscountType"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "discount_value": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discount Value"
+     },
+     "delivery_fee_cents": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 100000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delivery Fee Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "lines"
+    ],
+    "title": "LinesIn"
    },
    "LinkOut": {
     "properties": {
@@ -16198,6 +19553,345 @@
     ],
     "title": "OwnDeliveryStatusIn"
    },
+   "PackageIn": {
+    "properties": {
+     "restaurant_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Restaurant Id"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "pricing": {
+      "$ref": "#/components/schemas/CateringPricing",
+      "default": "per_person"
+     },
+     "price_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Price Cents"
+     },
+     "serves": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1000.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Serves"
+     },
+     "min_quantity": {
+      "type": "integer",
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Min Quantity",
+      "default": 1
+     },
+     "tax_category_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Tax Category Id"
+     },
+     "dietary_tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 7,
+      "title": "Dietary Tags",
+      "default": []
+     },
+     "image_url": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500,
+        "pattern": "^https://\\S+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Url"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active",
+      "default": true
+     },
+     "sort_order": {
+      "type": "integer",
+      "title": "Sort Order",
+      "default": 0
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PackageItemIn"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Items",
+      "default": []
+     }
+    },
+    "type": "object",
+    "required": [
+     "restaurant_id",
+     "name",
+     "price_cents",
+     "tax_category_id"
+    ],
+    "title": "PackageIn"
+   },
+   "PackageItemIn": {
+    "properties": {
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Quantity"
+     }
+    },
+    "type": "object",
+    "required": [
+     "quantity"
+    ],
+    "title": "PackageItemIn"
+   },
+   "PackageItemOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "quantity": {
+      "type": "string",
+      "title": "Quantity"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "product_id",
+     "name",
+     "quantity"
+    ],
+    "title": "PackageItemOut"
+   },
+   "PackageOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "restaurant_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Restaurant Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "pricing": {
+      "$ref": "#/components/schemas/CateringPricing"
+     },
+     "price_cents": {
+      "type": "integer",
+      "title": "Price Cents"
+     },
+     "serves": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Serves"
+     },
+     "min_quantity": {
+      "type": "integer",
+      "title": "Min Quantity"
+     },
+     "tax_category_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Tax Category Id"
+     },
+     "dietary_tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Dietary Tags"
+     },
+     "image_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Url"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "sort_order": {
+      "type": "integer",
+      "title": "Sort Order"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PackageItemOut"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "restaurant_id",
+     "name",
+     "description",
+     "pricing",
+     "price_cents",
+     "serves",
+     "min_quantity",
+     "tax_category_id",
+     "dietary_tags",
+     "image_url",
+     "is_active",
+     "sort_order",
+     "items"
+    ],
+    "title": "PackageOut"
+   },
+   "Page_EventSummaryOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/EventSummaryOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total"
+    ],
+    "title": "Page[EventSummaryOut]"
+   },
+   "PayIn": {
+    "properties": {
+     "what": {
+      "type": "string",
+      "enum": [
+       "deposit",
+       "balance"
+      ],
+      "title": "What"
+     }
+    },
+    "type": "object",
+    "required": [
+     "what"
+    ],
+    "title": "PayIn"
+   },
    "PaymentCreate": {
     "properties": {
      "client_payment_id": {
@@ -16272,6 +19966,73 @@
      "amount_cents"
     ],
     "title": "PaymentCreate"
+   },
+   "PaymentLineOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "method": {
+      "$ref": "#/components/schemas/PaymentMethod"
+     },
+     "state": {
+      "$ref": "#/components/schemas/PaymentState"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "title": "Amount Cents"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "title": "Tip Cents"
+     },
+     "refunded_cents": {
+      "type": "integer",
+      "title": "Refunded Cents"
+     },
+     "card_brand": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Brand"
+     },
+     "card_last4": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Last4"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "method",
+     "state",
+     "amount_cents",
+     "tip_cents",
+     "refunded_cents",
+     "card_brand",
+     "card_last4",
+     "created_at"
+    ],
+    "title": "PaymentLineOut"
    },
    "PaymentMethod": {
     "type": "string",
@@ -16976,6 +20737,45 @@
      "pin"
     ],
     "title": "PinLoginIn"
+   },
+   "PolicyTier": {
+    "properties": {
+     "min_hours": {
+      "type": "integer",
+      "maximum": 8760.0,
+      "minimum": 0.0,
+      "title": "Min Hours"
+     },
+     "keep": {
+      "type": "string",
+      "enum": [
+       "none",
+       "deposit",
+       "all",
+       "percent"
+      ],
+      "title": "Keep"
+     },
+     "percent": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Percent"
+     }
+    },
+    "type": "object",
+    "required": [
+     "min_hours",
+     "keep"
+    ],
+    "title": "PolicyTier"
    },
    "PrintJobKind": {
     "type": "string",
@@ -17967,6 +21767,233 @@
     "type": "object",
     "title": "ProductPatch"
    },
+   "ProductionEvent": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "stage": {
+      "type": "string",
+      "title": "Stage"
+     },
+     "event_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Name"
+     },
+     "contact_name": {
+      "type": "string",
+      "title": "Contact Name"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "guest_count": {
+      "type": "integer",
+      "title": "Guest Count"
+     },
+     "fulfillment": {
+      "$ref": "#/components/schemas/FulfillmentType"
+     },
+     "serve_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Serve At"
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
+     },
+     "fire_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fire At"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "dietary": {
+      "$ref": "#/components/schemas/Dietary"
+     },
+     "event_instructions": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Instructions"
+     },
+     "balance_cents": {
+      "type": "integer",
+      "title": "Balance Cents"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/LineOut"
+      },
+      "type": "array",
+      "title": "Lines"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "order_id",
+     "order_number",
+     "stage",
+     "event_name",
+     "contact_name",
+     "company",
+     "guest_count",
+     "fulfillment",
+     "serve_at",
+     "ready_at",
+     "fire_at",
+     "address",
+     "dietary",
+     "event_instructions",
+     "balance_cents",
+     "lines"
+    ],
+    "title": "ProductionEvent"
+   },
+   "ProductionLine": {
+    "properties": {
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     },
+     "station": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Station"
+     },
+     "events": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Events"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "name",
+     "quantity",
+     "station",
+     "events"
+    ],
+    "title": "ProductionLine"
+   },
+   "ProductionOut": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "title": "Date"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     },
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/ProductionEvent"
+      },
+      "type": "array",
+      "title": "Events"
+     },
+     "prep": {
+      "items": {
+       "$ref": "#/components/schemas/ProductionLine"
+      },
+      "type": "array",
+      "title": "Prep"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "timezone",
+     "events",
+     "prep"
+    ],
+    "title": "ProductionOut"
+   },
    "PromoIn": {
     "properties": {
      "code": {
@@ -18258,6 +22285,547 @@
     ],
     "title": "PromoOut"
    },
+   "PublicCateringOut": {
+    "properties": {
+     "store_name": {
+      "type": "string",
+      "title": "Store Name"
+     },
+     "accepting": {
+      "type": "boolean",
+      "title": "Accepting"
+     },
+     "min_notice_hours": {
+      "type": "integer",
+      "title": "Min Notice Hours"
+     },
+     "max_days_ahead": {
+      "type": "integer",
+      "title": "Max Days Ahead"
+     },
+     "min_guests": {
+      "type": "integer",
+      "title": "Min Guests"
+     },
+     "deposit_percent": {
+      "type": "integer",
+      "title": "Deposit Percent"
+     },
+     "delivery_enabled": {
+      "type": "boolean",
+      "title": "Delivery Enabled"
+     },
+     "delivery_fee_cents": {
+      "type": "integer",
+      "title": "Delivery Fee Cents"
+     },
+     "policy": {
+      "items": {
+       "$ref": "#/components/schemas/PolicyTier"
+      },
+      "type": "array",
+      "title": "Policy"
+     },
+     "terms": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terms"
+     },
+     "packages": {
+      "items": {
+       "$ref": "#/components/schemas/PublicPackageOut"
+      },
+      "type": "array",
+      "title": "Packages"
+     },
+     "dietary_tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Dietary Tags"
+     }
+    },
+    "type": "object",
+    "required": [
+     "store_name",
+     "accepting",
+     "min_notice_hours",
+     "max_days_ahead",
+     "min_guests",
+     "deposit_percent",
+     "delivery_enabled",
+     "delivery_fee_cents",
+     "policy",
+     "terms",
+     "packages",
+     "dietary_tags"
+    ],
+    "title": "PublicCateringOut"
+   },
+   "PublicEventOut": {
+    "properties": {
+     "store_name": {
+      "type": "string",
+      "title": "Store Name"
+     },
+     "store_phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Store Phone"
+     },
+     "store_address": {
+      "type": "string",
+      "title": "Store Address"
+     },
+     "brand_color": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Brand Color"
+     },
+     "logo_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Logo Url"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "stage": {
+      "type": "string",
+      "title": "Stage"
+     },
+     "status": {
+      "$ref": "#/components/schemas/CateringStatus"
+     },
+     "event_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Name"
+     },
+     "event_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Event At"
+     },
+     "serve_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Serve At"
+     },
+     "guest_count": {
+      "type": "integer",
+      "title": "Guest Count"
+     },
+     "fulfillment": {
+      "$ref": "#/components/schemas/FulfillmentType"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "contact_name": {
+      "type": "string",
+      "title": "Contact Name"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "contact_phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Phone"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "event_instructions": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Instructions"
+     },
+     "dietary": {
+      "$ref": "#/components/schemas/Dietary"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/LineOut"
+      },
+      "type": "array",
+      "title": "Lines"
+     },
+     "subtotal_cents": {
+      "type": "integer",
+      "title": "Subtotal Cents"
+     },
+     "discount_cents": {
+      "type": "integer",
+      "title": "Discount Cents"
+     },
+     "delivery_fee_cents": {
+      "type": "integer",
+      "title": "Delivery Fee Cents"
+     },
+     "taxes": {
+      "items": {
+       "$ref": "#/components/schemas/CateringTaxOut"
+      },
+      "type": "array",
+      "title": "Taxes"
+     },
+     "tax_cents": {
+      "type": "integer",
+      "title": "Tax Cents"
+     },
+     "total_cents": {
+      "type": "integer",
+      "title": "Total Cents"
+     },
+     "paid_cents": {
+      "type": "integer",
+      "title": "Paid Cents"
+     },
+     "balance_cents": {
+      "type": "integer",
+      "title": "Balance Cents"
+     },
+     "deposit_percent": {
+      "type": "integer",
+      "title": "Deposit Percent"
+     },
+     "deposit_cents": {
+      "type": "integer",
+      "title": "Deposit Cents"
+     },
+     "deposit_due_cents": {
+      "type": "integer",
+      "title": "Deposit Due Cents"
+     },
+     "balance_due_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Balance Due At"
+     },
+     "quote_version": {
+      "type": "integer",
+      "title": "Quote Version"
+     },
+     "quote_expires_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quote Expires At"
+     },
+     "accepted_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accepted At"
+     },
+     "accepted_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accepted By"
+     },
+     "policy": {
+      "items": {
+       "$ref": "#/components/schemas/PolicyTier"
+      },
+      "type": "array",
+      "title": "Policy"
+     },
+     "terms": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terms"
+     },
+     "cancelled_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancelled At"
+     },
+     "kept_cents": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kept Cents"
+     },
+     "can_accept": {
+      "type": "boolean",
+      "title": "Can Accept"
+     },
+     "can_pay": {
+      "type": "boolean",
+      "title": "Can Pay"
+     },
+     "can_cancel": {
+      "type": "boolean",
+      "title": "Can Cancel"
+     },
+     "pay_online": {
+      "type": "boolean",
+      "title": "Pay Online"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     },
+     "payments": {
+      "items": {
+       "$ref": "#/components/schemas/PaymentLineOut"
+      },
+      "type": "array",
+      "title": "Payments"
+     }
+    },
+    "type": "object",
+    "required": [
+     "store_name",
+     "store_phone",
+     "store_address",
+     "brand_color",
+     "logo_url",
+     "order_number",
+     "stage",
+     "status",
+     "event_name",
+     "event_at",
+     "serve_at",
+     "guest_count",
+     "fulfillment",
+     "address",
+     "contact_name",
+     "contact_email",
+     "contact_phone",
+     "company",
+     "event_instructions",
+     "dietary",
+     "lines",
+     "subtotal_cents",
+     "discount_cents",
+     "delivery_fee_cents",
+     "taxes",
+     "tax_cents",
+     "total_cents",
+     "paid_cents",
+     "balance_cents",
+     "deposit_percent",
+     "deposit_cents",
+     "deposit_due_cents",
+     "balance_due_at",
+     "quote_version",
+     "quote_expires_at",
+     "accepted_at",
+     "accepted_by",
+     "policy",
+     "terms",
+     "cancelled_at",
+     "kept_cents",
+     "can_accept",
+     "can_pay",
+     "can_cancel",
+     "pay_online",
+     "timezone",
+     "payments"
+    ],
+    "title": "PublicEventOut",
+    "description": "What the customer sees on their private catering page."
+   },
+   "PublicPackageOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "pricing": {
+      "$ref": "#/components/schemas/CateringPricing"
+     },
+     "price_cents": {
+      "type": "integer",
+      "title": "Price Cents"
+     },
+     "serves": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Serves"
+     },
+     "min_quantity": {
+      "type": "integer",
+      "title": "Min Quantity"
+     },
+     "dietary_tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Dietary Tags"
+     },
+     "image_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Url"
+     },
+     "includes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Includes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "description",
+     "pricing",
+     "price_cents",
+     "serves",
+     "min_quantity",
+     "dietary_tags",
+     "image_url",
+     "includes"
+    ],
+    "title": "PublicPackageOut"
+   },
    "PublicStoreOut": {
     "properties": {
      "slug": {
@@ -18466,6 +23034,26 @@
      "staff"
     ],
     "title": "QrOrderMode"
+   },
+   "QuoteAcceptIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 2,
+      "title": "Name"
+     },
+     "agree": {
+      "type": "boolean",
+      "title": "Agree"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "agree"
+    ],
+    "title": "QuoteAcceptIn"
    },
    "QuoteIn": {
     "properties": {
@@ -18883,6 +23471,21 @@
      "ready_at"
     ],
     "title": "ReadyOrderOut"
+   },
+   "ReasonIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "ReasonIn"
    },
    "RefundCreate": {
     "properties": {
@@ -19350,6 +23953,39 @@
     },
     "type": "object",
     "title": "RemoveDiscountIn"
+   },
+   "RequestLineIn": {
+    "properties": {
+     "package_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Package Id"
+     },
+     "quantity": {
+      "type": "integer",
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Quantity"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "package_id",
+     "quantity"
+    ],
+    "title": "RequestLineIn"
    },
    "RestaurantIn": {
     "properties": {

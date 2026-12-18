@@ -9,18 +9,20 @@ import { Modal } from '../shared/modal';
 import { Toasts } from '../shared/toast';
 
 /** A lane the screen can show on its own or side by side with others. "Pickup" is counter + online pickup together. */
-export type LaneKey = 'pickup' | 'counter' | 'online' | 'delivery';
+export type LaneKey = 'pickup' | 'counter' | 'online' | 'delivery' | 'catering';
 interface LaneDef { key: LaneKey; label: string; icon: string; covers: TakeoutLane[]; }
 export const LANES: LaneDef[] = [
   { key: 'pickup', label: 'Pickup', icon: 'bi-bag', covers: ['counter', 'online'] },
   { key: 'counter', label: 'Counter', icon: 'bi-shop', covers: ['counter'] },
   { key: 'online', label: 'Online pickup', icon: 'bi-globe2', covers: ['online'] },
   { key: 'delivery', label: 'Delivery', icon: 'bi-truck', covers: ['delivery'] },
+  { key: 'catering', label: 'Catering', icon: 'bi-box2-heart', covers: ['catering'] },
 ];
 const LANE_TAG: Record<TakeoutLane, { label: string; icon: string; cls: string }> = {
   counter: { label: 'Counter', icon: 'bi-shop', cls: 'text-bg-secondary' },
   online: { label: 'Online', icon: 'bi-globe2', cls: 'text-bg-primary' },
   delivery: { label: 'Delivery', icon: 'bi-truck', cls: 'text-bg-info' },
+  catering: { label: 'Catering', icon: 'bi-box2-heart', cls: 'text-bg-warning' },
 };
 const PROVIDER: Record<string, string> = { own: 'Own driver', uber_direct: 'Uber Direct', doordash_drive: 'DoorDash Drive' };
 const DELIVERY_STATUS: Record<string, string> = {

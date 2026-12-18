@@ -19,7 +19,7 @@ from app.models import (
     Restaurant, TaxRate, TerminalReader,
 )
 from app.models.enums import (
-    MerchantStatus, OrderItemStatus, OrderStatus, PaymentMethod, PaymentState, PaymentStatus, ReaderStatus, RefundState,
+    MerchantStatus, OrderChannel, OrderItemStatus, OrderStatus, PaymentMethod, PaymentState, PaymentStatus, ReaderStatus, RefundState,
 )
 from app.modules.orders import pricing
 from app.modules.payments.gateway import require_provider
@@ -193,6 +193,10 @@ def transition(actor: Actor, payment: Payment, to: PaymentState, *, failure_code
             from app.modules.online import lifecycle  # customer orders: paid online -> on to the restaurant
 
             lifecycle.payment_succeeded(actor.db, order)
+        if to == PaymentState.SUCCEEDED and order.channel == OrderChannel.CATERING:
+            from app.modules.catering import service as catering  # the deposit confirms a catering order
+
+            catering.payment_succeeded(actor.db, order)
         maybe_close(actor, order)
     return True
 
@@ -510,7 +514,12 @@ def refund_succeeded(actor: Actor, refund: Refund) -> None:
     event(actor, payment, "refund.succeeded", refund=refund, amount_cents=refund.amount_cents)
     actor.audit("payment.refunded", entity_type="payment", entity_id=payment.id, location_id=payment.location_id,
                 data={"refund_id": str(refund.id), "amount_cents": refund.amount_cents})
-    recompute_order(actor.db, lock_order(actor.db, payment.order_id))
+    order = lock_order(actor.db, payment.order_id)
+    recompute_order(actor.db, order)
+    if order.channel == OrderChannel.CATERING:
+        from app.modules.catering import service as catering  # a cancelled event's charge follows its refunds
+
+        catering.refund_settled(actor.db, order)
 
 
 def refund_failed(actor: Actor, refund: Refund, code: str, message: str | None) -> None:
@@ -633,21 +642,28 @@ def cancel_online_payments(db: Session, order: Order, *, code: str) -> None:
         transition(actor, p, PaymentState.CANCELED, failure_code=code)
 
 
-def refund_order_in_full(db: Session, order: Order, *, reason: str) -> list[Refund]:
-    """Refund every online card payment on an order (the restaurant rejected or cancelled it).
-    In-person payments are refunded at the POS as usual."""
+def refund_order_in_full(db: Session, order: Order, *, reason: str, limit_cents: int | None = None,
+                         key_prefix: str = "online-reject") -> list[Refund]:
+    """Refund every online card payment on an order (the restaurant rejected or cancelled it), newest first, up to
+    ``limit_cents`` when given (a catering cancellation keeps part). In-person payments are refunded at the POS."""
     from app.modules.payments.gateway import get_provider
 
     provider = get_provider()
     actor = Actor(db, source="system")
     out = []
+    left = limit_cents
     for p in db.scalars(select(Payment).where(Payment.order_id == order.id, Payment.state == PaymentState.SUCCEEDED,
-                                              Payment.method == PaymentMethod.CARD_ONLINE)).all():
+                                              Payment.method == PaymentMethod.CARD_ONLINE)
+                        .order_by(Payment.created_at.desc())).all():
         amount = refundable_cents(db, p)
+        if left is not None:
+            amount = min(amount, left)
         if amount <= 0:
             continue
+        if left is not None:
+            left -= amount
         refund = Refund(payment_id=p.id, order_id=order.id, amount_cents=amount, state=RefundState.PENDING,
-                        reason=reason[:200], idempotency_key=f"online-reject:{p.id}")
+                        reason=reason[:200], idempotency_key=f"{key_prefix}:{p.id}")
         db.add(refund)
         db.flush()
         event(actor, p, "refund.created", refund=refund, amount_cents=amount, data={"reason": reason})

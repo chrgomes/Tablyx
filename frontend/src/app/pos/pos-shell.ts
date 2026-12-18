@@ -58,6 +58,7 @@ import { PosStore } from './pos-store';
             <a class="btn btn-dark" routerLink="floor" routerLinkActive="active"><i class="bi bi-grid-3x3-gap"></i><span class="d-none d-md-inline ms-1">Floor</span></a>
             <a class="btn btn-dark" routerLink="new" [queryParams]="{ channel: 'takeout' }"><i class="bi bi-bag"></i><span class="d-none d-md-inline ms-1">Takeout</span></a>
             <a class="btn btn-dark" routerLink="orders" routerLinkActive="active"><i class="bi bi-receipt"></i><span class="d-none d-md-inline ms-1">Orders</span></a>
+            <a class="btn btn-dark" routerLink="catering" routerLinkActive="active" data-test="nav-catering"><i class="bi bi-box2-heart"></i><span class="d-none d-md-inline ms-1">Catering</span></a>
             <a class="btn btn-dark" routerLink="online" routerLinkActive="active" data-test="nav-online"><i class="bi bi-globe"></i><span class="d-none d-md-inline ms-1">Online</span>
               @if (newOnline()) { <span class="badge text-bg-danger ms-1" data-test="online-count">{{ newOnline() }}</span> }</a>
           </div>
