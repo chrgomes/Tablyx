@@ -1,0 +1,271 @@
+import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Api, ApiError, toApiError } from '../core/api';
+import { LiveEvents } from '../core/live-events';
+import { CHANNEL_LABEL, KdsConfig, KitchenTicket, TicketItem, minutesSeconds } from '../core/models';
+import { Toasts } from '../shared/toast';
+
+type View = 'active' | 'done';
+
+/** Kitchen display. Runs unattended on a screen registered as a "Kitchen display" device: the device
+ *  cookie is its credential, no staff PIN. Updates arrive over Server-Sent Events. */
+@Component({
+  selector: 'app-kds',
+  imports: [RouterLink, DatePipe],
+  template: `
+    @if (state() === 'loading') {
+      <div class="vh-100 d-flex align-items-center justify-content-center bg-dark"><span class="spinner-border text-light"></span></div>
+    } @else if (state() !== 'ready') {
+      <div class="vh-100 d-flex align-items-center justify-content-center bg-dark text-light p-3">
+        <div class="text-center" style="max-width: 480px">
+          <i class="bi bi-display display-4 text-secondary"></i>
+          @if (state() === 'unregistered') {
+            <h1 class="h4 mt-2">This screen is not registered</h1>
+            <p class="text-secondary">A manager must sign in to the back office on this screen and register it under
+              <strong>Devices → Register this device</strong> as a <strong>Kitchen display</strong>.</p>
+          } @else if (state() === 'wrong_role') {
+            <h1 class="h4 mt-2">This device is not a kitchen display</h1>
+            <p class="text-secondary">It is registered for another use. Register it again as a <strong>Kitchen display</strong>.</p>
+          } @else {
+            <h1 class="h4 mt-2">Cannot reach the server</h1>
+            <p class="text-secondary">Retrying…</p>
+          }
+          <a class="btn btn-outline-light" routerLink="/admin/devices">Back office</a>
+        </div>
+      </div>
+    } @else {
+      <div class="kds vh-100 d-flex flex-column" [class.armed]="armed()">
+        <header class="d-flex align-items-center gap-2 px-2 py-1 border-bottom border-secondary flex-nowrap">
+          <span class="fw-semibold text-truncate me-2">{{ cfg()!.location_name }} <span class="text-secondary">· {{ cfg()!.device_name }}</span></span>
+          <div class="stations d-flex gap-1 overflow-auto me-auto">
+            <button class="btn btn-sm" [class]="station() === null ? 'btn-light' : 'btn-outline-light'" (click)="pickStation(null)">
+              All <span class="badge text-bg-secondary ms-1">{{ countFor(null) }}</span></button>
+            @for (s of cfg()!.stations; track s.id) {
+              <button class="btn btn-sm text-nowrap" [class]="station() === s.id ? 'btn-light' : 'btn-outline-light'" (click)="pickStation(s.id)">
+                {{ s.name }} <span class="badge text-bg-secondary ms-1">{{ countFor(s.id) }}</span></button>
+            }
+          </div>
+          <div class="btn-group btn-group-sm">
+            <button class="btn" [class]="view() === 'active' ? 'btn-light' : 'btn-outline-light'" (click)="setView('active')">Open</button>
+            <button class="btn" [class]="view() === 'done' ? 'btn-light' : 'btn-outline-light'" (click)="setView('done')" data-test="recall-view">
+              <i class="bi bi-arrow-counterclockwise me-1"></i>Recall</button>
+          </div>
+          @if (late() > 0) { <span class="badge text-bg-danger fs-6" data-test="late-count"><i class="bi bi-alarm me-1"></i>{{ late() }} late</span> }
+          <span class="fs-5 font-monospace ms-1">{{ now() | date: 'HH:mm' }}</span>
+          <button class="btn btn-sm btn-outline-light" (click)="fullscreen()" aria-label="Full screen"><i class="bi bi-arrows-fullscreen"></i></button>
+        </header>
+
+        <main class="flex-grow-1 overflow-auto p-2">
+          <div class="board">
+            @for (t of shown(); track t.id) {
+              <article class="ticket card" [class]="'age-' + age(t)" [class.rush]="t.priority" [class.fresh]="fresh().has(t.id)" data-test="ticket">
+                <div class="card-header d-flex align-items-start gap-2 py-1 px-2">
+                  <div class="me-auto lh-sm">
+                    <div class="fs-4 fw-bold">#{{ t.order_number }}
+                      @if (t.priority) { <span class="badge text-bg-danger align-middle fs-6">RUSH</span> }
+                      @if (t.recall_count) { <span class="badge text-bg-warning align-middle fs-6">RECALLED</span> }</div>
+                    <div class="small">{{ channel(t) }} @if (t.table_label) { · Table {{ t.table_label }} } @else if (t.customer_name) { · {{ t.customer_name }} }
+                      @if (station() === null) { · <strong>{{ t.station_name }}</strong> }
+                      @if (t.fire_number > 1) { · send {{ t.fire_number }} }</div>
+                  </div>
+                  <div class="text-end lh-sm">
+                    <div class="fs-4 font-monospace" data-test="elapsed">{{ elapsed(t) }}</div>
+                    <div class="small">{{ t.server_name }}</div>
+                  </div>
+                </div>
+                <ul class="list-group list-group-flush">
+                  @for (i of t.items; track i.id) {
+                    <li class="list-group-item item px-2 py-1" [class.ready]="i.status === 'ready'" [class.voided]="i.status === 'voided'"
+                        (click)="toggle(t, i)" role="button">
+                      <div class="d-flex"><span class="qty me-2">{{ i.quantity }}</span>
+                        <span class="me-auto fw-semibold">{{ i.name }}@if (i.variant_name) { <span class="fw-normal"> · {{ i.variant_name }}</span> }</span>
+                        @if (i.status === 'ready') { <i class="bi bi-check-circle-fill text-success"></i> }
+                        @if (i.status === 'voided') { <span class="badge text-bg-danger">VOID</span> }</div>
+                      @for (m of i.modifiers; track $index) { <div class="mod">{{ m }}</div> }
+                      @if (i.notes) { <div class="note"><i class="bi bi-exclamation-circle me-1"></i>{{ i.notes }}</div> }
+                      @if (i.seat) { <div class="small text-secondary">Seat {{ i.seat }}</div> }
+                    </li>
+                  }
+                </ul>
+                @if (t.order_notes) { <div class="px-2 py-1 note border-top">{{ t.order_notes }}</div> }
+                <div class="card-footer d-flex gap-1 p-1">
+                  @if (view() === 'active') {
+                    @if (t.status === 'new') { <button class="btn btn-outline-light flex-grow-1" (click)="act(t, 'start')">Start</button> }
+                    <button class="btn btn-success flex-grow-1 fw-semibold" (click)="act(t, 'bump')" data-test="bump"><i class="bi bi-check2-all me-1"></i>Done</button>
+                    <button class="btn btn-outline-light" (click)="priority(t)" [attr.aria-label]="t.priority ? 'Clear rush' : 'Mark rush'"
+                            [title]="t.priority ? 'Clear rush' : 'Mark rush'"><i class="bi" [class]="t.priority ? 'bi-lightning-fill text-danger' : 'bi-lightning'"></i></button>
+                    <button class="btn btn-outline-light" (click)="act(t, 'reprint')" aria-label="Reprint" title="Reprint"><i class="bi bi-printer"></i></button>
+                  } @else {
+                    <span class="small text-secondary align-self-center me-auto ms-1">Done {{ t.done_at | date: 'HH:mm' }}</span>
+                    <button class="btn btn-warning" (click)="act(t, 'recall')" data-test="recall"><i class="bi bi-arrow-counterclockwise me-1"></i>Recall</button>
+                  }
+                </div>
+              </article>
+            } @empty {
+              <div class="text-secondary text-center p-5 w-100 fs-4">{{ view() === 'active' ? 'No open tickets' : 'Nothing completed in the last 12 hours' }}</div>
+            }
+          </div>
+        </main>
+        @if (!armed()) {
+          <button class="arm btn btn-primary btn-lg shadow" (click)="arm()"><i class="bi bi-volume-up me-2"></i>Tap to start (enables sound)</button>
+        }
+      </div>
+    }`,
+  styles: `
+    :host { display: block; user-select: none; -webkit-user-select: none; }
+    .kds { background: #111; color: #eee; }
+    .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .5rem; align-items: start; }
+    .ticket { background: #1d1f22; color: #eee; border: 2px solid #3a3d42; }
+    .ticket .card-header { background: #2b2f34; border-bottom-color: #3a3d42; }
+    .ticket.age-warn { border-color: #ffc107; } .ticket.age-warn .card-header { background: #5c4a00; }
+    .ticket.age-late { border-color: #dc3545; } .ticket.age-late .card-header { background: #6b1520; }
+    .ticket.rush { box-shadow: 0 0 0 3px #dc3545 inset; }
+    .ticket.fresh { animation: flash 1s ease-in-out 3; }
+    @keyframes flash { 50% { border-color: #0dcaf0; box-shadow: 0 0 18px #0dcaf0; } }
+    .list-group-item { background: transparent; color: inherit; border-color: #33363b; cursor: pointer; }
+    .item .qty { font-weight: 700; min-width: 1.5rem; }
+    .item.ready { color: #6c757d; } .item.ready .fw-semibold { text-decoration: line-through; }
+    .item.voided { color: #dc3545; text-decoration: line-through; }
+    .mod { padding-left: 1.9rem; font-size: .9rem; color: #c8c8c8; }
+    .note { padding-left: 1.9rem; color: #ffda6a; font-style: italic; }
+    .card-footer { background: transparent; border-top-color: #3a3d42; }
+    .card-footer .btn { min-height: 44px; }
+    .arm { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); }
+  `,
+})
+export class KdsPage implements OnInit, OnDestroy {
+  private api = inject(Api).anon;
+  private live = inject(LiveEvents);
+  private toasts = inject(Toasts);
+  private destroyRef = inject(DestroyRef);
+  state = signal<'loading' | 'ready' | 'unregistered' | 'wrong_role' | 'offline'>('loading');
+  cfg = signal<KdsConfig | null>(null);
+  tickets = signal<KitchenTicket[]>([]);
+  station = signal<string | null>(localStorage.getItem('kds.station') || null);
+  view = signal<View>('active');
+  now = signal(Date.now());
+  fresh = signal<Set<string>>(new Set());
+  armed = signal(false);
+  private skew = 0; // server clock minus local clock, ms
+  private seen = new Set<string>();
+  private first = true;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private cfgTimer: ReturnType<typeof setInterval> | null = null;
+  private audio: AudioContext | null = null;
+
+  shown = computed(() => {
+    const st = this.station();
+    return this.tickets().filter((t) => st === null || t.station_id === st);
+  });
+  late = computed(() => this.view() === 'active' ? this.shown().filter((t) => this.age(t) === 'late').length : 0);
+
+  async ngOnInit() {
+    this.timer = setInterval(() => this.now.set(Date.now()), 1000);
+    await this.loadConfig();
+  }
+  ngOnDestroy() { if (this.timer) clearInterval(this.timer); if (this.cfgTimer) clearInterval(this.cfgTimer); }
+
+  private async loadConfig() {
+    try {
+      const cfg = await this.api.get<KdsConfig>('/kds/config');
+      this.skew = new Date(cfg.server_time).getTime() - Date.now();
+      if (this.station() && !cfg.stations.some((s) => s.id === this.station())) this.station.set(null);
+      this.cfg.set(cfg);
+      await this.load();
+      if (this.state() !== 'ready') {
+        this.state.set('ready');
+        this.live.on('kitchen', () => this.load(), this.destroyRef, 15_000);
+        this.cfgTimer = setInterval(() => this.refreshConfig(), 120_000);  // station/threshold changes
+      }
+    } catch (e) {
+      const err = toApiError(e);
+      if (err.code === 'device_not_registered' || err.code === 'device_disabled') this.state.set('unregistered');
+      else if (err.code === 'wrong_device_role') this.state.set('wrong_role');
+      else { this.state.set('offline'); setTimeout(() => this.loadConfig(), 5000); }
+    }
+  }
+
+  private async refreshConfig() {
+    try { this.cfg.set(await this.api.get<KdsConfig>('/kds/config')); } catch { /* keep the last one */ }
+  }
+
+  async load() {
+    try {
+      const rows = await this.api.get<KitchenTicket[]>('/kds/tickets', { view: this.view() });
+      if (this.view() === 'active') this.noticeNew(rows);
+      this.tickets.set(rows);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) this.state.set('unregistered');
+    }
+  }
+
+  private noticeNew(rows: KitchenTicket[]) {
+    const fresh = rows.filter((t) => !this.seen.has(t.id)).map((t) => t.id);
+    rows.forEach((t) => this.seen.add(t.id));
+    if (this.first) { this.first = false; return; }
+    if (!fresh.length) return;
+    this.fresh.set(new Set(fresh));
+    setTimeout(() => this.fresh.set(new Set()), 3500);
+    this.beep(rows.some((t) => fresh.includes(t.id) && t.priority));
+  }
+
+  countFor(stationId: string | null) {
+    if (this.view() !== 'active') return '';
+    return this.tickets().filter((t) => stationId === null || t.station_id === stationId).length;
+  }
+  pickStation(id: string | null) { this.station.set(id); localStorage.setItem('kds.station', id ?? ''); }
+  setView(v: View) { this.view.set(v); this.tickets.set([]); this.load(); }
+  channel(t: KitchenTicket) { return CHANNEL_LABEL[t.channel]; }
+
+  private seconds(t: KitchenTicket) { return (this.now() + this.skew - new Date(t.fired_at).getTime()) / 1000; }
+  elapsed(t: KitchenTicket) { return minutesSeconds(this.seconds(t)); }
+  age(t: KitchenTicket): 'ok' | 'warn' | 'late' {
+    if (this.view() !== 'active') return 'ok';
+    const s = this.cfg()!.settings, mins = this.seconds(t) / 60;
+    return mins >= s.late_after_minutes ? 'late' : mins >= s.warn_after_minutes ? 'warn' : 'ok';
+  }
+
+  async toggle(t: KitchenTicket, i: TicketItem) {
+    if (this.view() !== 'active' || i.status === 'voided') return;
+    await this.update(t, this.api.post<KitchenTicket>(`/kds/tickets/${t.id}/items/${i.id}/toggle`));
+  }
+  async priority(t: KitchenTicket) {
+    await this.update(t, this.api.post<KitchenTicket>(`/kds/tickets/${t.id}/priority`, { priority: !t.priority }));
+  }
+  async act(t: KitchenTicket, action: 'start' | 'bump' | 'recall' | 'reprint') {
+    try {
+      const r = await this.api.post<KitchenTicket | null>(`/kds/tickets/${t.id}/${action}`);
+      if (action === 'reprint') { this.toasts.success('Sent to the printer'); return; }
+      if (action === 'bump' || action === 'recall') this.tickets.update((ts) => ts.filter((x) => x.id !== t.id));
+      else if (r) this.tickets.update((ts) => ts.map((x) => (x.id === t.id ? r : x)));
+      if (action === 'recall') this.toasts.success(`#${t.order_number} is back on the screen`);
+    } catch (e) { this.toasts.error(e); this.load(); }
+  }
+  private async update(t: KitchenTicket, p: Promise<KitchenTicket>) {
+    try { const r = await p; this.tickets.update((ts) => ts.map((x) => (x.id === t.id ? r : x))); }
+    catch (e) { this.toasts.error(e); this.load(); }
+  }
+
+  arm() {
+    this.armed.set(true);
+    try { this.audio = new AudioContext(); } catch { this.audio = null; }
+    this.beep(false);
+  }
+  private beep(urgent: boolean) {
+    const ctx = this.audio;
+    if (!ctx) return;
+    const tones = urgent ? [880, 660, 880, 660] : [880, 1175];
+    tones.forEach((f, n) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      const at = ctx.currentTime + n * 0.18;
+      g.gain.setValueAtTime(0.25, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.16);
+      o.start(at); o.stop(at + 0.17);
+    });
+  }
+  fullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+    else document.documentElement.requestFullscreen?.().catch(() => undefined);
+  }
+}

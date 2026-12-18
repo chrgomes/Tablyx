@@ -1,0 +1,231 @@
+import uuid
+from datetime import datetime
+
+from pydantic import Field, model_validator
+
+from app.core.schemas import Schema, Stamped
+from app.models.enums import (
+    OrderChannel, PrinterProtocol, PrintJobKind, PrintJobStatus, StationKind, TicketItemStatus, TicketStatus,
+)
+
+HexColor = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class KitchenSettingsIn(Schema):
+    warn_after_minutes: int = Field(ge=1, le=240)
+    late_after_minutes: int = Field(ge=1, le=240)
+    board_show_names: bool = False
+    board_clear_minutes: int = Field(default=30, ge=1, le=240)
+
+    @model_validator(mode="after")
+    def _order(self):  # noqa: ANN202
+        if self.late_after_minutes < self.warn_after_minutes:
+            raise ValueError("late_after_minutes must be at least warn_after_minutes")
+        return self
+
+
+class KitchenSettingsOut(KitchenSettingsIn):
+    location_id: uuid.UUID
+
+
+class StationIn(Schema):
+    location_id: uuid.UUID
+    name: str = Field(min_length=1, max_length=60)
+    kind: StationKind = StationKind.GENERAL
+    color: str | None = HexColor
+    sort_order: int = 0
+    printer_id: uuid.UUID | None = None
+
+
+class StationPatch(Schema):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    kind: StationKind | None = None
+    color: str | None = HexColor
+    sort_order: int | None = None
+    is_active: bool | None = None
+    printer_id: uuid.UUID | None = None
+
+
+class StationOut(Stamped):
+    location_id: uuid.UUID
+    name: str
+    kind: StationKind
+    color: str | None
+    sort_order: int
+    is_active: bool
+    is_default: bool
+    printer_id: uuid.UUID | None
+
+
+class RouteIn(Schema):
+    product_id: uuid.UUID | None = None
+    category_id: uuid.UUID | None = None
+    station_id: uuid.UUID | None = None  # None: not sent to the kitchen
+
+    @model_validator(mode="after")
+    def _one(self):  # noqa: ANN202
+        if (self.product_id is None) == (self.category_id is None):
+            raise ValueError("give exactly one of product_id or category_id")
+        return self
+
+
+class RoutesIn(Schema):
+    routes: list[RouteIn] = Field(max_length=2000)
+
+
+class RouteOut(Schema):
+    product_id: uuid.UUID | None
+    category_id: uuid.UUID | None
+    station_id: uuid.UUID | None
+
+
+# ---------- tickets ----------
+class TicketItemOut(Schema):
+    id: uuid.UUID
+    order_item_id: uuid.UUID | None
+    name: str
+    variant_name: str | None
+    quantity: int
+    modifiers: list[str]
+    notes: str | None
+    seat: int | None
+    course: int | None
+    status: TicketItemStatus
+    ready_at: datetime | None
+    voided_at: datetime | None
+
+
+class TicketOut(Schema):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    station_id: uuid.UUID | None
+    station_name: str
+    order_number: int
+    fire_number: int
+    channel: OrderChannel
+    table_label: str | None
+    customer_name: str | None
+    server_name: str | None
+    order_notes: str | None
+    status: TicketStatus
+    priority: bool
+    fired_at: datetime
+    started_at: datetime | None
+    done_at: datetime | None
+    voided_at: datetime | None
+    recall_count: int
+    items: list[TicketItemOut]
+
+
+class PriorityIn(Schema):
+    priority: bool
+
+
+class KdsConfigOut(Schema):
+    device_id: uuid.UUID
+    device_name: str
+    location_id: uuid.UUID
+    location_name: str
+    timezone: str
+    stations: list[StationOut]
+    settings: KitchenSettingsOut
+    server_time: datetime
+
+
+class BoardEntry(Schema):
+    order_number: int
+    name: str | None = None
+    ready_at: datetime | None = None
+
+
+class ReadyOrderOut(Schema):
+    order_id: uuid.UUID
+    order_number: int
+    channel: OrderChannel
+    customer_name: str | None
+    table_id: uuid.UUID | None
+    ready_at: datetime | None
+
+
+class BoardOut(Schema):
+    location_name: str
+    preparing: list[BoardEntry]
+    ready: list[BoardEntry]
+    server_time: datetime
+
+
+# ---------- printers ----------
+class PrinterIn(Schema):
+    location_id: uuid.UUID
+    name: str = Field(min_length=1, max_length=80)
+    protocol: PrinterProtocol
+    paper_width_mm: int = Field(default=80)
+
+    @model_validator(mode="after")
+    def _width(self):  # noqa: ANN202
+        if self.paper_width_mm not in (58, 80):
+            raise ValueError("paper_width_mm must be 58 or 80")
+        return self
+
+
+class PrinterPatch(Schema):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    paper_width_mm: int | None = None
+    is_active: bool | None = None
+
+
+class PrinterOut(Stamped):
+    location_id: uuid.UUID
+    name: str
+    protocol: PrinterProtocol
+    paper_width_mm: int
+    is_active: bool
+    last_poll_at: datetime | None
+    last_status: str | None
+    device_mac: str | None
+    online: bool = False
+    queued_jobs: int = 0
+
+
+class PrinterSetupOut(Schema):
+    """Shown once: what to type into the printer's web configuration page."""
+    printer: PrinterOut
+    server_url: str
+    username: str
+    password: str
+    poll_interval_seconds: int
+
+
+class PrintJobOut(Stamped):
+    printer_id: uuid.UUID
+    ticket_id: uuid.UUID | None
+    kind: PrintJobKind
+    status: PrintJobStatus
+    attempts: int
+    claimed_at: datetime | None
+    finished_at: datetime | None
+    result: str | None
+
+
+# ---------- performance ----------
+class PerfRow(Schema):
+    key: str
+    label: str
+    tickets: int
+    items: int
+    avg_seconds: float | None
+    p90_seconds: float | None
+    late: int
+
+
+class PerformanceOut(Schema):
+    location_id: uuid.UUID
+    since: datetime
+    until: datetime
+    late_after_minutes: int
+    total: PerfRow
+    stations: list[PerfRow]
+    hours: list[PerfRow]  # local hour of day the ticket was fired
+    products: list[PerfRow]  # top items by quantity, with the ticket time of the tickets they were on
+    open_tickets: int
+    open_late: int

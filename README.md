@@ -6,8 +6,9 @@ Multi-tenant restaurant POS and hospitality management platform for the Canadian
 - **Frontend:** Angular 22 · TypeScript (strict) · Bootstrap 5, as one responsive PWA with lazy-loaded areas
 - **Payments (Phase 2):** Stripe Terminal (in person) and Stripe Payments (online), through a provider-independent layer
 
-**Status:** Phase 1 (Core POS Foundation) and Phase 2 (Stripe Terminal and payments). See
-[docs/phase1-checklist.md](docs/phase1-checklist.md) and [docs/phase2-checklist.md](docs/phase2-checklist.md).
+**Status:** Phase 1 (Core POS Foundation), Phase 2 (Stripe Terminal and payments) and Phase 3 (kitchen
+display, fulfillment and cloud printers). See [docs/phase1-checklist.md](docs/phase1-checklist.md),
+[docs/phase2-checklist.md](docs/phase2-checklist.md) and [docs/phase3-checklist.md](docs/phase3-checklist.md).
 
 | Doc | Contents |
 | --- | --- |
@@ -16,6 +17,7 @@ Multi-tenant restaurant POS and hospitality management platform for the Canadian
 | [docs/api.md](docs/api.md) | API contract overview (full schema in [docs/openapi.json](docs/openapi.json)) |
 | [docs/phase1-checklist.md](docs/phase1-checklist.md) | Phase 1 scope, status and known limits; roadmap |
 | [docs/phase2-checklist.md](docs/phase2-checklist.md) | Phase 2 payments: decisions, status, how to turn on Stripe test mode |
+| [docs/phase3-checklist.md](docs/phase3-checklist.md) | Phase 3 kitchen: KDS, routing, pickup board, cloud printers, performance |
 
 ## Repository layout
 
@@ -67,6 +69,8 @@ npm start            # http://localhost:4200, with /api proxied to :8000 (proxy.
 2. **Devices → Register this device**: this browser becomes a POS terminal.
 3. Open `/pos` and enter a staff PIN (seed: server `2222`, manager `1111`).
 4. Seat a table, add items, send to the kitchen, and apply a discount (a manager PIN approves it).
+5. In another browser (or a private window), sign in to `/admin`, register it as a **Kitchen display**,
+   and open `/kds`. Register a third as a **Pickup board** and open `/board`.
 
 End-to-end smoke test, with the stack running and demo data seeded:
 `node e2e/smoke.mjs http://localhost:4200 owner@example.com demo-password-123` (needs Playwright).

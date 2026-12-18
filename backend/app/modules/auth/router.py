@@ -16,7 +16,7 @@ from app.core.permissions import P
 from app.core.ratelimit import login_limiter, pin_limiter, register_limiter
 from app.core.security import decode_jwt, pin_lookup_key, sha256_hex, verify_password
 from app.models import Device, Employee, Tenant
-from app.models.enums import DeviceStatus, TenantStatus
+from app.models.enums import DeviceRole, DeviceStatus, TenantStatus
 from app.modules.auth import service as svc
 from app.modules.auth.schemas import LoginIn, MeOut, PinLoginIn, RegisterTenantIn, TokenOut
 from app.modules.tenants.service import create_tenant
@@ -118,6 +118,8 @@ def pin_login(body: PinLoginIn, request: Request, db: Session = Depends(get_db),
               pos_device: str | None = Cookie(default=None)):
     s = get_settings()
     device = device_from_cookie(db, pos_device)
+    if device.role != DeviceRole.POS:
+        raise Forbidden("This screen is not a POS terminal", code="wrong_device_role")
     pin_limiter.hit(str(device.id))
     if device.pin_locked_until and device.pin_locked_until > svc.now():
         raise Unauthorized("Too many incorrect PINs; terminal locked briefly", code="pin_locked")

@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     stripe_api_version: str | None = None  # pin in production; None = the SDK's version
     stripe_ca_bundle: str | None = None  # custom CA bundle (e.g. behind a TLS-inspecting proxy)
     public_app_url: str = "http://localhost:4200"  # for Connect onboarding return links
+    # Public HTTPS base of the API, as cloud printers reach it. Defaults to public_app_url + api_prefix.
+    public_api_url: str | None = None
     # Default platform fee for new merchant accounts (basis points + fixed cents per card payment).
     platform_fee_bps: int = 0
     platform_fee_fixed_cents: int = 0
@@ -55,6 +57,10 @@ class Settings(BaseSettings):
             if not self.cookie_secure:
                 raise RuntimeError("POS_COOKIE_SECURE must be true in production")
 
+
+    @property
+    def public_api_base(self) -> str:
+        return (self.public_api_url or self.public_app_url.rstrip("/") + self.api_prefix).rstrip("/")
 
     @property
     def stripe_test_mode(self) -> bool:

@@ -16,6 +16,8 @@ export const ADMIN_ROUTES: Routes = [{
     { path: 'orders', loadComponent: () => import('./pages/orders').then((m) => m.OrdersPage) },
     { path: 'payments', loadComponent: () => import('./pages/payments').then((m) => m.PaymentsPage) },
     { path: 'transactions', loadComponent: () => import('./pages/transactions').then((m) => m.TransactionsPage) },
+    { path: 'kitchen', loadComponent: () => import('./pages/kitchen').then((m) => m.KitchenPage) },
+    { path: 'kitchen-performance', loadComponent: () => import('./pages/kitchen-performance').then((m) => m.KitchenPerformancePage) },
     { path: 'audit', loadComponent: () => import('./pages/audit').then((m) => m.AuditPage) },
   ],
 }];

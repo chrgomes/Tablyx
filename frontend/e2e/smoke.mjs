@@ -1,4 +1,4 @@
-// End-to-end smoke test of the Phase 1 flow against a running stack (API + `ng serve`).
+// End-to-end walkthrough (Phases 1-3) against a running stack (API + `ng serve`).
 // Usage: node e2e/smoke.mjs [baseUrl] [ownerEmail] [ownerPassword] [screenshotDir]
 // Expects the demo data from backend/scripts/seed_demo.py (staff PINs 2222 server, 1111 manager).
 import { createRequire } from 'node:module';
@@ -16,6 +16,27 @@ const snap = async (name) => { if (!shots) return; await page.waitForTimeout(400
 const step = (s) => console.log('•', s);
 // A floor-plan table button, matched on its label element (the button's full text runs label and details together).
 const table = (label, cls = '') => page.locator(`button.tbl${cls}`).filter({ has: page.locator('div.fw-bold', { hasText: new RegExp(`^${label}$`) }) });
+page.on('dialog', (d) => d.accept());
+// A second/third browser registered as a kitchen display / pickup board (its own device cookie).
+async function screen(roleLabel, name, path) {
+  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: Number(process.env.SHOT_SCALE ?? 1) });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await p.goto(`${base}/admin/login`);
+  await p.getByLabel('Email').fill(email);
+  await p.getByLabel('Password').fill(password);
+  await p.getByRole('button', { name: 'Sign in' }).click();
+  await p.getByRole('link', { name: 'Devices' }).click();
+  await p.getByRole('button', { name: 'Register this device' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: new RegExp(roleLabel) }).click();
+  await p.getByLabel('Name', { exact: true }).fill(name);
+  await p.getByRole('button', { name: 'Register', exact: true }).click();
+  await p.getByText('This browser is registered').waitFor();
+  await p.goto(`${base}${path}`);
+  return p;
+}
+const shotOf = async (p, name) => { if (!shots) return; await p.waitForTimeout(500); await p.screenshot({ path: `${shots}/${name}.png` }); };
+const ticketFor = (p, num) => p.locator('[data-test=ticket]').filter({ has: p.locator('.card-header .fs-4.fw-bold', { hasText: new RegExp(`^#${num}\\b`) }) });
 process.on('uncaughtException', async (e) => {
   console.error('FAILED:', e.message.split('\n')[0]);
   if (shots) await page.screenshot({ path: `${shots}/failure.png` }).catch(() => undefined);
@@ -39,15 +60,45 @@ for (const [link, marker] of [['Products', 'Ember Burger'], ['Menus', 'All Day']
   if (link === 'Products' || link === 'Floor & tables') await snap(`02-${link.replace(/\W+/g, '-').toLowerCase()}`);
 }
 
+step('admin: kitchen stations, routing and a cloud printer');
+await page.getByRole('link', { name: 'Kitchen & printers' }).click();
+await page.locator('td', { hasText: 'Fryer' }).first().waitFor();
+await snap('03a-admin-kitchen-stations');
+await page.locator('[data-test=tab-routing]').click();
+const mainsRoute = page.locator('[data-test="route-Mains"]');
+await mainsRoute.waitFor();
+const grillId = await mainsRoute.inputValue();
+if (!(await mainsRoute.locator(`option[value="${grillId}"]`).innerText()).includes('Grill')) throw new Error('Mains should be routed to the Grill');
+await page.getByRole('button', { name: /Mains/ }).click();
+await page.locator('tr', { hasText: 'Fish & Chips' }).waitFor();
+await snap('03b-admin-kitchen-routing');
+await page.locator('[data-test=tab-printers]').click();
+await page.locator('[data-test=add-printer]').click();
+await page.getByLabel('Name', { exact: true }).fill('E2E pass printer');
+await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
+await page.locator('[data-test=printer-setup]').getByText('/api/v1/print/star').waitFor();
+await snap('03c-admin-printer-setup');
+await page.getByRole('button', { name: 'Done' }).click();
+const printerRow = page.locator('tr', { hasText: 'E2E pass printer' });
+await printerRow.getByText('Never connected').waitFor();
+await printerRow.getByRole('button', { name: 'Delete' }).click();
+await printerRow.waitFor({ state: 'detached' });
+
 step('register this browser as a terminal');
 await page.getByRole('link', { name: 'Devices' }).click();
 const already = await page.getByText('This browser is registered').isVisible().catch(() => false);
 if (!already) {
   await page.getByRole('button', { name: 'Register this device' }).click();
-  await page.getByLabel('Terminal name').fill('Front counter iPad');
+  await page.getByLabel('Name', { exact: true }).fill('Front counter iPad');
   await page.getByRole('button', { name: 'Register', exact: true }).click();
   await page.getByText('This browser is registered').waitFor();
 }
+
+step('register a kitchen display and a pickup board (separate browsers)');
+const kds = await screen('Kitchen display', 'Line screen', '/kds');
+await kds.getByRole('button', { name: /Tap to start/ }).click();
+const board = await screen('Pickup board', 'Front window', '/board');
+await board.getByText('Ready for pickup').waitFor();
 
 step('server unlocks POS with PIN');
 await page.goto(`${base}/pos`);
@@ -85,6 +136,14 @@ await page.locator('.line', { hasText: 'House Lager' }).waitFor();
 step('send to kitchen');
 await page.getByRole('button', { name: /Send \(3\)/ }).click();
 await page.getByText('Sent to kitchen').waitFor();
+const dineNum = (await page.locator('aside.ticket').innerText()).match(/#(\d+)/)[1];
+
+step(`kitchen display shows #${dineNum}: burger on the Grill, coffee at the Bar, lager not sent`);
+await ticketFor(kds, dineNum).filter({ hasText: 'Grill' }).getByText('Ember Burger').waitFor();
+await ticketFor(kds, dineNum).filter({ hasText: 'Bar' }).getByText('Coffee').waitFor();
+if (await ticketFor(kds, dineNum).filter({ hasText: 'House Lager' }).count()) throw new Error('lager should not go to the kitchen');
+await ticketFor(kds, dineNum).filter({ hasText: 'Grill' }).getByText('no pickles').waitFor();
+await page.locator('[data-test=kitchen-status]', { hasText: 'In kitchen' }).waitFor();
 
 step('discount needs manager approval');
 await page.getByRole('button', { name: /Discount/ }).click();
@@ -142,6 +201,51 @@ step('the paid order is closed and the table is free again');
 await page.getByRole('link', { name: /Floor/ }).click();
 await table('3', ':not(.btn-primary)').waitFor();
 
+step('takeout: fish & chips and a butter tart, sent as a rush');
+await page.getByRole('link', { name: /Takeout/ }).click();
+await page.getByRole('button', { name: /Mains/ }).click();
+await page.locator('.prod', { hasText: 'Fish & Chips' }).click();
+await page.locator('.line', { hasText: 'Fish & Chips' }).waitFor();
+await page.getByRole('button', { name: /Desserts/ }).click();
+await page.locator('.prod', { hasText: 'Butter Tart' }).click();
+await page.locator('.line', { hasText: 'Butter Tart' }).waitFor();
+await page.getByRole('button', { name: 'Rush' }).click();
+await page.locator('[data-test=send]').click();
+await page.getByText('Sent to kitchen as a rush').waitFor();
+const toGo = (await page.locator('aside.ticket').innerText()).match(/#(\d+)/)[1];
+
+step(`#${toGo} is a rush on the Fryer and Pastry screens and "Preparing" on the board`);
+await ticketFor(kds, toGo).first().getByText('RUSH').waitFor();
+if ((await ticketFor(kds, toGo).count()) !== 2) throw new Error('expected a Fryer and a Pastry ticket');
+await kds.locator('[data-test=ticket]').first().filter({ hasText: `#${toGo}` }).waitFor(); // rush tickets come first
+await board.locator('[data-test=preparing]').getByText(toGo, { exact: true }).waitFor();
+await shotOf(kds, '10a-kds');
+await shotOf(board, '10b-board-preparing');
+
+step('cook ticks the fish, bumps both tickets; recall one and bump again');
+await ticketFor(kds, toGo).locator('li', { hasText: 'Fish & Chips' }).click();
+await ticketFor(kds, toGo).locator('li.ready', { hasText: 'Fish & Chips' }).waitFor();
+for (let i = 0; i < 2; i++) await ticketFor(kds, toGo).first().locator('[data-test=bump]').click().then(() => kds.waitForTimeout(300));
+await ticketFor(kds, toGo).first().waitFor({ state: 'detached' });
+await kds.locator('[data-test=recall-view]').click();
+await ticketFor(kds, toGo).filter({ hasText: 'Butter Tart' }).locator('[data-test=recall]').click();
+await kds.getByRole('button', { name: /^Open/ }).click();
+await ticketFor(kds, toGo).getByText('RECALLED').waitFor();
+await ticketFor(kds, toGo).locator('[data-test=bump]').click();
+await ticketFor(kds, toGo).waitFor({ state: 'detached' });
+
+step(`#${toGo} is ready: on the board and on the POS`);
+await board.locator('[data-test=ready]').getByText(toGo, { exact: true }).waitFor();
+await shotOf(board, '10c-board-ready');
+await page.locator('[data-test=kitchen-status]', { hasText: 'Ready' }).waitFor();
+await page.locator('[data-test=ready-button]').waitFor();
+await snap('10d-pos-ready');
+
+step('customer collects it: picked up, gone from the board');
+await page.locator('[data-test=picked-up]').click();
+await page.locator('[data-test=kitchen-status]', { hasText: 'Picked up' }).waitFor();
+await board.locator('[data-test=ready]').getByText(toGo, { exact: true }).waitFor({ state: 'detached' });
+
 step('lock terminal');
 await page.getByRole('button', { name: /Lock/ }).click();
 await page.getByText('Enter your PIN').waitFor();
@@ -153,6 +257,12 @@ await snap('10-admin-transactions');
 await page.getByRole('link', { name: 'Payments' }).click();
 await page.locator('[data-test=not-configured]').waitFor();
 await snap('11-admin-payments');
+
+step('back office: kitchen performance');
+await page.getByRole('link', { name: 'Kitchen performance' }).click();
+const done = Number(await page.locator('[data-test=perf-tickets]').innerText());
+if (done < 2) throw new Error(`expected completed tickets, got ${done}`);
+await snap('12-admin-kitchen-performance');
 
 await browser.close();
 const real = errors.filter((e) => !/Failed to load resource: the server responded with a status of (401|403|409)/.test(e));

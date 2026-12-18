@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -9,6 +11,9 @@ from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.devices.router import router as devices_router
 from app.modules.employees.router import router as employees_router
+from app.modules.kitchen.cloudprint import router as cloudprint_router
+from app.modules.kitchen.realtime import hub
+from app.modules.kitchen.router import router as kitchen_router
 from app.modules.locations.router import router as locations_router
 from app.modules.menu.router import router as menu_router
 from app.modules.orders.router import router as orders_router
@@ -17,10 +22,16 @@ from app.modules.tables.router import router as tables_router
 from app.modules.tenants.router import router as tenants_router
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):  # noqa: ANN201
+    yield
+    await hub.stop()
+
+
 def create_app() -> FastAPI:
     s = get_settings()
     app = FastAPI(
-        title="Restaurant POS Platform API", version="0.2.0",
+        title="Restaurant POS Platform API", version="0.3.0", lifespan=lifespan,
         docs_url=f"{s.api_prefix}/docs" if s.environment != "production" else None,
         openapi_url=f"{s.api_prefix}/openapi.json",
     )
@@ -40,7 +51,7 @@ def create_app() -> FastAPI:
 
     install_error_handlers(app)
     for r in (auth_router, tenants_router, locations_router, employees_router, devices_router, menu_router,
-              tables_router, orders_router, payments_router, audit_router):
+              tables_router, orders_router, payments_router, kitchen_router, cloudprint_router, audit_router):
         app.include_router(r, prefix=s.api_prefix)
 
     @app.get(f"{s.api_prefix}/health", tags=["health"])

@@ -1,0 +1,437 @@
+import base64
+import uuid
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import create_engine, text
+
+from app.core.deps import utcnow
+from app.modules.kitchen import printing
+from app.modules.kitchen.realtime import Hub
+from conftest import API, Tenant, Terminal, new_client, ok
+
+
+class Screen:
+    """A kitchen screen or pickup board: device cookie only, no PIN."""
+
+    def __init__(self, tenant: Tenant, role: str, name: str = "Line"):
+        self.client = new_client()
+        ok(self.client.post(f"{API}/devices/register", headers=tenant.h,
+                            json={"name": name, "location_id": tenant.location_id, "role": role}), 201)
+
+    def get(self, path, status=200, **kw):
+        return ok(self.client.get(API + path, **kw), status)
+
+    def post(self, path, json=None, status=200):
+        return ok(self.client.post(API + path, json=json), status)
+
+
+@pytest.fixture
+def kitchen(tenant: Tenant):
+    """Grill + Beverage stations; Mains -> Grill, Drinks -> Beverage, Lager -> not sent to the kitchen.
+    A server (1234) on a POS, a manager (9999), a KDS and a pickup board."""
+    m = tenant.simple_menu()
+    loc = tenant.location_id
+    stations = tenant.get(f"/kitchen-stations?location_id={loc}")
+    assert [s["name"] for s in stations] == ["Kitchen"] and stations[0]["is_default"]
+    grill = tenant.post("/kitchen-stations", {"location_id": loc, "name": "Grill", "kind": "grill",
+                                              "sort_order": 1}, 201)
+    bev = tenant.post("/kitchen-stations", {"location_id": loc, "name": "Beverage", "kind": "beverage",
+                                            "sort_order": 2}, 201)
+    tenant.put(f"/locations/{loc}/kitchen-routes", {"routes": [
+        {"category_id": m["mains"]["id"], "station_id": grill["id"]},
+        {"category_id": m["drinks"]["id"], "station_id": bev["id"]},
+        {"product_id": m["beer"]["id"], "station_id": None},
+    ]})
+    tenant.employee("Server", "1234", first_name="Sam")
+    tenant.employee("Manager", "9999", first_name="Mia")
+    term = tenant.terminal()
+    term.login("1234")
+    kds = Screen(tenant, "kds", "Line 1")
+    board = Screen(tenant, "display", "Pickup board")
+    return {"m": m, "t": tenant, "term": term, "kds": kds, "board": board, "grill": grill, "bev": bev,
+            "default": stations[0]}
+
+
+def burger(m, notes=None):
+    return {"product_id": m["burger"]["id"], "notes": notes,
+            "modifiers": [{"modifier_id": m["doneness"]["modifiers"][0]["id"]},
+                          {"modifier_id": m["extras"]["modifiers"][0]["id"]}]}
+
+
+def coffee(m):
+    return {"product_id": m["coffee"]["id"], "variant_id": m["coffee"]["variants"][1]["id"]}
+
+
+def fire(term: Terminal, m, *items, channel="takeout", rush=False, name="Lee Chan") -> dict:
+    order = term.post("/orders", {"channel": channel, "customer_name": name,
+                                  "items": list(items) or [burger(m), coffee(m)]}, status=201)
+    return term.post(f"/orders/{order['id']}/send", {"rush": rush})
+
+
+def test_send_routes_items_to_stations(kitchen):
+    k, m = kitchen, kitchen["m"]
+    order = fire(k["term"], m, burger(m, "no onions"), coffee(m), {"product_id": m["beer"]["id"]})
+    assert order["fulfillment_status"] == "in_kitchen"
+    tickets = k["kds"].get("/kds/tickets")
+    assert sorted(t["station_name"] for t in tickets) == ["Beverage", "Grill"]  # beer skips the kitchen
+    grill = next(t for t in tickets if t["station_name"] == "Grill")
+    assert grill["order_number"] == order["order_number"] and grill["channel"] == "takeout"
+    assert grill["customer_name"] == "Lee Chan" and grill["server_name"] == "Sam"
+    it = grill["items"][0]
+    assert (it["name"], it["quantity"], it["modifiers"], it["notes"]) == ("Burger", 1, ["Medium", "Bacon"],
+                                                                         "no onions")
+    # station filter
+    only = k["kds"].get(f"/kds/tickets?station_id={k['bev']['id']}")
+    assert [t["station_name"] for t in only] == ["Beverage"]
+    assert only[0]["items"][0]["variant_name"] == "Large"
+    # the POS sees the same tickets on the order
+    assert len(k["term"].get(f"/orders/{order['id']}/tickets")) == 2
+
+
+def test_product_rule_beats_category_and_default_catches_the_rest(kitchen):
+    k, m, t = kitchen, kitchen["m"], kitchen["t"]
+    fries = t.post("/products", {"restaurant_id": t.restaurant_id, "tax_category_id": t.tax_cats["food"],
+                                 "name": "Fries", "base_price_cents": 500}, 201)
+    t.post(f"/menus/{m['menu']['id']}/categories", {"name": "Sides", "product_ids": [fries["id"]]}, 201)
+    routes = t.get(f"/locations/{t.location_id}/kitchen-routes")
+    routes.append({"product_id": m["coffee"]["id"], "station_id": k["grill"]["id"]})
+    t.put(f"/locations/{t.location_id}/kitchen-routes", {"routes": routes})
+    fire(k["term"], m, coffee(m), {"product_id": fries["id"]})
+    names = sorted(x["station_name"] for x in k["kds"].get("/kds/tickets"))
+    assert names == ["Grill", "Kitchen"]  # coffee by its product rule; fries (no rule) to the default
+
+
+def test_kds_flow_bump_ready_board_and_pickup(kitchen):
+    k, m = kitchen, kitchen["m"]
+    order = fire(k["term"], m)
+    board = k["board"].get("/board")
+    assert [e["order_number"] for e in board["preparing"]] == [order["order_number"]] and board["ready"] == []
+    assert board["preparing"][0]["name"] is None  # names hidden by default
+    grill, bev = sorted(k["kds"].get("/kds/tickets"), key=lambda t: t["station_name"])[::-1]
+    started = k["kds"].post(f"/kds/tickets/{grill['id']}/start")
+    assert started["status"] == "preparing" and started["started_at"]
+    toggled = k["kds"].post(f"/kds/tickets/{grill['id']}/items/{grill['items'][0]['id']}/toggle")
+    assert toggled["items"][0]["status"] == "ready"
+    done = k["kds"].post(f"/kds/tickets/{grill['id']}/bump")
+    assert done["status"] == "done" and done["done_at"]
+    assert k["term"].get(f"/orders/{order['id']}")["fulfillment_status"] == "in_kitchen"  # beverage still open
+    k["kds"].post(f"/kds/tickets/{bev['id']}/bump")
+    o = k["term"].get(f"/orders/{order['id']}")
+    assert o["fulfillment_status"] == "ready" and o["ready_at"]
+    assert k["kds"].get("/kds/tickets") == []
+    assert len(k["kds"].get("/kds/tickets?view=done")) == 2
+    board = k["board"].get("/board")
+    assert board["preparing"] == [] and [e["order_number"] for e in board["ready"]] == [order["order_number"]]
+    assert [e["order_number"] for e in k["term"].get("/pos/kitchen/ready")] == [order["order_number"]]
+    # first names only, when the location turns names on
+    k["t"].put(f"/locations/{k['t'].location_id}/kitchen-settings",
+               {"warn_after_minutes": 5, "late_after_minutes": 10, "board_show_names": True})
+    assert k["board"].get("/board")["ready"][0]["name"] == "Lee"
+    # recall puts it back in the kitchen
+    k["kds"].post(f"/kds/tickets/{bev['id']}/recall")
+    assert k["term"].get(f"/orders/{order['id']}")["fulfillment_status"] == "in_kitchen"
+    k["kds"].post(f"/kds/tickets/{bev['id']}/recall", status=409)
+    k["kds"].post(f"/kds/tickets/{bev['id']}/bump")
+    # handed over
+    k["term"].post(f"/orders/{order['id']}/picked-up", status=204)
+    assert k["term"].get(f"/orders/{order['id']}")["fulfillment_status"] == "picked_up"
+    assert k["board"].get("/board")["ready"] == [] and k["term"].get("/pos/kitchen/ready") == []
+    k["term"].post(f"/orders/{order['id']}/picked-up", status=409)
+    # a later send puts it back in the kitchen
+    k["term"].post(f"/orders/{order['id']}/items", {"items": [coffee(m)]})
+    assert k["term"].post(f"/orders/{order['id']}/send")["fulfillment_status"] == "in_kitchen"
+    assert k["kds"].get("/kds/tickets")[0]["fire_number"] == 2
+
+
+def test_pickup_requires_ready(kitchen):
+    k, m = kitchen, kitchen["m"]
+    order = fire(k["term"], m)
+    k["term"].post(f"/orders/{order['id']}/picked-up", status=409)
+
+
+def test_rush_orders_jump_the_queue(kitchen):
+    k, m = kitchen, kitchen["m"]
+    first = fire(k["term"], m, burger(m))
+    second = fire(k["term"], m, burger(m), rush=True)
+    tickets = k["kds"].get(f"/kds/tickets?station_id={k['grill']['id']}")
+    assert [t["order_number"] for t in tickets] == [second["order_number"], first["order_number"]]
+    assert tickets[0]["priority"]
+    k["term"].post(f"/orders/{first['id']}/rush", {"priority": True}, status=204)
+    assert all(t["priority"] for t in k["kds"].get("/kds/tickets"))
+    k["kds"].post(f"/kds/tickets/{tickets[0]['id']}/priority", {"priority": False})
+    tickets = k["kds"].get(f"/kds/tickets?station_id={k['grill']['id']}")
+    assert tickets[0]["order_number"] == first["order_number"]
+
+
+def test_voids_reach_the_kitchen(kitchen):
+    k, m = kitchen, kitchen["m"]
+    order = fire(k["term"], m)
+    burger_item = next(i for i in order["items"] if i["name"] == "Burger")
+    k["term"].post(f"/orders/{order['id']}/items/{burger_item['id']}/void",
+                   {"reason": "Customer changed mind", "approval": {"pin": "9999"}})
+    tickets = k["kds"].get("/kds/tickets")
+    assert [t["station_name"] for t in tickets] == ["Beverage"]  # the grill ticket had only the burger
+    voided = [t for t in k["term"].get(f"/orders/{order['id']}/tickets") if t["status"] == "voided"]
+    assert voided[0]["items"][0]["status"] == "voided"
+    # voiding the order clears the rest of its tickets
+    order2 = fire(k["term"], m)
+    k["term"].post(f"/orders/{order2['id']}/void", {"reason": "Walked out", "approval": {"pin": "9999"}})
+    assert all(t["order_id"] != order2["id"] for t in k["kds"].get("/kds/tickets"))
+    assert k["term"].get(f"/orders/{order2['id']}")["fulfillment_status"] == "none"
+
+
+def test_device_roles_are_enforced(kitchen, tenant: Tenant):
+    k = kitchen
+    k["kds"].get("/kds/config")
+    k["board"].get("/kds/config", status=403)  # a customer-facing board cannot work tickets
+    k["board"].post(f"/kds/tickets/{uuid.uuid4()}/bump", status=403)
+    k["kds"].get("/board")  # a kitchen screen may show the board
+    assert k["term"].client.get(f"{API}/kds/config").status_code == 403  # POS cookie
+    assert k["term"].client.get(f"{API}/kds/tickets").status_code == 403
+    assert new_client().get(f"{API}/kds/tickets").status_code == 401
+    # kitchen screens cannot be used to sign in staff
+    r = k["kds"].client.post(f"{API}/auth/pin-login", json={"pin": "1234"})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "wrong_device_role"
+    cfg = k["kds"].get("/kds/config")
+    assert [s["name"] for s in cfg["stations"]] == ["Kitchen", "Grill", "Beverage"]
+    assert cfg["settings"]["late_after_minutes"] == 12
+
+
+def test_kitchen_is_tenant_isolated(kitchen, client):
+    k, m = kitchen, kitchen["m"]
+    fire(k["term"], m)
+    other = Tenant(new_client())
+    other_kds = Screen(other, "kds")
+    assert other_kds.get("/kds/tickets") == []
+    ticket = k["kds"].get("/kds/tickets")[0]
+    other_kds.post(f"/kds/tickets/{ticket['id']}/bump", status=404)
+    other.get(f"/kitchen-stations?location_id={k['t'].location_id}", status=404)
+    other.patch(f"/kitchen-stations/{k['grill']['id']}", {"name": "Mine"}, status=404)
+
+
+def test_station_admin_rules(kitchen):
+    k, t = kitchen, kitchen["t"]
+    t.post("/kitchen-stations", {"location_id": t.location_id, "name": "grill"}, 409)
+    t.patch(f"/kitchen-stations/{k['default']['id']}", {"is_active": False}, 409)
+    t.delete(f"/kitchen-stations/{k['default']['id']}", 409)
+    t.put(f"/locations/{t.location_id}/kitchen-routes", {"routes": [
+        {"category_id": k["m"]["mains"]["id"], "station_id": str(uuid.uuid4())}]}, 400)
+    t.put(f"/locations/{t.location_id}/kitchen-settings",
+          {"warn_after_minutes": 10, "late_after_minutes": 5}, 422)
+    # open tickets move to the default station when their station is deleted
+    fire(k["term"], k["m"], burger(k["m"]))
+    t.delete(f"/kitchen-stations/{k['grill']['id']}")
+    assert [x["station_name"] for x in k["kds"].get("/kds/tickets")] == ["Kitchen"]
+    # an inactive station's items fall back to the default
+    t.patch(f"/kitchen-stations/{k['bev']['id']}", {"is_active": False})
+    fire(k["term"], k["m"], coffee(k["m"]))
+    assert {x["station_name"] for x in k["kds"].get("/kds/tickets")} == {"Kitchen"}
+    roles = {r["name"]: r["permissions"] for r in t.get("/roles")}
+    assert "kitchen.manage" in roles["Manager"] and "kitchen.manage" not in roles["Cashier"]
+
+
+# ---------------- cloud printers ----------------
+def basic(user: str, pw: str) -> dict:
+    return {"Authorization": "Basic " + base64.b64encode(f"{user}:{pw}".encode()).decode()}
+
+
+def add_printer(t: Tenant, station_id: str, protocol: str, width=80) -> dict:
+    setup = t.post("/kitchen-printers", {"location_id": t.location_id, "name": f"{protocol} printer",
+                                         "protocol": protocol, "paper_width_mm": width}, 201)
+    t.patch(f"/kitchen-stations/{station_id}", {"printer_id": setup["printer"]["id"]})
+    return setup
+
+
+def test_star_cloudprnt_prints_tickets(kitchen):
+    k, m, t = kitchen, kitchen["m"], kitchen["t"]
+    setup = add_printer(t, k["grill"]["id"], "star_cloudprnt")
+    assert setup["server_url"].endswith("/api/v1/print/star") and setup["username"] == setup["printer"]["id"]
+    auth = basic(setup["username"], setup["password"])
+    c = new_client()
+    poll = {"status": "23 6 0 0 0 0 0 0 0 ", "printerMAC": "00:11:62:aa:bb:cc", "statusCode": "200%20OK",
+            "printingInProgress": False}
+    assert ok(c.post(f"{API}/print/star", json=poll, headers=auth)) == {"jobReady": False}
+    assert c.post(f"{API}/print/star", json=poll, headers=basic(setup["username"], "wrong")).status_code == 401
+    assert c.post(f"{API}/print/star", json=poll).status_code == 401
+    order = fire(k["term"], m, burger(m, "no onions"), rush=True)
+    r = ok(c.post(f"{API}/print/star", json=poll, headers=auth))
+    assert r["jobReady"] and r["mediaTypes"] == ["text/plain"]
+    body = c.get(f"{API}/print/star", params={"type": "text/plain", "token": r["jobToken"],
+                                              "mac": "00:11:62:aa:bb:cc"}, headers=auth)
+    assert body.status_code == 200 and body.headers["content-type"].startswith("text/plain")
+    chit = body.text
+    assert "*** RUSH ***" in chit and "GRILL" in chit and f"#{order['order_number']}" in chit
+    assert "1 X BURGER" in chit and "- Medium" in chit and "* no onions" in chit
+    assert max(len(line) for line in chit.splitlines()) <= 48
+    assert ok(c.post(f"{API}/print/star", json=poll, headers=auth)) == {"jobReady": False}  # in flight
+    assert c.delete(f"{API}/print/star", params={"code": "200 OK", "token": r["jobToken"]},
+                    headers=auth).status_code == 200
+    jobs = t.get(f"/kitchen-printers/{setup['printer']['id']}/jobs")
+    assert jobs[0]["status"] == "done" and jobs[0]["kind"] == "ticket" and jobs[0]["attempts"] == 1
+    printer = t.get(f"/kitchen-printers?location_id={t.location_id}")[0]
+    assert printer["online"] and printer["device_mac"] == "00:11:62:aa:bb:cc" and printer["last_status"] == "200 OK"
+    # a failed print is offered again
+    ticket = k["kds"].get("/kds/tickets")[0]
+    k["kds"].post(f"/kds/tickets/{ticket['id']}/reprint", status=204)
+    r = ok(c.post(f"{API}/print/star", json=poll, headers=auth))
+    assert "(REPRINT)" in c.get(f"{API}/print/star", params={"token": r["jobToken"]}, headers=auth).text
+    c.delete(f"{API}/print/star", params={"code": "520 Paper empty", "token": r["jobToken"]}, headers=auth)
+    again = ok(c.post(f"{API}/print/star", json=poll, headers=auth))
+    assert again["jobToken"] == r["jobToken"]
+    # rotating the secret locks the old one out
+    new = t.post(f"/kitchen-printers/{setup['printer']['id']}/rotate-secret")
+    assert c.post(f"{API}/print/star", json=poll, headers=auth).status_code == 401
+    assert c.post(f"{API}/print/star", json=poll, headers=basic(new["username"], new["password"])).status_code == 200
+
+
+def test_star_without_token_and_stale_claims(kitchen):
+    k, m, t = kitchen, kitchen["m"], kitchen["t"]
+    setup = add_printer(t, k["grill"]["id"], "star_cloudprnt", width=58)
+    auth = basic(setup["username"], setup["password"])
+    c = new_client()
+    fire(k["term"], m, burger(m))
+    body = c.get(f"{API}/print/star", headers=auth)  # older firmware: no token
+    assert body.status_code == 200 and max(len(x) for x in body.text.splitlines()) <= 32
+    # never confirmed: after the claim goes stale it is offered again
+    owner = create_engine("postgresql+psycopg://pos_owner:pos_owner@localhost:5432/restaurant_pos_test")
+    with owner.begin() as conn:
+        conn.execute(text("UPDATE print_jobs SET claimed_at = :ts"), {"ts": utcnow() - timedelta(minutes=5)})
+    assert ok(c.post(f"{API}/print/star", json={}, headers=auth))["jobReady"]
+    c.delete(f"{API}/print/star", params={"code": "200 OK"}, headers=auth)
+    with owner.begin() as conn:
+        assert conn.execute(text("SELECT status, attempts FROM print_jobs")).one() == ("done", 1)
+    owner.dispose()
+
+
+def test_epson_server_direct_print(kitchen):
+    k, m, t = kitchen, kitchen["m"], kitchen["t"]
+    setup = add_printer(t, k["bev"]["id"], "epson_sdp")
+    assert setup["server_url"].endswith("/print/epson")
+    auth = basic(setup["username"], setup["password"])
+    c = new_client()
+    idle = c.post(f"{API}/print/epson", data={"ConnectionType": "GetRequest", "ID": "bar", "Name": "TM-m30"},
+                  headers=auth)
+    assert idle.status_code == 200 and idle.content == b""
+    order = fire(k["term"], m, coffee(m))
+    r = c.post(f"{API}/print/epson", data={"ConnectionType": "GetRequest", "ID": "bar"}, headers=auth)
+    xml = r.text
+    assert r.headers["content-type"].startswith("text/xml")
+    assert "<PrintRequestInfo" in xml and "<epos-print" in xml and "<cut " in xml
+    assert f"#{order['order_number']}" in xml and "BEVERAGE" in xml and "Coffee (Large)" in xml
+    job_id = xml.split("<printjobid>")[1].split("</printjobid>")[0]
+    # nothing else waiting
+    assert c.post(f"{API}/print/epson", data={"ConnectionType": "GetRequest"}, headers=auth).content == b""
+    result = (f'<?xml version="1.0" encoding="UTF-8"?><PrintResponseInfo Version="2.00"><ePOSPrint><Parameter>'
+              f'<devid>local_printer</devid><printjobid>{job_id}</printjobid></Parameter><PrintResponse>'
+              f'<response success="true" code="" status="251658262" battery="0" '
+              f'xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print"/></PrintResponse></ePOSPrint>'
+              f'</PrintResponseInfo>')
+    r = c.post(f"{API}/print/epson", data={"ConnectionType": "SetResponse", "ResponseFile": result}, headers=auth)
+    assert r.status_code == 200
+    jobs = t.get(f"/kitchen-printers/{setup['printer']['id']}/jobs")
+    assert jobs[0]["status"] == "done"
+    # a hostile XML document is refused by the parser, not expanded
+    bomb = ('<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol"><!ENTITY lol2 "&lol;&lol;">]>'
+            '<PrintResponseInfo>&lol2;</PrintResponseInfo>')
+    assert c.post(f"{API}/print/epson", data={"ConnectionType": "SetResponse", "ResponseFile": bomb},
+                  headers=auth).status_code == 200
+    # the Star endpoint refuses an Epson printer
+    assert c.post(f"{API}/print/star", json={}, headers=auth).status_code == 400
+
+
+def test_void_slips_and_test_prints(kitchen):
+    k, m, t = kitchen, kitchen["m"], kitchen["t"]
+    setup = add_printer(t, k["grill"]["id"], "star_cloudprnt")
+    auth = basic(setup["username"], setup["password"])
+    c = new_client()
+    order = fire(k["term"], m, burger(m), coffee(m))
+    item = next(i for i in order["items"] if i["name"] == "Burger")
+    k["term"].post(f"/orders/{order['id']}/items/{item['id']}/void",
+                   {"reason": "Wrong item", "approval": {"pin": "9999"}})
+    kinds = [j["kind"] for j in t.get(f"/kitchen-printers/{setup['printer']['id']}/jobs")]
+    assert sorted(kinds) == ["ticket", "void"]
+    texts = []
+    for _ in range(2):
+        r = ok(c.post(f"{API}/print/star", json={}, headers=auth))
+        texts.append(c.get(f"{API}/print/star", params={"token": r["jobToken"]}, headers=auth).text)
+        c.delete(f"{API}/print/star", params={"code": "200 OK", "token": r["jobToken"]}, headers=auth)
+    assert "*** VOID ***" in texts[1] and "1 x Burger" in texts[1]
+    t.post(f"/kitchen-printers/{setup['printer']['id']}/test", status=201)
+    r = ok(c.post(f"{API}/print/star", json={}, headers=auth))
+    assert "TEST PRINT" in c.get(f"{API}/print/star", params={"token": r["jobToken"]}, headers=auth).text
+    # turned-off printers get nothing and are refused
+    t.patch(f"/kitchen-printers/{setup['printer']['id']}", {"is_active": False})
+    assert c.post(f"{API}/print/star", json={}, headers=auth).status_code == 403
+
+
+def test_printers_are_tenant_isolated(kitchen):
+    k, t = kitchen, kitchen["t"]
+    setup = add_printer(t, k["grill"]["id"], "star_cloudprnt")
+    other = Tenant(new_client())
+    other.get(f"/kitchen-printers/{setup['printer']['id']}/jobs", status=404)
+    other.post("/kitchen-stations", {"location_id": other.location_id, "name": "Grill",
+                                     "printer_id": setup["printer"]["id"]}, 400)
+    # an unknown printer id is just a failed login
+    c = new_client()
+    assert c.post(f"{API}/print/star", json={}, headers=basic(str(uuid.uuid4()), "x")).status_code == 401
+    assert c.post(f"{API}/print/star", json={}, headers=basic("not-a-uuid", "x")).status_code == 401
+
+
+# ---------------- reporting ----------------
+def test_kitchen_performance(kitchen):
+    k, m, t = kitchen, kitchen["m"], kitchen["t"]
+    a = fire(k["term"], m, burger(m), burger(m))
+    fire(k["term"], m, coffee(m))
+    for tk in k["kds"].get("/kds/tickets"):
+        if tk["order_id"] == a["id"]:
+            k["kds"].post(f"/kds/tickets/{tk['id']}/bump")
+    owner = create_engine("postgresql+psycopg://pos_owner:pos_owner@localhost:5432/restaurant_pos_test")
+    with owner.begin() as conn:  # make the grill ticket 20 minutes long (late) and the beverage one open and late
+        conn.execute(text("UPDATE kitchen_tickets SET fired_at = done_at - interval '20 minutes' "
+                          "WHERE status = 'done'"))
+        conn.execute(text("UPDATE kitchen_tickets SET fired_at = now() - interval '15 minutes' "
+                          "WHERE status = 'new'"))
+    owner.dispose()
+    since = (utcnow() - timedelta(hours=2)).isoformat().replace("+00:00", "Z")
+    perf = t.get(f"/kitchen/performance?location_id={t.location_id}&since={since}")
+    assert perf["total"]["tickets"] == 1 and perf["total"]["items"] == 2 and perf["total"]["late"] == 1
+    assert round(perf["total"]["avg_seconds"]) == 1200
+    assert [s["label"] for s in perf["stations"]] == ["Grill"]
+    assert perf["products"][0]["label"] == "Burger" and perf["products"][0]["items"] == 2
+    assert len(perf["hours"]) == 1
+    assert perf["open_tickets"] == 1 and perf["open_late"] == 1
+    t.get(f"/kitchen/performance?location_id={t.location_id}&since=2026-01-01T00:00:00Z"
+          f"&until=2026-12-01T00:00:00Z", status=400)
+
+
+# ---------------- rendering & realtime units ----------------
+def test_text_wrapping_and_xml_escaping():
+    doc = [{"text": "2 x " + "Very long product name " * 4, "size": "normal", "align": "left"},
+           {"text": "Fish & <Chips>", "size": "large", "align": "center"}]
+    out = printing.to_text(doc, 58)
+    assert all(len(x) <= 32 for x in out.splitlines())
+    xml = printing.to_epos_xml(doc, 80)
+    assert "Fish &amp; &lt;Chips&gt;" in xml and 'dw="true"' in xml
+
+
+def test_hub_dispatches_by_location():
+    import asyncio
+
+    async def run():
+        hub = Hub()
+        hub._ensure_started = lambda: None  # no database listener in this unit test
+        a, b = uuid.uuid4(), uuid.uuid4()
+        qa, qb = hub.subscribe(a), hub.subscribe(b)
+        hub.dispatch(f'{{"loc": "{a}", "topic": "kitchen"}}')
+        hub.dispatch("not json")
+        assert qa.get_nowait() == "kitchen" and qb.empty()
+        hub.unsubscribe(a, qa)
+        hub.dispatch(f'{{"loc": "{a}", "topic": "orders"}}')
+        assert qa.empty()
+
+    asyncio.run(run())
+
+
+def test_events_stream_requires_a_registered_device(client):
+    assert client.get(f"{API}/events").status_code == 401

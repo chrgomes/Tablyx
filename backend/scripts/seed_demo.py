@@ -74,9 +74,12 @@ def main() -> None:
                 product("Maple Crème Brûlée", 1100, allergens=["dairy", "egg"])]
 
     menu = call("POST", "/menus", json={"restaurant_id": rest, "name": "All Day", "location_ids": [loc]})["id"]
+    category = {}
     for i, (name, color, ids) in enumerate([("Starters", "#f0ad4e", starters), ("Mains", "#d9534f", mains),
                                             ("Drinks", "#5bc0de", drinks), ("Desserts", "#9b59b6", desserts)]):
-        call("POST", f"/menus/{menu}/categories", json={"name": name, "color": color, "sort_order": i, "product_ids": ids})
+        category[name] = call("POST", f"/menus/{menu}/categories",
+                              json={"name": name, "color": color, "sort_order": i, "product_ids": ids})["id"]
+    seed_kitchen(call, loc, category, fryer=[starters[0], mains[3]], no_kitchen=[drinks[2], drinks[3]])
 
     dining = call("POST", f"/locations/{loc}/floor-areas", json={"name": "Dining room"})["id"]
     patio = call("POST", f"/locations/{loc}/floor-areas", json={"name": "Patio", "sort_order": 1})["id"]
@@ -98,6 +101,23 @@ def main() -> None:
     for first, role, pin in staff:
         print(f"  {role:<8} {first:<7} PIN {pin}")
     print("Next: sign in to /admin on the terminal, open Devices > Register this device, then go to /pos.")
+
+
+def seed_kitchen(call, loc: str, category: dict[str, str], fryer: list[str], no_kitchen: list[str]) -> None:  # noqa: ANN001
+    """Kitchen stations and routing: starters/mains on the grill, poutine & fish on the fryer, drinks at the
+    bar (beer and wine are poured at the till, not sent), desserts at the pastry station."""
+    station = {}
+    for i, (name, kind, color) in enumerate([("Grill", "grill", "#d9534f"), ("Fryer", "fryer", "#f0ad4e"),
+                                             ("Bar", "beverage", "#5bc0de"), ("Pastry", "dessert", "#9b59b6")]):
+        station[name] = call("POST", "/kitchen-stations", json={"location_id": loc, "name": name, "kind": kind,
+                                                                "color": color, "sort_order": i + 1})["id"]
+    routes = [{"category_id": category["Starters"], "station_id": station["Grill"]},
+              {"category_id": category["Mains"], "station_id": station["Grill"]},
+              {"category_id": category["Drinks"], "station_id": station["Bar"]},
+              {"category_id": category["Desserts"], "station_id": station["Pastry"]}]
+    routes += [{"product_id": pid, "station_id": station["Fryer"]} for pid in fryer]
+    routes += [{"product_id": pid, "station_id": None} for pid in no_kitchen]
+    call("PUT", f"/locations/{loc}/kitchen-routes", json={"routes": routes})
 
 
 if __name__ == "__main__":

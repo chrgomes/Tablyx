@@ -1,0 +1,563 @@
+"""Kitchen API: kitchen screens (KDS), the "Now ready" board, POS fulfillment actions,
+admin set-up (stations, routing, printers) and kitchen performance reporting."""
+import asyncio
+import secrets
+import uuid
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Cookie, Depends, Query, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
+
+from app.core.audit import audit
+from app.core.config import get_settings
+from app.core.db import SessionLocal, get_db
+from app.core.deps import Ctx, Principal, require, require_pos, utcnow
+from app.core.errors import AppError, Conflict, Forbidden
+from app.core.permissions import P
+from app.core.security import sha256_hex
+from app.models import (
+    Device, KitchenPrinter, KitchenRoute, KitchenStation, KitchenTicket, Location, MenuCategory,
+    Order, PrintJob, Product,
+)
+from app.models.enums import DeviceRole, FulfillmentStatus, OrderChannel, OrderStatus, PrintJobKind, PrintJobStatus
+from app.modules.auth.router import device_from_cookie
+from app.modules.auth.service import now
+from app.modules.common import apply_patch, get_or_404
+from app.modules.kitchen import printing
+from app.modules.kitchen import service as ks
+from app.modules.kitchen.realtime import TOPICS, hub, notify
+from app.modules.kitchen.schemas import (
+    BoardEntry, BoardOut, KdsConfigOut, KitchenSettingsIn, KitchenSettingsOut, PerformanceOut, PerfRow, PrinterIn,
+    PrinterOut, PrinterPatch, PrinterSetupOut, PrintJobOut, PriorityIn, ReadyOrderOut, RouteOut, RoutesIn, StationIn,
+    StationOut, StationPatch, TicketOut,
+)
+from app.modules.orders import service as order_svc
+
+router = APIRouter(tags=["kitchen"])
+POLL_SECONDS = 3
+STREAM_MAX_SECONDS = 600  # streams end periodically so a revoked device is noticed on reconnect
+
+
+# ---------- device-authenticated contexts (kitchen screens and boards run unattended, no PIN) ----------
+def _device_ctx(request: Request, db: Session, cookie: str | None, roles: tuple[DeviceRole, ...]) -> Ctx:
+    device = device_from_cookie(db, cookie)
+    if device.role not in roles:
+        raise Forbidden("This screen is not registered for that use", code="wrong_device_role")
+    ts = now()
+    if device.last_seen_at is None or ts - device.last_seen_at > timedelta(minutes=1):
+        device.last_seen_at = ts
+    principal = Principal(tenant_id=device.tenant_id, employee_id=None, scope="device", permissions=frozenset(),
+                          all_locations=False, location_ids=frozenset({device.location_id}),
+                          location_id=device.location_id, device_id=device.id)
+    from app.core.deps import client_ip
+
+    return Ctx(db=db, principal=principal, ip=client_ip(request))
+
+
+def kds_ctx(request: Request, db: Session = Depends(get_db), pos_device: str | None = Cookie(default=None)) -> Ctx:
+    return _device_ctx(request, db, pos_device, (DeviceRole.KDS,))
+
+
+def board_ctx(request: Request, db: Session = Depends(get_db), pos_device: str | None = Cookie(default=None)) -> Ctx:
+    return _device_ctx(request, db, pos_device, (DeviceRole.DISPLAY, DeviceRole.KDS))
+
+
+def _settings_out(s) -> KitchenSettingsOut:  # noqa: ANN001
+    return KitchenSettingsOut.model_validate(s)
+
+
+# ---------- real-time stream (any registered terminal: POS, KDS, board) ----------
+def _stream_device(cookie: str | None) -> uuid.UUID:
+    with SessionLocal() as db:
+        device = device_from_cookie(db, cookie)
+        return device.location_id
+
+
+@router.get("/events", response_class=StreamingResponse)
+async def events(request: Request, pos_device: str | None = Cookie(default=None)):
+    """Server-Sent Events for this terminal's location: ``kitchen`` (tickets changed) and ``orders``
+    (an order's kitchen status changed). Messages carry no data; re-read the endpoints you show."""
+    location_id = await run_in_threadpool(_stream_device, pos_device)
+    queue = hub.subscribe(location_id)
+
+    async def gen():  # noqa: ANN202
+        try:
+            yield "retry: 3000\nevent: hello\ndata: {}\n\n"
+            loop = asyncio.get_running_loop()
+            ends = loop.time() + STREAM_MAX_SECONDS
+            while loop.time() < ends:
+                try:
+                    topic = await asyncio.wait_for(queue.get(), timeout=15)
+                except TimeoutError:
+                    if await request.is_disconnected():
+                        return
+                    yield ": ping\n\n"
+                    continue
+                pending = {topic}
+                while not queue.empty():  # coalesce bursts
+                    pending.add(queue.get_nowait())
+                for t in TOPICS:
+                    if t in pending:
+                        yield f"event: {t}\ndata: {{}}\n\n"
+        finally:
+            hub.unsubscribe(location_id, queue)
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+# ---------- kitchen screen (KDS) ----------
+@router.get("/kds/config", response_model=KdsConfigOut)
+def kds_config(ctx: Ctx = Depends(kds_ctx)):
+    loc = ctx.db.get(Location, ctx.principal.location_id)
+    device = ctx.db.get(Device, ctx.principal.device_id)
+    out = KdsConfigOut(
+        device_id=device.id, device_name=device.name, location_id=loc.id, location_name=loc.name,
+        timezone=loc.timezone, stations=ks.stations(ctx.db, loc.id, active_only=True),
+        settings=_settings_out(ks.settings_for(ctx.db, loc.id)), server_time=utcnow())
+    ctx.db.commit()
+    return out
+
+
+@router.get("/kds/tickets", response_model=list[TicketOut])
+def kds_tickets(view: str = Query(default="active", pattern="^(active|done)$"), station_id: uuid.UUID | None = None,
+                ctx: Ctx = Depends(kds_ctx)):
+    loc = ctx.principal.location_id
+    out = (ks.active_tickets if view == "active" else ks.done_tickets)(ctx.db, loc, station_id)
+    ctx.db.commit()  # last_seen_at
+    return out
+
+
+def _ticket_action(ctx: Ctx, ticket_id: uuid.UUID, action: str, fn, *args) -> KitchenTicket:  # noqa: ANN001
+    t = ks.load_ticket(ctx.db, ticket_id, ctx.principal.location_id)
+    fn(ctx.db, t, *args)
+    audit(ctx, f"kitchen.ticket_{action}", entity_type="kitchen_ticket", entity_id=t.id,
+          data={"order_number": t.order_number, "station": t.station_name})
+    ctx.db.commit()
+    return t
+
+
+@router.post("/kds/tickets/{ticket_id}/start", response_model=TicketOut)
+def kds_start(ticket_id: uuid.UUID, ctx: Ctx = Depends(kds_ctx)):
+    t = ks.load_ticket(ctx.db, ticket_id, ctx.principal.location_id)
+    ks.start(ctx.db, t)
+    ctx.db.commit()
+    return t
+
+
+@router.post("/kds/tickets/{ticket_id}/items/{item_id}/toggle", response_model=TicketOut)
+def kds_toggle_item(ticket_id: uuid.UUID, item_id: uuid.UUID, ctx: Ctx = Depends(kds_ctx)):
+    t = ks.load_ticket(ctx.db, ticket_id, ctx.principal.location_id)
+    ks.toggle_item(ctx.db, t, item_id)
+    ctx.db.commit()
+    return t
+
+
+@router.post("/kds/tickets/{ticket_id}/bump", response_model=TicketOut)
+def kds_bump(ticket_id: uuid.UUID, ctx: Ctx = Depends(kds_ctx)):
+    return _ticket_action(ctx, ticket_id, "bumped", ks.bump, ctx.principal.device_id)
+
+
+@router.post("/kds/tickets/{ticket_id}/recall", response_model=TicketOut)
+def kds_recall(ticket_id: uuid.UUID, ctx: Ctx = Depends(kds_ctx)):
+    return _ticket_action(ctx, ticket_id, "recalled", ks.recall)
+
+
+@router.post("/kds/tickets/{ticket_id}/priority", response_model=TicketOut)
+def kds_priority(ticket_id: uuid.UUID, body: PriorityIn, ctx: Ctx = Depends(kds_ctx)):
+    t = ks.load_ticket(ctx.db, ticket_id, ctx.principal.location_id)
+    ks.set_priority(ctx.db, t, body.priority)
+    ctx.db.commit()
+    return t
+
+
+@router.post("/kds/tickets/{ticket_id}/reprint", status_code=204)
+def kds_reprint(ticket_id: uuid.UUID, ctx: Ctx = Depends(kds_ctx)):
+    _ticket_action(ctx, ticket_id, "reprinted", ks.reprint)
+
+
+# ---------- "Now ready" board ----------
+def _first_name(name: str | None) -> str | None:
+    return name.split()[0][:20] if name and name.strip() else None
+
+
+@router.get("/board", response_model=BoardOut)
+def board(ctx: Ctx = Depends(board_ctx)):
+    """Customer-facing pickup board: order numbers being prepared and ready. Takeout-style orders only;
+    names only if the location enables it (first name only)."""
+    loc = ctx.db.get(Location, ctx.principal.location_id)
+    s = ks.settings_for(ctx.db, loc.id)
+    ts = utcnow()
+    base = select(Order).where(Order.location_id == loc.id, Order.channel != OrderChannel.DINE_IN,
+                               Order.status != OrderStatus.VOIDED, Order.opened_at >= ts - timedelta(hours=12))
+    preparing = ctx.db.scalars(base.where(Order.fulfillment_status == FulfillmentStatus.IN_KITCHEN)
+                               .order_by(Order.order_number)).all()
+    ready = ctx.db.scalars(base.where(Order.fulfillment_status == FulfillmentStatus.READY,
+                                      Order.ready_at >= ts - timedelta(minutes=s.board_clear_minutes))
+                           .order_by(Order.ready_at.desc())).all()
+
+    def entry(o: Order) -> BoardEntry:
+        return BoardEntry(order_number=o.order_number, ready_at=o.ready_at,
+                          name=_first_name(o.customer_name) if s.board_show_names else None)
+
+    out = BoardOut(location_name=loc.name, preparing=[entry(o) for o in preparing], ready=[entry(o) for o in ready],
+                   server_time=ts)
+    ctx.db.commit()
+    return out
+
+
+# ---------- POS: kitchen status, rush, picked up ----------
+POS = require_pos(P.POS_ACCESS, P.ORDERS_CREATE)
+
+
+@router.get("/orders/{order_id}/tickets", response_model=list[TicketOut])
+def order_tickets(order_id: uuid.UUID, ctx: Ctx = Depends(require(P.POS_ACCESS))):
+    order = order_svc.load(ctx, order_id)
+    return ctx.db.scalars(select(KitchenTicket).where(KitchenTicket.order_id == order.id)
+                          .order_by(KitchenTicket.fired_at, KitchenTicket.station_name)).all()
+
+
+@router.post("/orders/{order_id}/rush", status_code=204)
+def order_rush(order_id: uuid.UUID, body: PriorityIn, ctx: Ctx = Depends(POS)):
+    order = order_svc.load_editable(ctx, order_id)
+    ks.set_rush(ctx.db, order, body.priority)
+    audit(ctx, "order.rush", entity_type="order", entity_id=order.id, data={"rush": body.priority})
+    ctx.db.commit()
+
+
+@router.post("/orders/{order_id}/picked-up", status_code=204)
+def order_picked_up(order_id: uuid.UUID, ctx: Ctx = Depends(POS)):
+    """Hand-off: the customer collected a ready order (or a ready dine-in order was served)."""
+    order = order_svc.load(ctx, order_id, for_update=True)
+    if order.status == OrderStatus.VOIDED:
+        raise Conflict("Order is voided", code="order_not_editable")
+    ks.mark_picked_up(ctx.db, order)
+    audit(ctx, "order.picked_up", entity_type="order", entity_id=order.id)
+    ctx.db.commit()
+
+
+@router.get("/pos/kitchen/ready", response_model=list[ReadyOrderOut])
+def pos_ready(ctx: Ctx = Depends(require_pos(P.POS_ACCESS))):
+    """Orders at this location whose food is ready and not yet handed over (for a POS banner)."""
+    ts = utcnow()
+    rows = ctx.db.scalars(select(Order).where(
+        Order.location_id == ctx.principal.location_id, Order.fulfillment_status == FulfillmentStatus.READY,
+        Order.status != OrderStatus.VOIDED, Order.ready_at >= ts - timedelta(hours=12)).order_by(Order.ready_at)).all()
+    return [ReadyOrderOut(order_id=o.id, order_number=o.order_number, channel=o.channel, customer_name=o.customer_name,
+                          table_id=o.table_id, ready_at=o.ready_at) for o in rows]
+
+
+# ---------- admin: settings ----------
+def _loc(ctx: Ctx, location_id: uuid.UUID) -> Location:
+    ctx.principal.require_location(location_id)
+    return get_or_404(ctx.db, Location, location_id, "Location")
+
+
+@router.get("/locations/{location_id}/kitchen-settings", response_model=KitchenSettingsOut)
+def get_kitchen_settings(location_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    _loc(ctx, location_id)
+    s = ks.settings_for(ctx.db, location_id)
+    ctx.db.commit()
+    return _settings_out(s)
+
+
+@router.put("/locations/{location_id}/kitchen-settings", response_model=KitchenSettingsOut)
+def put_kitchen_settings(location_id: uuid.UUID, body: KitchenSettingsIn,
+                         ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    _loc(ctx, location_id)
+    s = ks.settings_for(ctx.db, location_id)
+    changes = apply_patch(s, body.model_dump())
+    if changes:
+        audit(ctx, "kitchen.settings_updated", entity_type="location", entity_id=location_id, data=changes,
+              location_id=location_id)
+        notify(ctx.db, location_id, "kitchen")
+    ctx.db.commit()
+    return _settings_out(s)
+
+
+# ---------- admin: stations ----------
+def _check_printer(ctx: Ctx, printer_id: uuid.UUID | None, location_id: uuid.UUID) -> None:
+    if printer_id is None:
+        return
+    p = ctx.db.get(KitchenPrinter, printer_id)
+    if p is None or p.location_id != location_id:
+        raise AppError("Printer not found at this location", code="invalid_printer")
+
+
+@router.get("/kitchen-stations", response_model=list[StationOut])
+def list_stations(location_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    _loc(ctx, location_id)
+    out = ks.stations(ctx.db, location_id)
+    ctx.db.commit()
+    return out
+
+
+@router.post("/kitchen-stations", response_model=StationOut, status_code=201)
+def create_station(body: StationIn, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    _loc(ctx, body.location_id)
+    ks.default_station(ctx.db, body.location_id)
+    _check_printer(ctx, body.printer_id, body.location_id)
+    if ctx.db.scalar(select(KitchenStation).where(KitchenStation.location_id == body.location_id,
+                                                  func.lower(KitchenStation.name) == body.name.lower())):
+        raise Conflict("A station with that name already exists", code="duplicate_name")
+    st = KitchenStation(**body.model_dump(), is_default=False, is_active=True)
+    ctx.db.add(st)
+    ctx.db.flush()
+    audit(ctx, "kitchen.station_created", entity_type="kitchen_station", entity_id=st.id,
+          location_id=st.location_id, data={"name": st.name, "kind": st.kind.value})
+    notify(ctx.db, st.location_id, "kitchen")
+    ctx.db.commit()
+    return st
+
+
+@router.patch("/kitchen-stations/{station_id}", response_model=StationOut)
+def patch_station(station_id: uuid.UUID, body: StationPatch, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    st = get_or_404(ctx.db, KitchenStation, station_id, "Station")
+    ctx.principal.require_location(st.location_id)
+    data = body.model_dump(exclude_unset=True)
+    if "printer_id" in data:
+        _check_printer(ctx, data["printer_id"], st.location_id)
+    if st.is_default and data.get("is_active") is False:
+        raise Conflict("The default station cannot be turned off", code="default_station")
+    if data.get("name") and data["name"].lower() != st.name.lower() and ctx.db.scalar(select(KitchenStation).where(
+            KitchenStation.location_id == st.location_id, func.lower(KitchenStation.name) == data["name"].lower())):
+        raise Conflict("A station with that name already exists", code="duplicate_name")
+    changes = apply_patch(st, data)
+    if changes:
+        audit(ctx, "kitchen.station_updated", entity_type="kitchen_station", entity_id=st.id,
+              location_id=st.location_id, data=changes)
+        notify(ctx.db, st.location_id, "kitchen")
+    ctx.db.commit()
+    return st
+
+
+@router.delete("/kitchen-stations/{station_id}", status_code=204)
+def delete_station(station_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    """Delete a station. Its routing rules go with it (those items fall back to the default station);
+    open tickets move to the default station."""
+    st = get_or_404(ctx.db, KitchenStation, station_id, "Station")
+    ctx.principal.require_location(st.location_id)
+    if st.is_default:
+        raise Conflict("The default station cannot be deleted", code="default_station")
+    default = ks.default_station(ctx.db, st.location_id)
+    for t in ctx.db.scalars(select(KitchenTicket).where(KitchenTicket.station_id == st.id,
+                                                        KitchenTicket.status.in_(ks.ACTIVE))):
+        t.station_id, t.station_name = default.id, default.name
+    audit(ctx, "kitchen.station_deleted", entity_type="kitchen_station", entity_id=st.id,
+          location_id=st.location_id, data={"name": st.name})
+    notify(ctx.db, st.location_id, "kitchen")
+    ctx.db.delete(st)
+    ctx.db.commit()
+
+
+# ---------- admin: routing ----------
+@router.get("/locations/{location_id}/kitchen-routes", response_model=list[RouteOut])
+def get_routes(location_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    _loc(ctx, location_id)
+    return ctx.db.scalars(select(KitchenRoute).where(KitchenRoute.location_id == location_id)).all()
+
+
+@router.put("/locations/{location_id}/kitchen-routes", response_model=list[RouteOut])
+def put_routes(location_id: uuid.UUID, body: RoutesIn, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    """Replace the location's routing rules. Products/categories without a rule use the default station."""
+    _loc(ctx, location_id)
+    station_ids = {s.id for s in ks.stations(ctx.db, location_id)}
+    product_ids = {r.product_id for r in body.routes if r.product_id}
+    category_ids = {r.category_id for r in body.routes if r.category_id}
+    if len(product_ids) + len(category_ids) != len(body.routes):
+        raise AppError("Each product or category may appear once", code="duplicate_route")
+    if any(r.station_id and r.station_id not in station_ids for r in body.routes):
+        raise AppError("Station not found at this location", code="invalid_station")
+    if product_ids and len(ctx.db.scalars(select(Product.id).where(Product.id.in_(product_ids))).all()) != len(
+            product_ids):
+        raise AppError("Product not found", code="invalid_product")
+    if category_ids and len(ctx.db.scalars(select(MenuCategory.id).where(MenuCategory.id.in_(category_ids))).all()) \
+            != len(category_ids):
+        raise AppError("Category not found", code="invalid_category")
+    for r in ctx.db.scalars(select(KitchenRoute).where(KitchenRoute.location_id == location_id)):
+        ctx.db.delete(r)
+    ctx.db.flush()
+    rows = [KitchenRoute(location_id=location_id, **r.model_dump()) for r in body.routes]
+    ctx.db.add_all(rows)
+    audit(ctx, "kitchen.routes_updated", entity_type="location", entity_id=location_id, location_id=location_id,
+          data={"rules": len(rows)})
+    ctx.db.commit()
+    return rows
+
+
+# ---------- admin: printers ----------
+ONLINE_WINDOW = timedelta(minutes=2)
+
+
+def _printer_out(db: Session, p: KitchenPrinter) -> PrinterOut:
+    out = PrinterOut.model_validate(p)
+    out.online = bool(p.last_poll_at and utcnow() - p.last_poll_at < ONLINE_WINDOW)
+    out.queued_jobs = db.scalar(select(func.count()).select_from(PrintJob).where(
+        PrintJob.printer_id == p.id, PrintJob.status.in_((PrintJobStatus.QUEUED, PrintJobStatus.PRINTING)))) or 0
+    return out
+
+
+def _setup(db: Session, p: KitchenPrinter, secret: str) -> PrinterSetupOut:
+    s = get_settings()
+    path = "/print/star" if p.protocol.value == "star_cloudprnt" else "/print/epson"
+    return PrinterSetupOut(printer=_printer_out(db, p), server_url=f"{s.public_api_base}{path}",
+                           username=str(p.id), password=secret, poll_interval_seconds=POLL_SECONDS)
+
+
+@router.get("/kitchen-printers", response_model=list[PrinterOut])
+def list_printers(location_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    _loc(ctx, location_id)
+    rows = ctx.db.scalars(select(KitchenPrinter).where(KitchenPrinter.location_id == location_id)
+                          .order_by(KitchenPrinter.name)).all()
+    return [_printer_out(ctx.db, p) for p in rows]
+
+
+@router.post("/kitchen-printers", response_model=PrinterSetupOut, status_code=201)
+def create_printer(body: PrinterIn, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    """Add a cloud printer. The returned password is shown only once; rotate it if it is lost."""
+    _loc(ctx, body.location_id)
+    secret = secrets.token_urlsafe(24)
+    p = KitchenPrinter(**body.model_dump(), secret_hash=sha256_hex(secret), is_active=True)
+    ctx.db.add(p)
+    ctx.db.flush()
+    audit(ctx, "kitchen.printer_created", entity_type="kitchen_printer", entity_id=p.id, location_id=p.location_id,
+          data={"name": p.name, "protocol": p.protocol.value})
+    out = _setup(ctx.db, p, secret)
+    ctx.db.commit()
+    return out
+
+
+def _printer(ctx: Ctx, printer_id: uuid.UUID) -> KitchenPrinter:
+    p = get_or_404(ctx.db, KitchenPrinter, printer_id, "Printer")
+    ctx.principal.require_location(p.location_id)
+    return p
+
+
+@router.patch("/kitchen-printers/{printer_id}", response_model=PrinterOut)
+def patch_printer(printer_id: uuid.UUID, body: PrinterPatch, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    p = _printer(ctx, printer_id)
+    data = body.model_dump(exclude_unset=True)
+    if data.get("paper_width_mm") not in (None, 58, 80):
+        raise AppError("paper_width_mm must be 58 or 80", code="validation_error")
+    changes = apply_patch(p, data)
+    if changes:
+        audit(ctx, "kitchen.printer_updated", entity_type="kitchen_printer", entity_id=p.id,
+              location_id=p.location_id, data=changes)
+    ctx.db.commit()
+    return _printer_out(ctx.db, p)
+
+
+@router.post("/kitchen-printers/{printer_id}/rotate-secret", response_model=PrinterSetupOut)
+def rotate_printer_secret(printer_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    p = _printer(ctx, printer_id)
+    secret = secrets.token_urlsafe(24)
+    p.secret_hash = sha256_hex(secret)
+    audit(ctx, "kitchen.printer_secret_rotated", entity_type="kitchen_printer", entity_id=p.id,
+          location_id=p.location_id)
+    out = _setup(ctx.db, p, secret)
+    ctx.db.commit()
+    return out
+
+
+@router.delete("/kitchen-printers/{printer_id}", status_code=204)
+def delete_printer(printer_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    p = _printer(ctx, printer_id)
+    audit(ctx, "kitchen.printer_deleted", entity_type="kitchen_printer", entity_id=p.id, location_id=p.location_id,
+          data={"name": p.name})
+    ctx.db.delete(p)
+    ctx.db.commit()
+
+
+@router.post("/kitchen-printers/{printer_id}/test", response_model=PrintJobOut, status_code=201)
+def test_printer(printer_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    p = _printer(ctx, printer_id)
+    if not p.is_active:
+        raise Conflict("Printer is turned off", code="printer_disabled")
+    loc = ctx.db.get(Location, p.location_id)
+    job = PrintJob(printer_id=p.id, kind=PrintJobKind.TEST, document=printing.test_document(p.name, loc.name))
+    ctx.db.add(job)
+    ctx.db.commit()
+    return job
+
+
+@router.get("/kitchen-printers/{printer_id}/jobs", response_model=list[PrintJobOut])
+def printer_jobs(printer_id: uuid.UUID, limit: int = Query(default=20, ge=1, le=100),
+                 ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    p = _printer(ctx, printer_id)
+    return ctx.db.scalars(select(PrintJob).where(PrintJob.printer_id == p.id)
+                          .order_by(PrintJob.created_at.desc()).limit(limit)).all()
+
+
+# ---------- reporting ----------
+@router.get("/kitchen/performance", response_model=PerformanceOut)
+def performance(location_id: uuid.UUID, since: datetime | None = None, until: datetime | None = None,
+                ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
+    """Ticket times (fired to bumped) for completed tickets in the period: overall, by station, by
+    hour of day (location time) and for the most-ordered items. Default period: today, location time."""
+    loc = _loc(ctx, location_id)
+    tz = ZoneInfo(loc.timezone)
+    if since is None:
+        since = datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+    until = until or utcnow() + timedelta(minutes=1)
+    if until <= since or until - since > timedelta(days=93):
+        raise AppError("Choose a period of up to 93 days", code="invalid_period")
+    s = ks.settings_for(ctx.db, location_id)
+    late = s.late_after_minutes * 60
+    params = {"loc": location_id, "since": since, "until": until, "late": late, "tz": loc.timezone}
+    total = _perf_simple(ctx.db, "'all'", "'All stations'", "", params)
+    stations = _perf_simple(ctx.db, "COALESCE(t.station_id::text, 'none')", "MIN(t.station_name)",
+                            "GROUP BY 1", params, "ORDER BY tickets DESC")
+    hours = _perf_simple(ctx.db, "EXTRACT(HOUR FROM t.fired_at AT TIME ZONE :tz)::int",
+                         "LPAD(EXTRACT(HOUR FROM t.fired_at AT TIME ZONE :tz)::int::text, 2, '0') || '\\:00'",
+                         "GROUP BY 1, 2", params, "ORDER BY 1")
+    products = _perf_products(ctx.db, params)
+    open_q = select(KitchenTicket).where(KitchenTicket.location_id == location_id,
+                                         KitchenTicket.status.in_(ks.ACTIVE))
+    open_now = ctx.db.scalars(open_q).all()
+    cutoff = utcnow() - timedelta(seconds=late)
+    ctx.db.commit()
+    empty = PerfRow(key="all", label="All stations", tickets=0, items=0, avg_seconds=None, p90_seconds=None, late=0)
+    return PerformanceOut(location_id=location_id, since=since, until=until, late_after_minutes=s.late_after_minutes,
+                          total=total[0] if total else empty, stations=stations, hours=hours, products=products,
+                          open_tickets=len(open_now), open_late=sum(1 for t in open_now if t.fired_at < cutoff))
+
+
+_TICKETS = """
+WITH t AS (
+  SELECT kt.id, kt.station_id, kt.station_name, kt.fired_at, EXTRACT(EPOCH FROM (kt.done_at - kt.fired_at)) AS secs,
+         (SELECT COALESCE(SUM(quantity), 0) FROM kitchen_ticket_items i WHERE i.ticket_id = kt.id
+            AND i.status <> 'voided') AS qty
+  FROM kitchen_tickets kt
+  WHERE kt.location_id = :loc AND kt.status = 'done' AND kt.fired_at >= :since AND kt.fired_at < :until
+)
+"""
+
+
+def _rows(db: Session, sql: str, params: dict) -> list[PerfRow]:
+    return [PerfRow(key=str(r.key), label=str(r.label), tickets=r.tickets, items=int(r.items),
+                    avg_seconds=float(r.avg_seconds) if r.avg_seconds is not None else None,
+                    p90_seconds=float(r.p90_seconds) if r.p90_seconds is not None else None, late=r.late)
+            for r in db.execute(text(sql), params)]
+
+
+def _perf_simple(db: Session, key: str, label: str, group: str, params: dict, order: str = "") -> list[PerfRow]:
+    sql = _TICKETS + f"""
+SELECT {key} AS key, {label} AS label, COUNT(*) AS tickets, COALESCE(SUM(t.qty), 0) AS items,
+       AVG(t.secs) AS avg_seconds, PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY t.secs) AS p90_seconds,
+       COUNT(*) FILTER (WHERE t.secs > :late) AS late
+FROM t {group} HAVING COUNT(*) > 0 {order}"""
+    return _rows(db, sql, params)
+
+
+def _perf_products(db: Session, params: dict) -> list[PerfRow]:
+    sql = _TICKETS + """
+SELECT i.name AS key, i.name AS label, COUNT(DISTINCT t.id) AS tickets, SUM(i.quantity) AS items,
+       AVG(t.secs) AS avg_seconds, PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY t.secs) AS p90_seconds,
+       COUNT(DISTINCT t.id) FILTER (WHERE t.secs > :late) AS late
+FROM t JOIN kitchen_ticket_items i ON i.ticket_id = t.id AND i.status <> 'voided'
+GROUP BY i.name ORDER BY items DESC, i.name LIMIT 15"""
+    return _rows(db, sql, params)

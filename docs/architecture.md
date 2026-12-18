@@ -147,6 +147,27 @@ cards and is not used.
 **Reconciliation.** `POST /payments/reconcile` re-checks every in-flight card payment and pending refund at
 a location with Stripe. Payout-level settlement reports come with reporting (Phase 7).
 
+## Kitchen and fulfillment (Phase 3)
+
+**Model.** `kitchen_stations` (per location, one default catch-all, optional printer), `kitchen_routes`
+(product or category → station, or NULL for "not sent to the kitchen"), `kitchen_tickets` (one per station
+per send, with snapshots of the order details) and `kitchen_ticket_items`, `kitchen_settings` (timer
+thresholds and board options per location), `kitchen_printers` and `print_jobs`. Orders gain
+`fulfillment_status`, `is_rush`, `ready_at` and `picked_up_at`. All tables are tenant-scoped under RLS.
+
+**Device-only screens.** Kitchen displays (`kds`) and pickup boards (`display`) authenticate with the device
+cookie alone (scope `device`, no employee). Their actions are audited against the device. They cannot use
+PIN login, and the board endpoints are read-only.
+
+**Real time.** `kitchen/realtime.py` sends `pg_notify('tablyx_events', {loc, topic})` inside the writing
+transaction. One LISTEN connection per API process fans out to open `GET /events` streams for that location.
+Streams end every 10 minutes so a revoked device is noticed when it reconnects. Clients also poll as a
+fallback.
+
+**Cloud printers.** Printers poll without a tenant. The SECURITY DEFINER function `kitchen_printer_tenant`
+maps a printer id to its tenant only, then the secret is checked (constant-time compare) and the request
+runs under RLS. Job claims use `FOR UPDATE SKIP LOCKED`.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

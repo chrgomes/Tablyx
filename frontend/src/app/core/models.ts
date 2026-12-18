@@ -39,6 +39,7 @@ export interface Employee {
   role_id: Uuid; location_ids: Uuid[]; is_active: boolean; has_pin: boolean; has_password: boolean; last_login_at: string | null;
 }
 
+export type DeviceRole = 'pos' | 'kds' | 'display';
 export type DeviceCategory = 'phone' | 'tablet' | 'desktop' | 'laptop' | 'unknown';
 export interface Capabilities {
   category: DeviceCategory; os_name: string | null; os_version: string | null; browser_name: string | null;
@@ -46,7 +47,7 @@ export interface Capabilities {
   nfc_available: boolean; payment_sdk_available: boolean; reader_compatible: boolean; printer_compatible: boolean;
 }
 export interface Device extends Capabilities {
-  id: Uuid; name: string; location_id: Uuid; role: 'pos' | 'kds'; status: 'active' | 'disabled' | 'revoked';
+  id: Uuid; name: string; location_id: Uuid; role: DeviceRole; status: 'active' | 'disabled' | 'revoked';
   default_reader_id?: Uuid | null; last_seen_at: string | null; registered_by_employee_id: Uuid | null; created_at: string;
 }
 export interface CurrentDevice { device: Device; location_name: string; restaurant_name: string; tenant_id: Uuid; }
@@ -95,6 +96,7 @@ export interface OrderItem {
   status: ItemStatus; sent_at: string | null; voided_at: string | null; void_reason: string | null; created_at: string;
   modifiers: { id: Uuid; modifier_id: Uuid | null; group_name: string; name: string; price_delta_cents: number }[];
 }
+export type FulfillmentStatus = 'none' | 'in_kitchen' | 'ready' | 'picked_up';
 export interface Order {
   id: Uuid; location_id: Uuid; order_number: number; client_order_id: string | null; channel: OrderChannel; status: OrderStatus;
   payment_status: string; table_id: Uuid | null; server_employee_id: Uuid | null; created_by_employee_id: Uuid | null;
@@ -102,13 +104,15 @@ export interface Order {
   discount_type: 'percent' | 'amount' | null; discount_value: string | null; discount_reason: string | null;
   subtotal_cents: number; discount_cents: number; tax_cents: number; total_cents: number; paid_cents: number; tip_cents: number;
   refunded_cents: number; balance_due_cents: number;
+  fulfillment_status: FulfillmentStatus; is_rush: boolean; ready_at: string | null; picked_up_at: string | null;
   opened_at: string; closed_at: string | null; voided_at: string | null; void_reason: string | null; version: number; updated_at: string;
   items: OrderItem[]; taxes: { tax_rate_id: Uuid | null; name: string; rate_percent: string; taxable_cents: number; amount_cents: number }[];
 }
 export interface OrderSummary {
   id: Uuid; location_id: Uuid; order_number: number; channel: OrderChannel; status: OrderStatus; payment_status: string;
   table_id: Uuid | null; server_employee_id: Uuid | null; customer_name: string | null; guest_count: number | null;
-  total_cents: number; paid_cents: number; tip_cents: number; item_count: number; opened_at: string; closed_at: string | null; updated_at: string;
+  total_cents: number; paid_cents: number; tip_cents: number; item_count: number;
+  fulfillment_status: FulfillmentStatus; is_rush: boolean; ready_at: string | null; opened_at: string; closed_at: string | null; updated_at: string;
 }
 export interface Page<T> { items: T[]; total: number; }
 export interface AuditEntry { id: Uuid; actor_employee_id: Uuid | null; actor_device_id: Uuid | null; location_id: Uuid | null; action: string; entity_type: string | null; entity_id: Uuid | null; data: Record<string, unknown> | null; ip_address: string | null; created_at: string; }
@@ -179,4 +183,63 @@ export function paymentLabel(p: { method: PaymentMethod; card_brand: string | nu
   const nice = brand.charAt(0).toUpperCase() + brand.slice(1);
   const wallet = p.wallet ? ` (${p.wallet.replace('_', ' ')})` : '';
   return p.card_last4 ? `${nice} •••• ${p.card_last4}${wallet}` : `${nice}${wallet}`;
+}
+
+// ---------- kitchen (Phase 3) ----------
+export type StationKind = 'grill' | 'fryer' | 'pantry' | 'beverage' | 'dessert' | 'general';
+export const STATION_KINDS: { value: StationKind; label: string; icon: string }[] = [
+  { value: 'grill', label: 'Grill', icon: 'bi-fire' }, { value: 'fryer', label: 'Fryer', icon: 'bi-droplet-half' },
+  { value: 'pantry', label: 'Pantry / cold', icon: 'bi-snow' }, { value: 'beverage', label: 'Beverage', icon: 'bi-cup-straw' },
+  { value: 'dessert', label: 'Dessert', icon: 'bi-cake2' }, { value: 'general', label: 'General preparation', icon: 'bi-egg-fried' },
+];
+export interface KitchenStation {
+  id: Uuid; location_id: Uuid; name: string; kind: StationKind; color: string | null; sort_order: number; is_active: boolean;
+  is_default: boolean; printer_id: Uuid | null;
+}
+export interface KitchenSettings { location_id: Uuid; warn_after_minutes: number; late_after_minutes: number; board_show_names: boolean; board_clear_minutes: number; }
+export interface KitchenRoute { product_id: Uuid | null; category_id: Uuid | null; station_id: Uuid | null; }
+export type TicketStatus = 'new' | 'preparing' | 'done' | 'voided';
+export interface TicketItem {
+  id: Uuid; order_item_id: Uuid | null; name: string; variant_name: string | null; quantity: number; modifiers: string[];
+  notes: string | null; seat: number | null; course: number | null; status: 'new' | 'ready' | 'voided'; ready_at: string | null; voided_at: string | null;
+}
+export interface KitchenTicket {
+  id: Uuid; order_id: Uuid; station_id: Uuid | null; station_name: string; order_number: number; fire_number: number;
+  channel: OrderChannel; table_label: string | null; customer_name: string | null; server_name: string | null; order_notes: string | null;
+  status: TicketStatus; priority: boolean; fired_at: string; started_at: string | null; done_at: string | null; voided_at: string | null;
+  recall_count: number; items: TicketItem[];
+}
+export interface KdsConfig {
+  device_id: Uuid; device_name: string; location_id: Uuid; location_name: string; timezone: string;
+  stations: KitchenStation[]; settings: KitchenSettings; server_time: string;
+}
+export interface BoardEntry { order_number: number; name: string | null; ready_at: string | null; }
+export interface ReadyOrder { order_id: Uuid; order_number: number; channel: OrderChannel; customer_name: string | null; table_id: Uuid | null; ready_at: string | null; }
+export interface Board { location_name: string; preparing: BoardEntry[]; ready: BoardEntry[]; server_time: string; }
+export type PrinterProtocol = 'star_cloudprnt' | 'epson_sdp';
+export interface KitchenPrinter {
+  id: Uuid; location_id: Uuid; name: string; protocol: PrinterProtocol; paper_width_mm: number; is_active: boolean;
+  last_poll_at: string | null; last_status: string | null; device_mac: string | null; online: boolean; queued_jobs: number; created_at: string;
+}
+export interface PrinterSetup { printer: KitchenPrinter; server_url: string; username: string; password: string; poll_interval_seconds: number; }
+export interface PrintJob { id: Uuid; printer_id: Uuid; ticket_id: Uuid | null; kind: 'ticket' | 'void' | 'reprint' | 'test'; status: 'queued' | 'printing' | 'done' | 'failed'; attempts: number; created_at: string; claimed_at: string | null; finished_at: string | null; result: string | null; }
+export interface PerfRow { key: string; label: string; tickets: number; items: number; avg_seconds: number | null; p90_seconds: number | null; late: number; }
+export interface KitchenPerformance {
+  location_id: Uuid; since: string; until: string; late_after_minutes: number; total: PerfRow; stations: PerfRow[]; hours: PerfRow[];
+  products: PerfRow[]; open_tickets: number; open_late: number;
+}
+
+export const CHANNEL_LABEL: Record<OrderChannel, string> = {
+  dine_in: 'Dine-in', takeout: 'Takeout', delivery: 'Delivery', online: 'Online', qr: 'QR', catering: 'Catering',
+};
+export function fulfillmentBadge(s: FulfillmentStatus): { label: string; cls: string } | null {
+  return {
+    none: null, in_kitchen: { label: 'In kitchen', cls: 'text-bg-info' }, ready: { label: 'Ready', cls: 'text-bg-success' },
+    picked_up: { label: 'Picked up', cls: 'text-bg-light border' },
+  }[s];
+}
+export function minutesSeconds(totalSeconds: number | null): string {
+  if (totalSeconds === null || totalSeconds === undefined) return '—';
+  const s = Math.max(0, Math.round(totalSeconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }

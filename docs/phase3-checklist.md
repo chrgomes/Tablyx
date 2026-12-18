@@ -1,0 +1,65 @@
+# Phase 3: Kitchen and Order Fulfillment
+
+Decisions (confirmed with the product owner):
+* **Printers:** cloud printers that poll Tablyx over HTTPS: **Star CloudPRNT** and **Epson Server Direct
+  Print**. Nothing has to be opened on the restaurant's network, and no print bridge app is needed.
+* **Pickup alerts:** in-store only. A customer-facing "Now ready" board and a ready status on the POS.
+  SMS and email notifications come with online ordering (Phase 4).
+
+| Spec item (section 9) | Status | Where |
+| --- | --- | --- |
+| Incoming orders, real-time updates | Done | Server-Sent Events (`GET /events`) over PostgreSQL LISTEN/NOTIFY; `/kds` |
+| Kitchen ticket creation | Done | `POST /orders/{id}/send` creates one ticket per station (`kitchen/service.py: fire`) |
+| Stations: Grill, Fryer, Pantry, Beverage, Dessert, General preparation | Done | station kinds; admin **Kitchen & printers → Stations** |
+| Item routing | Done | product rule → category rule → default station; "not sent to kitchen" option; admin **Routing** |
+| Preparation timers | Done | per-ticket elapsed timer (server-clock corrected) on the KDS |
+| Priority orders | Done | "Rush" on send or later from the POS; priority toggle on the KDS; rush tickets sort first |
+| Delayed order alerts | Done | amber/red thresholds per location, late counter in the KDS header, sound on new tickets |
+| Item preparation status | Done | tap an item to mark it ready; Start / Done per ticket; POS "Kitchen tickets" view |
+| Completed orders and order recall | Done | KDS **Recall** view (last 12 h); recall puts the order back in the kitchen |
+| Kitchen performance reporting | Done | `GET /kitchen/performance`; admin **Kitchen performance** (avg, 90th percentile, late, by station / hour / item) |
+| Kitchen printer integration (optional) | Done | Star CloudPRNT + Epson SDP endpoints; tickets, void slips, reprints, test page |
+| Takeout ready for pickup | Done | order fulfillment status; POS **Ready** button and "Picked up"; `/board` |
+| Voids reach the kitchen | Done | voided items are struck on the KDS and a VOID slip prints; voiding an order clears its tickets |
+
+## How it fits together
+* **Devices.** A screen is registered in **Devices → Register this device** as a *POS terminal*, a
+  *Kitchen display* or a *Pickup board*. Kitchen displays and boards run unattended: the device cookie is
+  their credential and no staff PIN is needed. A kitchen display can work tickets but cannot take orders or
+  sign staff in. A pickup board is read-only.
+* **Tickets.** Sending an order creates a ticket per station with a snapshot of what the cook needs (items,
+  modifiers, notes, seat, table or customer, server). Each later send is a new "fire" of the same order.
+* **Fulfillment status** on the order is derived from its tickets: `in_kitchen` while any is open, `ready`
+  when all are done, `picked_up` after the hand-off. Sending more items puts the order back in the kitchen.
+* **Real time.** Writes call `pg_notify` inside their transaction, so a message goes out only if the change
+  commits, and it reaches every API process. Messages carry no order data, only "location X changed";
+  screens then re-read through the normal authenticated endpoints. Screens also poll slowly as a fallback.
+* **Printers.** The printer polls `…/api/v1/print/star` or `…/api/v1/print/epson` with HTTP Basic auth
+  (printer id + a secret shown once, stored hashed). Jobs are rendered once into a printer-neutral document
+  and converted to the printer's format: plain text for Star, ePOS-Print XML for Epson. A job handed out but
+  never confirmed is offered again after 90 seconds, up to 3 attempts. The printer's XML reports are parsed
+  with `defusedxml`.
+
+## Verification
+* `pytest`: 86 pass and 2 live Stripe tests are skipped. 18 of them are kitchen tests: routing precedence;
+  the full KDS flow (start, item ready, bump, ready board, names setting, recall, pickup, re-fire); rush
+  ordering; voids; device roles; tenant isolation for tickets and printers; station admin rules; Star
+  CloudPRNT (poll, fetch, confirm, failure retry, reprint, secret rotation, 58 mm width, old firmware
+  without tokens, stale claims); Epson Server Direct Print (GetRequest, SetResponse, and an XML entity bomb
+  that is refused); void slips and test prints; the performance report; and the notification hub.
+* The SSE stream was checked against a running server: a kitchen settings change reached a registered
+  kitchen display through PostgreSQL NOTIFY.
+* `e2e/smoke.mjs` runs three browsers (POS, kitchen display, pickup board). It checks the Kitchen admin
+  pages and printer set-up, routing on the KDS (burger to Grill, coffee to Bar, lager not sent), a rush
+  takeout order, item ticking, bump, recall and re-bump, the order appearing as ready on the board and the
+  POS, the pickup, and the Kitchen performance page.
+
+## Known limits and next steps
+* **No physical printer was tested.** The two protocols follow Star's and Epson's published specifications
+  and are covered by tests, but a run on a real Star mC-Print/TSP100IV and an Epson TM-m30 should be done
+  before go-live. Printers need the API on public **HTTPS** (`POS_PUBLIC_API_URL`).
+* Plain text on Star printers has no bold or large type (large lines are upper-cased). Star's markup
+  format could be added later.
+* Course firing ("hold mains until starters are done") is not built: everything pending is sent at once.
+* Performance reporting covers ticket times. Item-level prep times and labour data come with Phase 7.
+* SMS/email "your order is ready" messages: Phase 4.

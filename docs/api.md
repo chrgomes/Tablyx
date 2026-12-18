@@ -52,6 +52,17 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | History | `GET /payments` (filters, totals) · `GET /payments/{id}` · `GET /payments/{id}/events` | `payments.view` |
 | | `POST /payments/reconcile?location_id=` | `payments.manage` |
 | Webhooks | `POST /webhooks/stripe` (Stripe-Signature verified) | Stripe |
+| Kitchen screens | `GET /kds/config` · `GET /kds/tickets?view=active\|done&station_id=` | kitchen display (device cookie) |
+| | `POST /kds/tickets/{id}/start` · `/bump` · `/recall` · `/priority` · `/reprint` · `/items/{item}/toggle` | kitchen display |
+| | `GET /board` (pickup board: preparing and ready order numbers) | pickup board or kitchen display |
+| | `GET /events` (Server-Sent Events: `kitchen`, `orders`) | any registered device |
+| Fulfillment | `GET /orders/{id}/tickets` · `GET /pos/kitchen/ready` | `pos.access` / POS |
+| | `POST /orders/{id}/send` (body `{"rush": true}` optional) · `POST /orders/{id}/rush` · `POST /orders/{id}/picked-up` | POS + `orders.create` |
+| Kitchen set-up | `GET/PUT /locations/{id}/kitchen-settings` · `GET/PUT /locations/{id}/kitchen-routes` | `kitchen.manage` |
+| | `GET/POST /kitchen-stations` · `PATCH/DELETE /kitchen-stations/{id}` | `kitchen.manage` |
+| | `GET/POST /kitchen-printers` · `PATCH/DELETE /kitchen-printers/{id}` · `POST /kitchen-printers/{id}/rotate-secret` · `/test` · `GET /kitchen-printers/{id}/jobs` | `kitchen.manage` |
+| | `GET /kitchen/performance?location_id=&since=&until=` | `kitchen.manage` |
+| Cloud printers | `POST/GET/DELETE /print/star` (Star CloudPRNT) · `POST /print/epson` (Epson Server Direct Print) | printer (HTTP Basic) |
 | Audit | `GET /audit-logs` | `audit.view` |
 | Health | `GET /health` | anon |
 

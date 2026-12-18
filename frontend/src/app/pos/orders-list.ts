@@ -1,8 +1,9 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Api } from '../core/api';
-import { OrderStatus, OrderSummary, Page } from '../core/models';
+import { LiveEvents } from '../core/live-events';
+import { CHANNEL_LABEL, OrderStatus, OrderSummary, Page, fulfillmentBadge } from '../core/models';
 import { MoneyPipe } from '../shared/money';
 import { Toasts } from '../shared/toast';
 
@@ -23,9 +24,11 @@ import { Toasts } from '../shared/toast';
             <button class="list-group-item list-group-item-action d-flex align-items-center py-3" (click)="router.navigate(['/pos/order', o.id])">
               <span class="fw-bold fs-5 me-3">#{{ o.order_number }}</span>
               <span class="me-auto">
-                <div>{{ o.channel === 'dine_in' ? 'Dine-in' : 'Takeout' }} @if (o.customer_name) { · {{ o.customer_name }} }</div>
+                <div>{{ channelLabel[o.channel] }} @if (o.customer_name) { · {{ o.customer_name }} }</div>
                 <div class="small text-secondary">{{ o.opened_at | date: 'shortTime' }} · {{ o.item_count }} items</div>
               </span>
+              @if (o.is_rush && o.fulfillment_status === 'in_kitchen') { <span class="badge text-bg-danger me-1">Rush</span> }
+              @if (fb(o.fulfillment_status); as f) { <span class="badge me-1" [class]="f.cls" data-test="fulfillment">{{ f.label }}</span> }
               <span class="badge me-3" [class]="badge(o.status)">{{ o.status }}</span>
               <span class="fw-semibold">{{ o.total_cents | money }}</span>
             </button>
@@ -36,6 +39,10 @@ import { Toasts } from '../shared/toast';
 })
 export class PosOrders implements OnInit {
   private api = inject(Api).pos;
+  private live = inject(LiveEvents);
+  private destroyRef = inject(DestroyRef);
+  fb = fulfillmentBadge;
+  channelLabel = CHANNEL_LABEL;
   private toasts = inject(Toasts);
   router = inject(Router);
   tabs: { key: string; label: string; status: OrderStatus[] }[] = [
@@ -45,7 +52,10 @@ export class PosOrders implements OnInit {
   tab = signal('open');
   page = signal<Page<OrderSummary>>({ items: [], total: 0 });
 
-  ngOnInit() { this.load(); }
+  ngOnInit() {
+    this.load();
+    this.live.on('orders', () => this.load(), this.destroyRef, 60_000);
+  }
   badge(s: OrderStatus) { return { open: 'text-bg-primary', held: 'text-bg-warning', closed: 'text-bg-success', voided: 'text-bg-secondary' }[s]; }
   async load() {
     const since = new Date(); since.setHours(0, 0, 0, 0);
