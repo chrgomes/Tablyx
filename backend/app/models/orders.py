@@ -1,0 +1,109 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, Integer, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk, str_enum
+from app.models.enums import DiscountType, OrderChannel, OrderItemStatus, OrderStatus, PaymentStatus
+
+
+class Order(UUIDPk, Timestamps, TenantScoped, Base):
+    """The central order record shared by every ordering channel."""
+
+    __tablename__ = "orders"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "client_order_id"),
+        UniqueConstraint("location_id", "order_number"),
+        CheckConstraint("total_cents >= 0", name="total_nonneg"),
+    )
+    location_id: Mapped[uuid.UUID] = fk("locations.id", ondelete="RESTRICT")
+    order_number: Mapped[int] = mapped_column(Integer)
+    # Client-generated id: lets terminals retry (and later sync offline orders) without duplicates.
+    client_order_id: Mapped[str | None] = mapped_column(String(64))
+    channel: Mapped[OrderChannel] = mapped_column(str_enum(OrderChannel))
+    status: Mapped[OrderStatus] = mapped_column(str_enum(OrderStatus), default=OrderStatus.OPEN, index=True)
+    payment_status: Mapped[PaymentStatus] = mapped_column(str_enum(PaymentStatus), default=PaymentStatus.UNPAID)
+    table_id: Mapped[uuid.UUID | None] = fk("dining_tables.id", nullable=True, ondelete="SET NULL")
+    server_employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL")
+    created_by_employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL")
+    device_id: Mapped[uuid.UUID | None] = fk("devices.id", nullable=True, ondelete="SET NULL")
+    customer_name: Mapped[str | None] = mapped_column(String(120))
+    customer_phone: Mapped[str | None] = mapped_column(String(40))
+    guest_count: Mapped[int | None] = mapped_column(Integer)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    discount_type: Mapped[DiscountType | None] = mapped_column(str_enum(DiscountType))
+    discount_value: Mapped[Decimal | None] = mapped_column(Numeric(12, 4))
+    discount_reason: Mapped[str | None] = mapped_column(String(200))
+
+    subtotal_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+    discount_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+    tax_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+    total_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+    paid_cents: Mapped[int] = mapped_column(BigInteger, default=0)  # maintained by the payment module (Phase 2)
+
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    void_reason: Mapped[str | None] = mapped_column(String(200))
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+    items: Mapped[list["OrderItem"]] = relationship(
+        back_populates="order", cascade="all, delete-orphan", order_by="OrderItem.created_at", lazy="selectin"
+    )
+    taxes: Mapped[list["OrderTax"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+
+    __mapper_args__ = {"version_id_col": version}
+
+    @property
+    def balance_due_cents(self) -> int:
+        return self.total_cents - self.paid_cents
+
+
+class OrderItem(UUIDPk, Timestamps, TenantScoped, Base):
+    __tablename__ = "order_items"
+    __table_args__ = (CheckConstraint("quantity > 0", name="qty_pos"),)
+    order_id: Mapped[uuid.UUID] = fk("orders.id", ondelete="CASCADE")
+    product_id: Mapped[uuid.UUID | None] = fk("products.id", nullable=True, ondelete="SET NULL")
+    variant_id: Mapped[uuid.UUID | None] = fk("product_variants.id", nullable=True, ondelete="SET NULL")
+    tax_category_id: Mapped[uuid.UUID] = fk("tax_categories.id", ondelete="RESTRICT")
+    # Snapshots: an order must keep what was sold even if the menu changes later.
+    name: Mapped[str] = mapped_column(String(160))
+    variant_name: Mapped[str | None] = mapped_column(String(80))
+    unit_price_cents: Mapped[int] = mapped_column(BigInteger)  # base/variant price
+    modifiers_cents: Mapped[int] = mapped_column(BigInteger, default=0)  # per unit
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    line_total_cents: Mapped[int] = mapped_column(BigInteger)
+    notes: Mapped[str | None] = mapped_column(String(300))
+    seat: Mapped[int | None] = mapped_column(Integer)
+    course: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[OrderItemStatus] = mapped_column(str_enum(OrderItemStatus), default=OrderItemStatus.PENDING)
+    added_by_employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL")
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    voided_by_employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL")
+    void_reason: Mapped[str | None] = mapped_column(String(200))
+
+    order: Mapped[Order] = relationship(back_populates="items")
+    modifiers: Mapped[list["OrderItemModifier"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+
+
+class OrderItemModifier(UUIDPk, TenantScoped, Base):
+    __tablename__ = "order_item_modifiers"
+    order_item_id: Mapped[uuid.UUID] = fk("order_items.id", ondelete="CASCADE")
+    modifier_id: Mapped[uuid.UUID | None] = fk("modifiers.id", nullable=True, ondelete="SET NULL")
+    group_name: Mapped[str] = mapped_column(String(120))
+    name: Mapped[str] = mapped_column(String(120))
+    price_delta_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class OrderTax(UUIDPk, TenantScoped, Base):
+    __tablename__ = "order_taxes"
+    order_id: Mapped[uuid.UUID] = fk("orders.id", ondelete="CASCADE")
+    tax_rate_id: Mapped[uuid.UUID | None] = fk("tax_rates.id", nullable=True, ondelete="SET NULL")
+    name: Mapped[str] = mapped_column(String(40))
+    rate_percent: Mapped[Decimal] = mapped_column(Numeric(7, 4))
+    taxable_cents: Mapped[int] = mapped_column(BigInteger)
+    amount_cents: Mapped[int] = mapped_column(BigInteger)

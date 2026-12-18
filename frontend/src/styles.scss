@@ -1,0 +1,4 @@
+html, body { height: 100%; }
+body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+.modal { overflow-y: auto; }
+[role='button'] { cursor: pointer; }

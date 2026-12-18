@@ -1,0 +1,22 @@
+from app.models.audit import AuditLog
+from app.models.base import Base
+from app.models.devices import Device
+from app.models.floor import DiningTable, FloorArea
+from app.models.menu import (
+    CategoryProduct, Menu, MenuCategory, MenuLocation, Modifier, ModifierGroup, Product,
+    ProductLocationOverride, ProductModifierGroup, ProductVariant,
+)
+from app.models.orders import Order, OrderItem, OrderItemModifier, OrderTax
+from app.models.staff import Employee, EmployeeLocation, RefreshToken, Role
+from app.models.tenancy import Location, LocationCounter, Restaurant, TaxCategory, TaxRate, TaxRateCategory, Tenant
+
+__all__ = [
+    "AuditLog", "Base", "CategoryProduct", "Device", "DiningTable", "Employee", "EmployeeLocation", "FloorArea",
+    "Location", "LocationCounter", "Menu", "MenuCategory", "MenuLocation", "Modifier", "ModifierGroup", "Order",
+    "OrderItem", "OrderItemModifier", "OrderTax", "Product", "ProductLocationOverride", "ProductModifierGroup",
+    "ProductVariant", "RefreshToken", "Restaurant", "Role", "TaxCategory", "TaxRate", "TaxRateCategory", "Tenant",
+]
+
+
+def tenant_scoped_tables() -> list[str]:
+    return sorted(t.name for t in Base.metadata.sorted_tables if "tenant_id" in t.c)

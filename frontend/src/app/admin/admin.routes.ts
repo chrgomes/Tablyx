@@ -1,0 +1,19 @@
+import { Routes } from '@angular/router';
+import { AdminShell } from './admin-shell';
+
+export const ADMIN_ROUTES: Routes = [{
+  path: '', component: AdminShell, children: [
+    { path: '', loadComponent: () => import('./pages/dashboard').then((m) => m.DashboardPage) },
+    { path: 'business', loadComponent: () => import('./pages/business').then((m) => m.BusinessPage) },
+    { path: 'locations', loadComponent: () => import('./pages/locations').then((m) => m.LocationsPage) },
+    { path: 'employees', loadComponent: () => import('./pages/employees').then((m) => m.EmployeesPage) },
+    { path: 'roles', loadComponent: () => import('./pages/roles').then((m) => m.RolesPage) },
+    { path: 'devices', loadComponent: () => import('./pages/devices').then((m) => m.DevicesPage) },
+    { path: 'menus', loadComponent: () => import('./pages/menus').then((m) => m.MenusPage) },
+    { path: 'products', loadComponent: () => import('./pages/products').then((m) => m.ProductsPage) },
+    { path: 'modifiers', loadComponent: () => import('./pages/modifiers').then((m) => m.ModifiersPage) },
+    { path: 'tables', loadComponent: () => import('./pages/tables').then((m) => m.TablesPage) },
+    { path: 'orders', loadComponent: () => import('./pages/orders').then((m) => m.OrdersPage) },
+    { path: 'audit', loadComponent: () => import('./pages/audit').then((m) => m.AuditPage) },
+  ],
+}];

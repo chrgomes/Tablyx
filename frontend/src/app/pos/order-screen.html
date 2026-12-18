@@ -1,0 +1,185 @@
+<div class="screen h-100 d-flex flex-column flex-lg-row">
+  <!-- Catalog -->
+  <section class="catalog d-flex flex-column flex-grow-1 min-w-0">
+    <div class="p-2 border-bottom bg-body d-flex gap-2 align-items-center">
+      <div class="input-group">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input class="form-control form-control-lg" placeholder="Search menu" [ngModel]="search()" (ngModelChange)="search.set($event)" name="search" aria-label="Search menu">
+        @if (search()) { <button class="btn btn-outline-secondary" (click)="search.set('')" aria-label="Clear search"><i class="bi bi-x-lg"></i></button> }
+      </div>
+    </div>
+    <div class="cats d-flex gap-2 p-2 border-bottom bg-body overflow-auto">
+      @if (store.quick().length) {
+        <button class="btn cat" [class]="categoryId() === 'quick' && !search() ? 'btn-warning' : 'btn-outline-warning'" (click)="categoryId.set('quick'); search.set('')">
+          <i class="bi bi-lightning-fill"></i> Quick</button>
+      }
+      @for (c of store.categories(); track c.id) {
+        <button class="btn cat" [style.--cat]="c.color || '#6c757d'" [class.active]="categoryId() === c.id && !search()" (click)="categoryId.set(c.id); search.set('')">{{ c.label }}</button>
+      }
+    </div>
+    <div class="grid flex-grow-1 overflow-auto p-2 bg-body-tertiary">
+      @for (p of products(); track p.id) {
+        <button class="prod btn" [style.--pc]="p.color || '#ffffff'" [disabled]="!editable() || busy()" (click)="tapProduct(p)">
+          <span class="name">{{ p.short_name || p.name }}</span>
+          <span class="price">@if (p.variants.length) { from {{ p.variants[0].price_cents | money }} } @else { {{ p.price_cents | money }} }</span>
+          @if (store.needsChoices(p)) { <i class="bi bi-sliders2 opts"></i> }
+        </button>
+      } @empty {
+        <div class="text-secondary p-4">{{ search() ? 'No matching items' : store.menu() ? 'No items in this category' : 'Loading menu…' }}</div>
+      }
+    </div>
+  </section>
+
+  <!-- Ticket -->
+  <aside class="ticket d-flex flex-column border-start bg-body">
+    <div class="p-2 border-bottom d-flex align-items-center">
+      <button class="btn btn-link px-1" (click)="done()" aria-label="Back"><i class="bi bi-chevron-left fs-5"></i></button>
+      <div class="me-auto lh-sm">
+        <div class="fw-semibold">{{ heading() }} @if (order(); as o) { <span class="text-secondary">· #{{ o.order_number }}</span> }</div>
+        <div class="small text-secondary">
+          @if (order()?.guest_count ?? details.guest_count; as g) { {{ g }} guests · }
+          @if (order()?.customer_name ?? details.customer_name; as n) { {{ n }} · }
+          @if (order(); as o) { <span class="text-uppercase">{{ o.status }}</span> } @else { New order }
+        </div>
+      </div>
+      <button class="btn btn-outline-secondary btn-sm" (click)="openDialog('details')" [disabled]="!editable()" aria-label="Order details"><i class="bi bi-pencil"></i></button>
+    </div>
+
+    <div class="lines flex-grow-1 overflow-auto">
+      @if (loading()) { <div class="text-center p-4"><span class="spinner-border"></span></div> }
+      @for (i of items(); track i.id) {
+        <button class="line w-100 text-start border-0 border-bottom bg-transparent px-3 py-2 d-flex" [class.voided]="i.status === 'voided'"
+                [class.pending]="i.status === 'pending'" (click)="i.status !== 'voided' && editable() && selectedItem.set(i)">
+          <span class="qty me-2">{{ i.quantity }}</span>
+          <span class="me-auto">
+            <span class="fw-semibold">{{ i.name }}</span>@if (i.variant_name) { <span class="text-secondary"> · {{ i.variant_name }}</span> }
+            @if (i.modifiers.length) { <div class="small text-secondary">{{ modsText(i) }}</div> }
+            @if (i.notes) { <div class="small fst-italic text-primary">“{{ i.notes }}”</div> }
+            @if (i.status === 'voided') { <div class="small text-danger">Void · {{ i.void_reason }}</div> }
+          </span>
+          <span class="text-end ms-2">
+            <div>{{ i.line_total_cents | money }}</div>
+            @if (i.status === 'sent') { <i class="bi bi-check2-all text-success" title="Sent"></i> }
+            @if (i.status === 'pending') { <span class="badge text-bg-warning">new</span> }
+          </span>
+        </button>
+      } @empty { @if (!loading()) { <div class="text-secondary text-center p-4">Tap items to add them</div> } }
+    </div>
+
+    @if (order(); as o) {
+      <div class="totals px-3 py-2 border-top small">
+        <div class="d-flex"><span class="me-auto">Subtotal</span><span>{{ o.subtotal_cents | money }}</span></div>
+        @if (o.discount_cents) { <div class="d-flex text-success"><span class="me-auto">Discount <span class="text-secondary">({{ o.discount_reason }})</span></span><span>−{{ o.discount_cents | money }}</span></div> }
+        @for (t of o.taxes; track t.name) { <div class="d-flex text-secondary"><span class="me-auto">{{ t.name }} {{ +t.rate_percent }}%</span><span>{{ t.amount_cents | money }}</span></div> }
+        <div class="d-flex fs-5 fw-bold mt-1"><span class="me-auto">Total</span><span>{{ o.total_cents | money }}</span></div>
+      </div>
+      <div class="actions p-2 border-top d-grid gap-2">
+        @if (editable()) {
+          <button class="btn btn-success btn-lg" [disabled]="!pendingCount() || busy()" (click)="send()">
+            <i class="bi bi-send me-1"></i>Send @if (pendingCount()) { ({{ pendingCount() }}) }</button>
+          <div class="d-grid gap-2" style="grid-template-columns: repeat(4, 1fr)">
+            <button class="btn btn-outline-secondary" (click)="hold()"><i class="bi d-block" [class]="o.status === 'held' ? 'bi-play' : 'bi-pause'"></i>{{ o.status === 'held' ? 'Resume' : 'Hold' }}</button>
+            <button class="btn btn-outline-secondary" (click)="openDialog('discount')"><i class="bi bi-percent d-block"></i>Discount</button>
+            <button class="btn btn-outline-secondary" (click)="openDialog('transfer')"><i class="bi bi-arrow-left-right d-block"></i>Transfer</button>
+            <button class="btn btn-outline-danger" (click)="openDialog('void')"><i class="bi bi-x-octagon d-block"></i>Void</button>
+          </div>
+          @if (o.balance_due_cents === 0 && !pendingCount() && o.items.length) {
+            <button class="btn btn-primary btn-lg" (click)="close()"><i class="bi bi-check2-circle me-1"></i>Close order</button>
+          } @else if (o.balance_due_cents > 0) {
+            <div class="small text-secondary text-center">Balance due {{ o.balance_due_cents | money }} · payment collection is enabled in the payments release</div>
+          }
+        } @else {
+          <button class="btn btn-outline-secondary btn-lg" (click)="done()">Done</button>
+        }
+      </div>
+    }
+  </aside>
+</div>
+
+@if (customizing(); as p) { <app-product-dialog [product]="p" (added)="addItem($event)" (cancel)="customizing.set(null)" /> }
+
+@if (selectedItem(); as i) {
+  <app-modal [title]="i.quantity + '× ' + i.name" (closed)="selectedItem.set(null)">
+    @if (i.status === 'pending') {
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <button class="btn btn-outline-secondary btn-lg" (click)="changeQty(i, -1)" aria-label="Decrease"><i class="bi bi-dash"></i></button>
+        <span class="fs-4 px-3">{{ i.quantity }}</span>
+        <button class="btn btn-outline-secondary btn-lg" (click)="changeQty(i, 1)" aria-label="Increase"><i class="bi bi-plus"></i></button>
+        <button class="btn btn-outline-danger ms-auto" (click)="changeQty(i, -i.quantity)"><i class="bi bi-trash me-1"></i>Remove</button>
+      </div>
+      <label class="form-label" for="inote">Note for kitchen</label>
+      <div class="input-group"><input id="inote" #note class="form-control form-control-lg" [value]="i.notes ?? ''" maxlength="300">
+        <button class="btn btn-primary" (click)="saveItemNote(i, note.value)">Save</button></div>
+    } @else {
+      <p class="text-secondary">This item was sent to the kitchen. Voiding it needs a reason and may need manager approval.</p>
+      <div class="d-grid gap-2">
+        @for (r of voidReasons; track r) { <button class="btn btn-outline-danger" (click)="voidItem(i, r)">{{ r }}</button> }
+      </div>
+    }
+    <div footer><button class="btn btn-secondary" (click)="selectedItem.set(null)">Close</button></div>
+  </app-modal>
+}
+
+@switch (dialog()) {
+  @case ('details') {
+    <app-modal title="Order details" (closed)="dialog.set(null)">
+      <div class="row g-3">
+        <div class="col-8"><label class="form-label" for="dcn">Customer name</label><input id="dcn" class="form-control form-control-lg" [(ngModel)]="details.customer_name" name="cn"></div>
+        <div class="col-4"><label class="form-label" for="dgc">Guests</label><input id="dgc" class="form-control form-control-lg" type="number" min="1" [(ngModel)]="details.guest_count" name="gc"></div>
+        <div class="col-12"><label class="form-label" for="dnt">Order notes</label><textarea id="dnt" class="form-control" rows="2" [(ngModel)]="details.notes" name="nt"></textarea></div>
+      </div>
+      <div footer><button class="btn btn-secondary" (click)="dialog.set(null)">Cancel</button><button class="btn btn-primary" (click)="saveDetails()">Save</button></div>
+    </app-modal>
+  }
+  @case ('discount') {
+    <app-modal title="Discount" (closed)="dialog.set(null)">
+      <div class="btn-group w-100 mb-3">
+        <button class="btn" [class]="discount.type === 'percent' ? 'btn-primary' : 'btn-outline-primary'" (click)="discount.type = 'percent'">Percent</button>
+        <button class="btn" [class]="discount.type === 'amount' ? 'btn-primary' : 'btn-outline-primary'" (click)="discount.type = 'amount'">Amount ($)</button>
+      </div>
+      @if (discount.type === 'percent') {
+        <div class="d-flex gap-2 mb-3">@for (p of [5, 10, 15, 20, 50, 100]; track p) {
+          <button class="btn flex-fill" [class]="discount.value === p ? 'btn-secondary' : 'btn-outline-secondary'" (click)="discount.value = p">{{ p }}%</button> }</div>
+      }
+      <div class="row g-3">
+        <div class="col-4"><label class="form-label" for="dv">Value</label><input id="dv" class="form-control form-control-lg" type="number" min="0.01" step="0.01" [(ngModel)]="discount.value" name="dv"></div>
+        <div class="col-8"><label class="form-label" for="dr">Reason</label><input id="dr" class="form-control form-control-lg" [(ngModel)]="discount.reason" name="dr" placeholder="e.g. Staff meal, complaint"></div>
+      </div>
+      <div footer>
+        @if (order()?.discount_type) { <button class="btn btn-outline-danger me-auto" (click)="removeDiscount()">Remove discount</button> }
+        <button class="btn btn-secondary" (click)="dialog.set(null)">Cancel</button>
+        <button class="btn btn-primary" [disabled]="!discount.reason || !(discount.value > 0)" (click)="applyDiscount()">Apply</button></div>
+    </app-modal>
+  }
+  @case ('transfer') {
+    <app-modal title="Transfer order" (closed)="dialog.set(null)">
+      <h3 class="h6">To another server</h3>
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        @for (s of staff(); track s.id) {
+          <button class="btn btn-outline-primary" [disabled]="s.id === order()?.server_employee_id" (click)="transfer(s.id, null)">{{ s.name }}</button>
+        }
+      </div>
+      @if (order()?.channel === 'dine_in') {
+        <h3 class="h6">To another table</h3>
+        <div class="d-flex flex-wrap gap-2">
+          @for (t of freeTables(); track t.id) { <button class="btn btn-outline-success" (click)="transfer(null, t.id)">{{ t.label }}</button> }
+          @empty { <span class="small text-secondary">No free tables</span> }
+        </div>
+      }
+      <div footer><button class="btn btn-secondary" (click)="dialog.set(null)">Cancel</button></div>
+    </app-modal>
+  }
+  @case ('void') {
+    <app-modal title="Void entire order" (closed)="dialog.set(null)">
+      <p>All items will be voided and the order cancelled. Choose a reason:</p>
+      <div class="d-grid gap-2">@for (r of voidReasons; track r) {
+        <button class="btn" [class]="voidReason === r ? 'btn-danger' : 'btn-outline-danger'" (click)="voidReason = r">{{ r }}</button> }</div>
+      <div footer><button class="btn btn-secondary" (click)="dialog.set(null)">Cancel</button>
+        <button class="btn btn-danger" [disabled]="!voidReason" (click)="voidOrder()">Void order</button></div>
+    </app-modal>
+  }
+}
+
+@if (approval(); as a) {
+  <app-approval-dialog [reason]="a.reason" [error]="a.error" [busy]="busy()" (approve)="approve($event)" (cancel)="approval.set(null)" />
+}
