@@ -141,6 +141,10 @@ def require_pos(*perms: P):
             raise Forbidden("This action must be performed from a registered POS terminal", code="pos_only")
         for p in perms:
             ctx.principal.require(p)
+        if P.ORDERS_CREATE in perms or P.PAYMENTS_TAKE in perms:
+            from app.modules.staff.service import require_on_clock
+
+            require_on_clock(ctx)  # locations can require clocking in before orders and payments
         return ctx
 
     return _dep

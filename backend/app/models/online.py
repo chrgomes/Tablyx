@@ -72,23 +72,42 @@ class Storefront(Timestamps, TenantScoped, Base):
 
 
 class Customer(UUIDPk, Timestamps, TenantScoped, Base):
-    """A customer account with a restaurant company (shared by its locations). Guests who check out
-    without an account are not stored here; their contact details stay on the order."""
+    """A customer of a restaurant company (shared by its locations): an online account (email + password), or a
+    profile staff created at the POS or in the back office (no password; it becomes an account when the customer
+    signs up online with the same email). Guests who check out without either are not stored here; their
+    contact details stay on the order. CRM fields and visit statistics were added in Phase 6."""
 
     __tablename__ = "customers"
-    __table_args__ = (UniqueConstraint("tenant_id", "email"),)
-    email: Mapped[str] = mapped_column(String(254))  # stored lower-case
-    password_hash: Mapped[str] = mapped_column(String(200))
+    __table_args__ = (UniqueConstraint("tenant_id", "email"), Index("ix_customers_tenant_phone", "tenant_id", "phone"))
+    email: Mapped[str | None] = mapped_column(String(254))  # stored lower-case
+    password_hash: Mapped[str | None] = mapped_column(String(200))  # None: no online account (yet)
+    account_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # online sign-up
     first_name: Mapped[str] = mapped_column(String(80))
     last_name: Mapped[str | None] = mapped_column(String(80))
     phone: Mapped[str | None] = mapped_column(String(20))  # E.164
+    # Marketing consent (CASL): express consent, with when and how it was given.
     marketing_opt_in: Mapped[bool] = mapped_column(Boolean, default=False)
+    marketing_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    marketing_consent_source: Mapped[str | None] = mapped_column(String(40))  # online_signup | pos | admin | …
     default_address: Mapped[dict | None] = mapped_column(JSONB)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     token_version: Mapped[int] = mapped_column(Integer, default=1)  # bump to sign out everywhere
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # CRM (Phase 6)
+    source: Mapped[str] = mapped_column(String(20), default="online", server_default="online")  # online|pos|admin|catering
+    birthday: Mapped[str | None] = mapped_column(String(5))  # "MM-DD" (no year)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String(40)), default=list, server_default=text("'{}'"))
+    dietary_tags: Mapped[list[str]] = mapped_column(ARRAY(String(20)), default=list, server_default=text("'{}'"))
+    preferences: Mapped[str | None] = mapped_column(String(500))  # seating, favourite dishes, allergies in words
+    created_by_employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL",
+                                                         index=False)
+    # Visit statistics, kept current when an order with this customer is paid in full (and on a full refund).
+    visit_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    total_spent_cents: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    first_visit_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_visit_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PromoCode(UUIDPk, Timestamps, TenantScoped, Base):

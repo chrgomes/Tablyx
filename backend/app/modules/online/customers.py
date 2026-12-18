@@ -23,11 +23,26 @@ def token_for(c: Customer):  # noqa: ANN201
 
 
 def register(db: Session, *, email: str, password: str, **fields) -> Customer:
+    """Create an online account. A profile staff created for this email (no password yet) becomes the account:
+    the customer keeps their visits and stamps. Online order history only lists orders placed online after
+    sign-up, so claiming a profile by its email does not reveal earlier orders."""
+    from app.modules.customers import service as crm
+
     email = email.strip().lower()
-    if db.scalar(select(Customer.id).where(Customer.email == email)):
+    opt_in = fields.pop("marketing_opt_in", False)
+    c = db.scalar(select(Customer).where(Customer.email == email).with_for_update())
+    if c is not None and c.password_hash is not None:
         raise Conflict("An account with this email already exists; sign in instead", code="email_taken")
-    c = Customer(email=email, password_hash=hash_password(password), **fields)
-    db.add(c)
+    if c is None:
+        c = Customer(email=email, source="online", **fields)
+        db.add(c)
+    else:
+        for k, v in fields.items():
+            if v and not getattr(c, k, None):
+                setattr(c, k, v)
+    c.password_hash, c.account_created_at = hash_password(password), utcnow()
+    if opt_in:
+        crm.set_consent(c, True, "online_signup")
     db.flush()
     return c
 

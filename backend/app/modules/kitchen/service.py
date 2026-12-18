@@ -94,7 +94,11 @@ def _employee_name(db: Session, employee_id: uuid.UUID | None) -> str | None:
 
 
 def fire(db: Session, order: Order, items: list[OrderItem], *, rush: bool = False) -> list[KitchenTicket]:
-    """Create one ticket per station for the items just sent, and queue their chits."""
+    """Create one ticket per station for the items just sent, and queue their chits. Their recipe quantities
+    come out of the location's stock here (every channel sends through this function)."""
+    from app.modules.inventory import service as inventory
+
+    inventory.deduct_for_fire(db, order, items)
     if rush:
         order.is_rush = True
     resolve = resolver(db, order.location_id)
@@ -171,7 +175,12 @@ def _ticket_items_for(db: Session, order_item_ids: list[uuid.UUID]) -> list[Kitc
 
 
 def item_voided(db: Session, order: Order, item: OrderItem) -> None:
-    """A sent item was voided: strike it on the screen and print a void slip."""
+    """A sent item was voided: strike it on the screen and print a void slip. Its ingredients go back to stock
+    if the kitchen had not started it, otherwise they are recorded as waste."""
+    from app.modules.inventory import service as inventory
+
+    inventory.reverse_item(db, order, item, made=inventory.was_made(db, item.id),
+                           employee_id=item.voided_by_employee_id)
     ts = utcnow()
     touched = False
     for ti in _ticket_items_for(db, [item.id]):
@@ -192,6 +201,9 @@ def item_voided(db: Session, order: Order, item: OrderItem) -> None:
 
 
 def order_voided(db: Session, order: Order) -> None:
+    from app.modules.inventory import service as inventory
+
+    inventory.reverse_order(db, order)
     ts = utcnow()
     tickets = db.scalars(select(KitchenTicket).where(KitchenTicket.order_id == order.id,
                                                      KitchenTicket.status != TicketStatus.VOIDED)).all()

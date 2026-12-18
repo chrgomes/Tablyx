@@ -20,10 +20,13 @@ from app.modules.menu.router import router as menu_router
 from app.modules.online import jobs as online_jobs
 from app.modules.catering.public import router as catering_public_router
 from app.modules.catering.router import router as catering_router
+from app.modules.customers.router import router as customers_router
+from app.modules.inventory.router import router as inventory_router
 from app.modules.online.public import router as public_router
 from app.modules.online.router import router as online_router
 from app.modules.orders.router import router as orders_router
 from app.modules.payments.router import router as payments_router
+from app.modules.staff.router import router as staff_router
 from app.modules.tables.router import router as tables_router
 from app.modules.tenants.router import router as tenants_router
 
@@ -61,7 +64,8 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
     for r in (auth_router, tenants_router, locations_router, employees_router, devices_router, menu_router,
               tables_router, orders_router, payments_router, kitchen_router, cloudprint_router, audit_router,
-              online_router, public_router, catering_router, catering_public_router):
+              online_router, public_router, catering_router, catering_public_router, inventory_router,
+              customers_router, staff_router):
         app.include_router(r, prefix=s.api_prefix)
 
     @app.get(f"{s.api_prefix}/health", tags=["health"])

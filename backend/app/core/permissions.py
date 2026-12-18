@@ -25,6 +25,13 @@ class P(StrEnum):
     KITCHEN_MANAGE = "kitchen.manage"
     ONLINE_MANAGE = "online.manage"
     CATERING_MANAGE = "catering.manage"
+    INVENTORY_MANAGE = "inventory.manage"
+    INVENTORY_COUNT = "inventory.count"
+    CUSTOMERS_VIEW = "customers.view"
+    CUSTOMERS_MANAGE = "customers.manage"
+    STAFF_MANAGE = "staff.manage"
+    CASH_DRAWER = "cash.drawer"
+    CASH_MANAGE = "cash.manage"
 
 
 PERMISSION_DESCRIPTIONS: dict[str, str] = {
@@ -50,6 +57,13 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     P.KITCHEN_MANAGE: "Manage kitchen stations, routing, printers and view kitchen performance",
     P.ONLINE_MANAGE: "Manage online and QR ordering, promo codes, delivery services and customers",
     P.CATERING_MANAGE: "Manage catering packages, quotes, events, deposits and cancellations",
+    P.INVENTORY_MANAGE: "Manage inventory items, recipes, suppliers, purchase orders and food cost",
+    P.INVENTORY_COUNT: "Record stock counts, waste and deliveries received",
+    P.CUSTOMERS_VIEW: "Look up customers and attach them to orders (POS)",
+    P.CUSTOMERS_MANAGE: "Manage customer profiles, notes, loyalty and marketing lists",
+    P.STAFF_MANAGE: "Edit timesheets, schedules, tips and staff settings; view staff performance",
+    P.CASH_DRAWER: "Open and close a cash drawer, pay in and pay out",
+    P.CASH_MANAGE: "View all cash drawers, expected cash and over/short",
 }
 
 ALL_PERMISSIONS = [p.value for p in P]
@@ -61,7 +75,7 @@ SYSTEM_ROLES: dict[str, tuple[list[str], bool]] = {
         [p.value for p in P if p not in (P.TENANT_MANAGE, P.ROLES_MANAGE)],
         False,
     ),
-    "Server": ([P.POS_ACCESS, P.ORDERS_CREATE, P.PAYMENTS_TAKE], False),
-    "Cashier": ([P.POS_ACCESS, P.ORDERS_CREATE, P.PAYMENTS_TAKE], False),
-    "Kitchen": ([P.POS_ACCESS], False),
+    "Server": ([P.POS_ACCESS, P.ORDERS_CREATE, P.PAYMENTS_TAKE, P.CUSTOMERS_VIEW, P.CASH_DRAWER], False),
+    "Cashier": ([P.POS_ACCESS, P.ORDERS_CREATE, P.PAYMENTS_TAKE, P.CUSTOMERS_VIEW, P.CASH_DRAWER], False),
+    "Kitchen": ([P.POS_ACCESS, P.INVENTORY_COUNT], False),
 }

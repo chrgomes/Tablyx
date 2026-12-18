@@ -163,6 +163,9 @@ class OrderOut(Schema):
     online_state: OnlineState | None = None
     fulfillment_type: FulfillmentType | None = None
     customer_email: str | None = None
+    customer_id: uuid.UUID | None = None
+    loyalty_reward: bool = False
+    promo_code_id: uuid.UUID | None = None
     payment_choice: str | None = None
     scheduled_for: datetime | None = None
     promised_at: datetime | None = None

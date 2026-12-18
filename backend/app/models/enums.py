@@ -251,3 +251,62 @@ class CateringStatus(StrEnum):
 class CateringPricing(StrEnum):
     PER_PERSON = "per_person"
     PER_PACKAGE = "per_package"  # a tray / box serving a set number of people
+
+
+# ---------------- Phase 6: inventory ----------------
+class StockUnit(StrEnum):
+    """Units of measurement. Mass and volume convert within their family; "each" counts pieces."""
+    G = "g"
+    KG = "kg"
+    LB = "lb"
+    OZ = "oz"
+    ML = "ml"
+    L = "l"
+    FL_OZ = "fl_oz"
+    EACH = "each"
+
+
+class MovementKind(StrEnum):
+    SALE = "sale"  # recipe quantities deducted when an item is sent to the kitchen
+    SALE_RETURN = "sale_return"  # voided before the kitchen started it: back on the shelf
+    WASTE = "waste"  # recorded waste (spoiled, dropped, voided after it was made)
+    ADJUSTMENT = "adjustment"  # manual correction
+    RECEIVE = "receive"  # delivery received (with or without a purchase order)
+    COUNT = "count"  # stock count: the difference between counted and expected
+
+
+class PurchaseOrderStatus(StrEnum):
+    DRAFT = "draft"
+    SENT = "sent"  # ordered from the supplier
+    PARTIAL = "partial"  # some lines received
+    RECEIVED = "received"
+    CANCELLED = "cancelled"
+
+
+# ---------------- Phase 6: customers ----------------
+class LoyaltyRewardType(StrEnum):
+    FREE_ITEM = "free_item"  # the reward product's price comes off (up to a cap)
+    AMOUNT = "amount"  # a fixed amount off
+    PERCENT = "percent"  # a percentage off the order
+
+
+class LoyaltyEventKind(StrEnum):
+    EARN = "earn"  # a stamp for a paid visit
+    REDEEM = "redeem"  # a reward used on an order
+    RELEASE = "release"  # a redeemed reward given back (discount removed, order voided)
+    REVERSE = "reverse"  # an earned stamp taken back (order fully refunded)
+    ADJUST = "adjust"  # a manager added or removed stamps
+
+
+# ---------------- Phase 6: staff ----------------
+class DrawerStatus(StrEnum):
+    OPEN = "open"
+    CLOSED = "closed"
+
+
+class DrawerMovementKind(StrEnum):
+    CASH_SALE = "cash_sale"  # cash kept from a payment (tendered minus change, tip included)
+    CASH_REFUND = "cash_refund"
+    PAY_IN = "pay_in"
+    PAY_OUT = "pay_out"  # petty cash, supplier COD
+    TIP_OUT = "tip_out"  # cash tips paid out to staff
