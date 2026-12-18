@@ -232,6 +232,35 @@ def test_scheduled_order_waits_for_its_kitchen_time(shop):
     assert sql("select count(*) from kitchen_tickets").scalar() >= 1
 
 
+def test_takeout_screen_lanes_and_upcoming_scheduled_orders(shop):
+    configure(shop, accept_mode="auto", prep_minutes=20, delivery_enabled=True, delivery_fee_cents=500,
+              delivery_postal_prefixes=["M5H"])
+    t = shop["t"]
+    screen = new_client()
+    ok(screen.post(f"{API}/devices/register", headers=t.h,
+                   json={"name": "Packing", "location_id": t.location_id, "role": "takeout"}), 201)
+    cust = Customer(shop["sf"]["slug"])
+    contact = {"name": "Casey", "email": "casey@example.com", "phone": "416 555 0199"}
+    pickup = cust.checkout([burger(shop["m"])])["order"]
+    delivery = cust.checkout([burger(shop["m"])], fulfillment="delivery", contact=contact, address=ADDR)["order"]
+    later = [x for d in cust.store("/slots")["days"] for x in d["times"]][12]
+    scheduled = cust.checkout([burger(shop["m"])], scheduled_for=later)["order"]
+    board = ok(screen.get(f"{API}/kds/takeout"))
+    lanes = {o["order_number"]: o["lane"] for o in board["orders"]}
+    assert lanes == {pickup["order_number"]: "online", delivery["order_number"]: "delivery"}
+    d = next(o for o in board["orders"] if o["lane"] == "delivery")
+    assert d["fulfillment_type"] == "delivery" and d["promised_at"]
+    assert d["delivery"]["provider"] == "own" and d["delivery"]["status"] == "pending"
+    assert d["balance_due_cents"] == delivery["total_cents"]  # pay the driver
+    assert [(u["order_number"], u["lane"], u["item_count"]) for u in board["upcoming"]] == [
+        (scheduled["order_number"], "online", 1)]
+    # its kitchen time comes: it leaves the upcoming list for the board
+    sql("update orders set fire_at = now() - interval '1 minute' where fire_at > now()")
+    jobs.run_once()
+    board = ok(screen.get(f"{API}/kds/takeout"))
+    assert board["upcoming"] == [] and len(board["orders"]) == 3
+
+
 # ======================= online payment =======================
 def test_online_payment_flow_with_tip(shop, stripe):
     configure(shop, accept_mode="auto")

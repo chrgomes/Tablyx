@@ -562,6 +562,36 @@ def test_expo_shows_whole_orders_and_hands_them_over(kitchen):
     assert len(k["expo"].get("/kds/expo")) == 2
 
 
+def test_takeout_screen_shows_only_orders_that_leave_and_hands_them_over(kitchen):
+    k, m, t = kitchen, kitchen["m"], kitchen["t"]
+    takeout = Screen(t, "takeout", "Packing")
+    assert takeout.get("/kds/config")["device_role"] == "takeout"
+    dine = fire(k["term"], m, channel="dine_in", name=None)
+    to_go = fire(k["term"], m, coffee(m), name="Ana Diaz")
+    board = takeout.get("/kds/takeout")
+    assert [o["order_id"] for o in board["orders"]] == [to_go["id"]]  # dine-in stays on expo only
+    o = board["orders"][0]
+    assert o["lane"] == "counter" and o["customer_name"] == "Ana Diaz" and o["delivery"] is None
+    assert o["balance_due_cents"] == to_go["total_cents"] and board["upcoming"] == []
+    assert {x["order_id"] for x in k["expo"].get("/kds/expo")} == {dine["id"], to_go["id"]}
+    # the takeout screen may finish a station's part, rush and hand over its own orders, never dine-in ones
+    takeout.post(f"/kds/orders/{to_go['id']}/rush", {"priority": True}, status=204)
+    takeout.post(f"/kds/orders/{dine['id']}/rush", {"priority": True}, status=404)
+    takeout.post(f"/kds/orders/{dine['id']}/picked-up", status=404)
+    takeout.post(f"/kds/orders/{to_go['id']}/picked-up", status=409)  # still cooking
+    takeout.post(f"/kds/tickets/{o['tickets'][0]['id']}/bump")
+    takeout.post(f"/kds/orders/{to_go['id']}/picked-up", status=204)
+    assert takeout.get("/kds/takeout")["orders"] == []
+    assert [x["order_id"] for x in takeout.get("/kds/takeout?view=done")["orders"]] == [to_go["id"]]
+    takeout.post(f"/kds/orders/{to_go['id']}/undo-pickup", status=204)
+    assert takeout.get("/kds/takeout")["orders"][0]["fulfillment_status"] == "ready"
+    # its own endpoint is kept off the other screens, and it never sees the expo's whole board
+    for screen in (k["kds"], k["expo"], k["board"]):
+        screen.get("/kds/takeout", status=403)
+    takeout.get("/kds/expo", status=403)
+    assert takeout.get("/board")["ready"]  # may also show the pickup board
+
+
 def test_expo_roles_and_isolation(kitchen):
     k, m = kitchen, kitchen["m"]
     order = fire(k["term"], m)

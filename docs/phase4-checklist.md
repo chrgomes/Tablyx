@@ -43,6 +43,15 @@ Decisions (confirmed with the product owner):
   ourselves), **Pause 30 min** when busy.
 * **POS → Tables** alert: guests asking for a server or the bill. **Floor → table → Guests order by QR**
   opens a table when QR ordering is set to "a server opens the table first".
+* **Takeout display** (a separate kitchen screen type, `/takeout`; register a screen under **Devices** as
+  *Takeout display*): pickup and delivery orders only, never dine-in or QR table orders. One card per order with
+  every station's part, its lane (Counter takeout rung in at the POS, Online pickup, Delivery), when it is due
+  (amber 5 minutes before, red once late), the amount still to collect (or *Paid*), the courier or own driver and
+  its status, and **Picked up** / **To driver** / **To courier** once every station is done (undo from *Handed over*).
+  Scheduled orders not yet in the kitchen show in a *Scheduled* strip. Lane buttons show one lane; **Split** shows
+  two or three lanes side by side in equal parts (Pickup | Delivery by default; or Counter | Online pickup |
+  Delivery). The bump bar controls one lane at a time: **X** (or **Switch**, or tapping a lane's header) moves it.
+  The takeout screen may also mark a station's part done and rush an order; it cannot touch dine-in orders.
 * Accepted orders become ordinary orders: kitchen tickets, expo, pickup board, payments, receipts and reports
   treat them like any other. Scheduled orders reach the kitchen at *promised time − prep (− travel)*.
 
@@ -77,6 +86,11 @@ All settings are server environment variables (`POS_…`); never paste keys into
   auto/manual accept, reject with refund, scheduling and release, unpaid expiry, promo codes, own-driver
   delivery with taxed fee, Uber Direct via a mocked HTTP transport (booking, signed webhook, read-back),
   customer accounts and lockout, QR sessions (rounds, shared bill, assistance, expiry, rotation, staff mode,
-  table binding, paying), messages skipped vs sent, tenant isolation; `test_pricing.py` (fee tax).
+  table binding, paying), messages skipped vs sent, tenant isolation, takeout display lanes and scheduled
+  orders; `test_pricing.py` (fee tax); `test_kitchen.py` (takeout display: dine-in kept off, hand-off, rush,
+  undo, roles).
 * Browser: `frontend/e2e/online.mjs`: settings, promo code, QR codes, phone ordering with a promo, POS
   accept, tracking, delivery area check and rejection, QR table ordering and a server call.
+  `frontend/e2e/takeout.mjs`: registers a Takeout display, then counter / online / delivery / scheduled and
+  dine-in orders; lanes, even split screens (two and three lanes), switching control with X, station done,
+  hand-off and undo.

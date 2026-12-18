@@ -97,11 +97,12 @@ export class DevicesPage implements OnInit {
     { value: 'pos', label: 'POS terminal', icon: 'bi-tablet-landscape', hint: 'Staff sign in with a PIN' },
     { value: 'kds', label: 'Kitchen display', icon: 'bi-display', hint: 'Tickets by station on the line, no PIN' },
     { value: 'expo', label: 'Expo display', icon: 'bi-grid-3x3-gap', hint: 'Whole orders and hand-off, no PIN' },
+    { value: 'takeout', label: 'Takeout display', icon: 'bi-bag', hint: 'Pickup and delivery orders, hand-off, no PIN' },
     { value: 'display', label: 'Pickup board', icon: 'bi-tv', hint: 'Customer-facing, read-only' },
   ];
   roleLabel(r: DeviceRole) { return this.roles.find((x) => x.value === r)?.label ?? r; }
   roleIcon(r: DeviceRole) { return this.roles.find((x) => x.value === r)?.icon ?? 'bi-question'; }
-  openUrl(r: DeviceRole) { return r === 'kds' ? '/kds' : r === 'expo' ? '/expo' : r === 'display' ? '/board' : '/pos'; }
+  openUrl(r: DeviceRole) { return r === 'kds' ? '/kds' : r === 'expo' ? '/expo' : r === 'takeout' ? '/takeout' : r === 'display' ? '/board' : '/pos'; }
   readers = signal<Reader[]>([]);
   readersAt(loc: string) { return this.readers().filter((r) => r.location_id === loc); }
   async setReader(d: Device, readerId: string) {

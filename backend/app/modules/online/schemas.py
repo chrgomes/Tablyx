@@ -19,7 +19,7 @@ Slug = Annotated[str, StringConstraints(pattern=SLUG_RE, to_lower=True, strip_wh
 PostalCode = Annotated[str, StringConstraints(pattern=r"^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$", strip_whitespace=True)]
 Province = Annotated[str, StringConstraints(pattern=r"^(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)$", to_upper=True)]
 Url = Annotated[str, StringConstraints(pattern=r"^https://\S+$", max_length=500)]
-RESERVED_SLUGS = {"admin", "api", "pos", "kds", "expo", "board", "order", "t", "track", "platform", "account"}
+RESERVED_SLUGS = {"admin", "api", "pos", "kds", "expo", "takeout", "board", "order", "t", "track", "platform", "account"}
 
 
 def normalize_phone(v: str | None) -> str | None:

@@ -6,6 +6,7 @@ import { LiveEvents } from '../core/live-events';
 import { CHANNEL_LABEL, KdsConfig, KitchenTicket, TicketItem, minutesSeconds } from '../core/models';
 import { PrinterRelayButton } from '../shared/printer-relay';
 import { ExpoBoard } from './expo-board';
+import { TakeoutBoard } from './takeout-board';
 import { BumpBarSettings } from './bump-bar-settings';
 import { BumpAction, BumpBarKeys, digitOf, keyId, keyLabel } from '../core/bump-bar';
 import { Modal } from '../shared/modal';
@@ -14,16 +15,18 @@ import { PrintRelay } from '../core/print-relay';
 type View = 'active' | 'done';
 /** Station filter value for the expo view (whole orders). */
 const EXPO = 'expo';
+/** Station filter value for the takeout screen (pickup and delivery orders). */
+const TAKEOUT = 'takeout';
 /** Station filter value for the split screen (two or three stations side by side). */
 const SPLIT = 'split';
 const SPLIT_STORE = 'kds.split';
 
-/** Kitchen display. Runs unattended on a screen registered as a "Kitchen display" (line stations) or an
- *  "Expo display" (whole orders and hand-off) device: the device cookie is its credential, no staff PIN.
- *  The device's role decides which of the two it shows. Updates arrive over Server-Sent Events. */
+/** Kitchen display. Runs unattended on a screen registered as a "Kitchen display" (line stations), an
+ *  "Expo display" (whole orders and hand-off) or a "Takeout display" (pickup and delivery orders and their hand-off)
+ *  device: the device cookie is its credential, no staff PIN. The device's role decides which one it shows. Updates arrive over Server-Sent Events. */
 @Component({
   selector: 'app-kds',
-  imports: [RouterLink, DatePipe, NgTemplateOutlet, PrinterRelayButton, ExpoBoard, BumpBarSettings, Modal],
+  imports: [RouterLink, DatePipe, NgTemplateOutlet, PrinterRelayButton, ExpoBoard, TakeoutBoard, BumpBarSettings, Modal],
   template: `
     @if (state() === 'loading') {
       <div class="vh-100 d-flex align-items-center justify-content-center bg-dark"><span class="spinner-border text-light"></span></div>
@@ -34,11 +37,12 @@ const SPLIT_STORE = 'kds.split';
           @if (state() === 'unregistered') {
             <h1 class="h4 mt-2">This screen is not registered</h1>
             <p class="text-secondary">A manager must sign in to the back office on this screen and register it under
-              <strong>Devices → Register this device</strong> as a <strong>Kitchen display</strong> or an <strong>Expo display</strong>.</p>
+              <strong>Devices → Register this device</strong> as a <strong>Kitchen display</strong>, an <strong>Expo display</strong>
+              or a <strong>Takeout display</strong>.</p>
           } @else if (state() === 'wrong_role') {
-            <h1 class="h4 mt-2">This device is not a kitchen or expo display</h1>
-            <p class="text-secondary">It is registered for another use. Register it again as a <strong>Kitchen display</strong>
-              or an <strong>Expo display</strong>.</p>
+            <h1 class="h4 mt-2">This device is not a kitchen, expo or takeout display</h1>
+            <p class="text-secondary">It is registered for another use. Register it again as a <strong>Kitchen display</strong>,
+              an <strong>Expo display</strong> or a <strong>Takeout display</strong>.</p>
           } @else {
             <h1 class="h4 mt-2">Cannot reach the server</h1>
             <p class="text-secondary">Retrying…</p>
@@ -52,6 +56,8 @@ const SPLIT_STORE = 'kds.split';
           <span class="fw-semibold text-truncate me-2">{{ cfg()!.location_name }} <span class="text-secondary">· {{ cfg()!.device_name }}</span></span>
           @if (isExpo()) {
             <span class="badge text-bg-warning fs-6 me-auto" data-test="expo-label"><i class="bi bi-grid-3x3-gap me-1"></i>Expo · whole orders</span>
+          } @else if (isTakeout()) {
+            <span class="badge text-bg-info fs-6 me-auto" data-test="takeout-label"><i class="bi bi-bag me-1"></i>Takeout · pickup and delivery</span>
           } @else {
           <div class="stations d-flex gap-1 overflow-auto me-auto flex-grow-1">
             <button class="btn btn-sm" [class]="station() === null ? 'btn-light' : 'btn-outline-light'" (click)="pickStation(null)">
@@ -68,7 +74,7 @@ const SPLIT_STORE = 'kds.split';
           <div class="btn-group btn-group-sm flex-shrink-0 text-nowrap">
             <button class="btn" [class]="view() === 'active' ? 'btn-light' : 'btn-outline-light'" (click)="setView('active')">Open</button>
             <button class="btn" [class]="view() === 'done' ? 'btn-light' : 'btn-outline-light'" (click)="setView('done')" data-test="recall-view">
-              <i class="bi bi-arrow-counterclockwise me-1"></i>{{ station() === EXPO ? 'Handed over' : 'Recall' }}</button>
+              <i class="bi bi-arrow-counterclockwise me-1"></i>{{ station() === EXPO || station() === TAKEOUT ? 'Handed over' : 'Recall' }}</button>
           </div>
           @if (station() === SPLIT && panes().length > 1) {
             <button class="btn btn-sm btn-info fw-semibold text-nowrap" (click)="switchPane()" data-test="switch-pane"
@@ -76,7 +82,8 @@ const SPLIT_STORE = 'kds.split';
               <i class="bi bi-arrow-left-right me-1"></i>Switch to {{ nextPaneName() }}
               @if (switchKey(); as k) { <span class="badge text-bg-dark ms-1">{{ k }}</span> }</button>
           }
-          @if (late() > 0) { <span class="badge text-bg-danger fs-6" data-test="late-count"><i class="bi bi-alarm me-1"></i>{{ late() }} late</span> }
+          @let lateNow = isTakeout() ? (takeout()?.lateCount() ?? 0) : late();
+          @if (lateNow > 0) { <span class="badge text-bg-danger fs-6" data-test="late-count"><i class="bi bi-alarm me-1"></i>{{ lateNow }} late</span> }
           <span class="fs-5 font-monospace ms-1">{{ now() | date: 'HH:mm' }}</span>
           <app-printer-relay [dark]="true" />
           <button class="btn btn-sm btn-outline-light" (click)="keysOpen.set('edit')" aria-label="Bump bar and keys" title="Bump bar and keys"
@@ -84,8 +91,10 @@ const SPLIT_STORE = 'kds.split';
           <button class="btn btn-sm btn-outline-light" (click)="fullscreen()" aria-label="Full screen"><i class="bi bi-arrows-fullscreen"></i></button>
         </header>
 
-        <main class="flex-grow-1" [class]="station() === SPLIT ? 'overflow-hidden p-0 d-flex' : 'overflow-auto p-2'">
-          @if (station() === EXPO) {
+        <main class="flex-grow-1" [class]="station() === SPLIT ? 'overflow-hidden p-0 d-flex' : station() === TAKEOUT ? 'overflow-hidden p-0 d-flex flex-column' : 'overflow-auto p-2'">
+          @if (station() === TAKEOUT) {
+            <app-takeout-board [cfg]="cfg()!" [now]="now() + skew" [view]="view()" [keyboard]="kbd()" (arrived)="beep($event)" />
+          } @else if (station() === EXPO) {
             <app-expo-board [cfg]="cfg()!" [now]="now() + skew" [view]="view()" [keyboard]="kbd()" />
           } @else if (station() === SPLIT) {
             <div class="panes">
@@ -184,7 +193,7 @@ const SPLIT_STORE = 'kds.split';
             </div>
           </app-modal>
         }
-        @if (keysOpen(); as mode) { <app-bump-bar-settings [editable]="mode === 'edit'" [expo]="isExpo()" (closed)="keysOpen.set(null)" /> }
+        @if (keysOpen(); as mode) { <app-bump-bar-settings [editable]="mode === 'edit'" [expo]="isExpo()" [takeout]="isTakeout()" (closed)="keysOpen.set(null)" /> }
         @if (!armed()) {
           <button class="arm btn btn-primary btn-lg shadow" (click)="arm()"><i class="bi bi-volume-up me-2"></i>Tap to start (enables sound)</button>
         }
@@ -211,9 +220,8 @@ const SPLIT_STORE = 'kds.split';
     .card-footer .btn { min-height: 44px; }
     .ticket.selected { outline: 4px solid #0dcaf0; outline-offset: 2px; }
     .item.selected { background: rgba(13, 202, 240, .22); box-shadow: inset 4px 0 0 #0dcaf0; }
-    .panes { display: flex; flex: 1; min-height: 0; }
-    .pane { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; border-right: 3px solid #2b2f34; }
-    .pane:last-child { border-right: 0; }
+    .panes { display: flex; flex: 1; min-height: 0; gap: 3px; background: #2b2f34; }
+    .pane { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; background: #111; }
     .pane-head { background: #1b1d20; border-top: 4px solid #6c757d; cursor: pointer; }
     .pane.active .pane-head { background: #0d2f36; }
     .pane-board { flex: 1; overflow: auto; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-content: start; }
@@ -239,6 +247,9 @@ export class KdsPage implements OnInit, OnDestroy {
   readonly EXPO = EXPO;
   /** An Expo display shows whole orders only; a Kitchen display shows the line stations and never the expo view. */
   isExpo = computed(() => this.cfg()?.device_role === 'expo');
+  /** A Takeout display shows pickup and delivery orders only, never the line stations or dine-in orders. */
+  isTakeout = computed(() => this.cfg()?.device_role === 'takeout');
+  readonly TAKEOUT = TAKEOUT;
   readonly SPLIT = SPLIT;
   // ---- split screen ----
   /** Station ids on this screen's split view (saved in this browser). */
@@ -263,6 +274,7 @@ export class KdsPage implements OnInit, OnDestroy {
   // ---- bump bar / keyboard ----
   private keys = inject(BumpBarKeys);
   private expo = viewChild(ExpoBoard);
+  takeout = viewChild(TakeoutBoard);
   /** True once a key was used; the selection outline shows until the screen is touched again. */
   kbd = signal(false);
   sel = signal<string | null>(null);
@@ -327,7 +339,8 @@ export class KdsPage implements OnInit, OnDestroy {
   private checkStation() {
     const st = this.station(), stations = this.cfg()!.stations;
     if (this.isExpo()) { if (st !== EXPO) this.station.set(EXPO); return; }  // not saved: the line view stays as it was
-    if (st === EXPO) this.pickStation(null);  // a line screen never shows expo (saved before expo was its own screen)
+    if (this.isTakeout()) { if (st !== TAKEOUT) this.station.set(TAKEOUT); return; }
+    if (st === EXPO || st === TAKEOUT) this.pickStation(null);  // a line screen never shows expo or takeout
     else if (st === SPLIT) { if (this.splitStations().length < 2) this.pickStation(null); else if (this.pane() >= this.panes().length) this.pane.set(0); }
     else if (st && st !== EXPO && !stations.some((s) => s.id === st)) this.pickStation(null);
   }
@@ -364,6 +377,7 @@ export class KdsPage implements OnInit, OnDestroy {
   switchKey() { const k = this.keys.keys().switchPane[0]; return k ? keyLabel(k) : null; }
 
   async load() {
+    if (this.isTakeout()) return;  // the takeout board loads its own orders (and never the line's dine-in tickets)
     try {
       const rows = await this.api.get<KitchenTicket[]>('/kds/tickets', { view: this.view() });
       if (this.view() === 'active') this.noticeNew(rows);
@@ -438,7 +452,7 @@ export class KdsPage implements OnInit, OnDestroy {
     if (this.keysOpen()) return;
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
-    if (this.splitEdit() || document.querySelector('.modal.d-block')) return;  // another dialog (printers, split) is open
+    if (this.splitEdit() || this.takeout()?.dialogOpen() || document.querySelector('.modal.d-block')) return;  // another dialog (printers, split) is open
     const id = keyId(e);
     if (!id) return;
     const action = this.keys.actionFor(id), digit = digitOf(id);
@@ -451,6 +465,9 @@ export class KdsPage implements OnInit, OnDestroy {
     switch (action) {
       case 'help': this.keysOpen.set('help'); return;
       case 'switchView': this.setView(this.view() === 'active' ? 'done' : 'active'); return;
+    }
+    if (this.station() === TAKEOUT) { this.takeout()?.key(action, digit); return; }
+    switch (action) {
       case 'switchPane': if (this.station() === SPLIT) this.switchPane(); return;
       case 'pageDown': case 'pageUp': {
         const main = document.querySelector(this.station() === SPLIT ? '.kds .pane.active .pane-board' : '.kds main');
@@ -508,7 +525,7 @@ export class KdsPage implements OnInit, OnDestroy {
     try { this.audio = new AudioContext(); } catch { this.audio = null; }
     this.beep(false);
   }
-  private beep(urgent: boolean) {
+  beep(urgent: boolean) {
     const ctx = this.audio;
     if (!ctx) return;
     const tones = urgent ? [880, 660, 880, 660] : [880, 1175];

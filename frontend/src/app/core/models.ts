@@ -39,7 +39,7 @@ export interface Employee {
   role_id: Uuid; location_ids: Uuid[]; is_active: boolean; has_pin: boolean; has_password: boolean; last_login_at: string | null;
 }
 
-export type DeviceRole = 'pos' | 'kds' | 'expo' | 'display';
+export type DeviceRole = 'pos' | 'kds' | 'expo' | 'takeout' | 'display';
 export type DeviceCategory = 'phone' | 'tablet' | 'desktop' | 'laptop' | 'unknown';
 export interface Capabilities {
   category: DeviceCategory; os_name: string | null; os_version: string | null; browser_name: string | null;
@@ -219,8 +219,20 @@ export interface ExpoOrder {
   server_name: string | null; order_notes: string | null; is_rush: boolean; fulfillment_status: FulfillmentStatus;
   first_fired_at: string; ready_at: string | null; picked_up_at: string | null; tickets: KitchenTicket[];
 }
+/** Takeout screen lanes: takeout rung in at the POS, online pickup, delivery. */
+export type TakeoutLane = 'counter' | 'online' | 'delivery';
+export interface TakeoutOrder extends ExpoOrder {
+  lane: TakeoutLane; fulfillment_type: 'pickup' | 'delivery' | 'table' | null; scheduled_for: string | null; promised_at: string | null;
+  balance_due_cents: number;
+  delivery: { provider: 'own' | 'uber_direct' | 'doordash_drive'; status: string; courier_name: string | null; pickup_eta: string | null } | null;
+}
+export interface UpcomingOrder {
+  order_id: Uuid; order_number: number; lane: TakeoutLane; customer_name: string | null; fire_at: string | null;
+  promised_at: string | null; item_count: number;
+}
+export interface TakeoutBoardData { orders: TakeoutOrder[]; upcoming: UpcomingOrder[]; }
 export interface KdsConfig {
-  device_id: Uuid; device_name: string; device_role: 'kds' | 'expo'; location_id: Uuid; location_name: string; timezone: string;
+  device_id: Uuid; device_name: string; device_role: 'kds' | 'expo' | 'takeout'; location_id: Uuid; location_name: string; timezone: string;
   stations: KitchenStation[]; settings: KitchenSettings; server_time: string;
 }
 export interface BoardEntry { order_number: number; name: string | null; ready_at: string | null; }

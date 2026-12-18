@@ -201,7 +201,7 @@ const SKIP = 'none';
             <div class="col-12"><label class="form-label" for="prd">Plugged into / paired with</label>
               <select id="prd" class="form-select" name="relay" [(ngModel)]="printerForm.relay_device_id" required>
                 <option [ngValue]="null" disabled>Choose a terminal…</option>
-                @for (d of relayDevices(); track d.id) { <option [ngValue]="d.id" [attr.data-device-id]="d.id">{{ d.name }} ({{ d.role === 'kds' ? 'kitchen screen' : 'POS' }})</option> }</select>
+                @for (d of relayDevices(); track d.id) { <option [ngValue]="d.id" [attr.data-device-id]="d.id">{{ d.name }} ({{ relayRole(d.role) }})</option> }</select>
               @if (!relayDevices().length) { <div class="form-text text-warning">No active POS terminal or kitchen screen at this location. Register one under Devices first.</div> }</div>
             <div class="col-12"><label class="form-label" for="pcs">Printer language</label>
               <select id="pcs" class="form-select" name="cs" [(ngModel)]="printerForm.command_set">
@@ -217,7 +217,7 @@ const SKIP = 'none';
         <form id="rf" class="row g-3" (ngSubmit)="saveRelay()">
           <div class="col-12"><label class="form-label" for="rd">Plugged into / paired with</label>
             <select id="rd" class="form-select" name="relay" [(ngModel)]="relayEdit.relay_device_id">
-              @for (d of relayDevices(); track d.id) { <option [ngValue]="d.id">{{ d.name }} ({{ d.role === 'kds' ? 'kitchen screen' : 'POS' }})</option> }</select></div>
+              @for (d of relayDevices(); track d.id) { <option [ngValue]="d.id">{{ d.name }} ({{ relayRole(d.role) }})</option> }</select></div>
           <div class="col-12"><label class="form-label" for="rcs">Printer language</label>
             <select id="rcs" class="form-select" name="cs" [(ngModel)]="relayEdit.command_set">
               <option value="escpos">ESC/POS (Epson and most other brands)</option><option value="starprnt">StarPRNT (Star printers)</option></select></div>
@@ -304,7 +304,8 @@ export class KitchenPage {
   relayEdit: { printer: KitchenPrinter; relay_device_id: string | null; command_set: PrinterCommandSet } | null = null;
   devices = signal<Device[]>([]);
   /** Terminals that can drive a USB / Bluetooth printer: active POS terminals and kitchen screens at this location. */
-  relayDevices = computed(() => this.devices().filter((d) => d.status === 'active' && (d.role === 'pos' || d.role === 'kds')));
+  relayDevices = computed(() => this.devices().filter((d) => d.status === 'active' && d.role !== 'display'));
+  relayRole(r: string) { return ({ kds: 'kitchen screen', expo: 'expo screen', takeout: 'takeout screen' } as Record<string, string>)[r] ?? 'POS'; }
 
   activeStations = computed(() => this.stations().filter((s) => s.is_active));
   defaultName = computed(() => this.stations().find((s) => s.is_default)?.name ?? 'Kitchen');

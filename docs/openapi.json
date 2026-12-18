@@ -5997,13 +5997,74 @@
     }
    }
   },
+  "/api/v1/kds/takeout": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Takeout",
+    "description": "Takeout screen: pickup and delivery orders (counter takeout, online pickup, delivery) with all their station\ntickets, plus scheduled orders that have not gone to the kitchen yet.",
+    "operationId": "kds_takeout_api_v1_kds_takeout_get",
+    "parameters": [
+     {
+      "name": "view",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^(active|done)$",
+       "default": "active",
+       "title": "View"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TakeoutBoardOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/kds/orders/{order_id}/picked-up": {
    "post": {
     "tags": [
      "kitchen"
     ],
     "summary": "Kds Picked Up",
-    "description": "Expo hands the order over (collected, or served to the table).",
+    "description": "Expo or the takeout screen hands the order over (collected, given to the driver, or served to the table).",
     "operationId": "kds_picked_up_api_v1_kds_orders__order_id__picked_up_post",
     "parameters": [
      {
@@ -12410,7 +12471,8 @@
      "pos",
      "kds",
      "display",
-     "expo"
+     "expo",
+     "takeout"
     ],
     "title": "DeviceRole"
    },
@@ -21337,6 +21399,250 @@
     ],
     "title": "TableStatusOut"
    },
+   "TakeoutBoardOut": {
+    "properties": {
+     "orders": {
+      "items": {
+       "$ref": "#/components/schemas/TakeoutOrderOut"
+      },
+      "type": "array",
+      "title": "Orders"
+     },
+     "upcoming": {
+      "items": {
+       "$ref": "#/components/schemas/UpcomingOrderOut"
+      },
+      "type": "array",
+      "title": "Upcoming"
+     }
+    },
+    "type": "object",
+    "required": [
+     "orders",
+     "upcoming"
+    ],
+    "title": "TakeoutBoardOut"
+   },
+   "TakeoutDeliveryOut": {
+    "properties": {
+     "provider": {
+      "$ref": "#/components/schemas/DeliveryProviderCode"
+     },
+     "status": {
+      "$ref": "#/components/schemas/DeliveryStatus"
+     },
+     "courier_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Courier Name"
+     },
+     "pickup_eta": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pickup Eta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "provider",
+     "status",
+     "courier_name",
+     "pickup_eta"
+    ],
+    "title": "TakeoutDeliveryOut"
+   },
+   "TakeoutOrderOut": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "channel": {
+      "$ref": "#/components/schemas/OrderChannel"
+     },
+     "table_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table Label"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "server_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server Name"
+     },
+     "order_notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Notes"
+     },
+     "is_rush": {
+      "type": "boolean",
+      "title": "Is Rush"
+     },
+     "fulfillment_status": {
+      "$ref": "#/components/schemas/FulfillmentStatus"
+     },
+     "first_fired_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "First Fired At"
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
+     },
+     "picked_up_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Picked Up At"
+     },
+     "tickets": {
+      "items": {
+       "$ref": "#/components/schemas/TicketOut"
+      },
+      "type": "array",
+      "title": "Tickets"
+     },
+     "lane": {
+      "type": "string",
+      "title": "Lane"
+     },
+     "fulfillment_type": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FulfillmentType"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "scheduled_for": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduled For"
+     },
+     "promised_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promised At"
+     },
+     "balance_due_cents": {
+      "type": "integer",
+      "title": "Balance Due Cents"
+     },
+     "delivery": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TakeoutDeliveryOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_id",
+     "order_number",
+     "channel",
+     "table_label",
+     "customer_name",
+     "server_name",
+     "order_notes",
+     "is_rush",
+     "fulfillment_status",
+     "first_fired_at",
+     "ready_at",
+     "picked_up_at",
+     "tickets",
+     "lane",
+     "fulfillment_type",
+     "scheduled_for",
+     "promised_at",
+     "balance_due_cents",
+     "delivery"
+    ],
+    "title": "TakeoutOrderOut",
+    "description": "One order on the takeout screen: the expo card plus what the packer needs (when it is due, how it leaves,\nwhether money is still owed)."
+   },
    "TaxCategoryIn": {
     "properties": {
      "code": {
@@ -22859,6 +23165,74 @@
     },
     "type": "object",
     "title": "TransferIn"
+   },
+   "UpcomingOrderOut": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "lane": {
+      "type": "string",
+      "title": "Lane"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "fire_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fire At"
+     },
+     "promised_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promised At"
+     },
+     "item_count": {
+      "type": "integer",
+      "title": "Item Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_id",
+     "order_number",
+     "lane",
+     "customer_name",
+     "fire_at",
+     "promised_at",
+     "item_count"
+    ],
+    "title": "UpcomingOrderOut",
+    "description": "An accepted scheduled order that has not gone to the kitchen yet."
    },
    "ValidationError": {
     "properties": {
