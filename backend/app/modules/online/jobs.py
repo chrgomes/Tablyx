@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 def run_once() -> dict[str, int]:
     totals = {"fired": 0, "expired": 0, "deliveries": 0, "messages": 0}
     with SessionLocal() as db:
-        tenants = [r[0] for r in db.execute(text("SELECT tenant_id FROM online_due_tenants()"))]
+        tenants = [r[0] for r in db.execute(text("SELECT * FROM online_due_tenants()"))]
         db.rollback()
     for tid in tenants:
         for key, fn in (("fired", lifecycle.release_due), ("expired", lifecycle.expire_unpaid),
