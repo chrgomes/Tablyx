@@ -36,9 +36,9 @@ from app.modules.kitchen import service as ks
 from app.modules.kitchen.cloudprint import finish, next_job
 from app.modules.kitchen.realtime import TOPICS, hub, notify
 from app.modules.kitchen.schemas import (
-    BoardEntry, BoardOut, KdsConfigOut, KitchenSettingsIn, KitchenSettingsOut, PerformanceOut, PerfRow, PrinterIn,
-    PrinterOut, PrinterPatch, PrinterSetupOut, PrintJobOut, PriorityIn, ReadyOrderOut, RelayJobOut, RelayPrinterOut,
-    RelayResultIn, RelayStatusIn, RouteOut, RoutesIn, StationIn, StationOut, StationPatch, TicketOut,
+    BoardEntry, BoardOut, ExpoOrderOut, KdsConfigOut, KitchenSettingsIn, KitchenSettingsOut, PerformanceOut, PerfRow,
+    PrinterIn, PrinterOut, PrinterPatch, PrinterSetupOut, PrintJobOut, PriorityIn, ReadyOrderOut, RelayJobOut,
+    RelayPrinterOut, RelayResultIn, RelayStatusIn, RouteOut, RoutesIn, StationIn, StationOut, StationPatch, TicketOut,
 )
 from app.modules.orders import service as order_svc
 
@@ -183,6 +183,60 @@ def kds_priority(ticket_id: uuid.UUID, body: PriorityIn, ctx: Ctx = Depends(kds_
 @router.post("/kds/tickets/{ticket_id}/reprint", status_code=204)
 def kds_reprint(ticket_id: uuid.UUID, ctx: Ctx = Depends(kds_ctx)):
     _ticket_action(ctx, ticket_id, "reprinted", ks.reprint)
+
+
+# ---------- expo: the whole order across stations ----------
+def _expo_out(order: Order, tickets: list[KitchenTicket]) -> ExpoOrderOut:
+    last = tickets[-1]
+    return ExpoOrderOut(
+        order_id=order.id, order_number=order.order_number, channel=order.channel, table_label=last.table_label,
+        customer_name=order.customer_name, server_name=last.server_name, order_notes=order.notes,
+        is_rush=order.is_rush, fulfillment_status=order.fulfillment_status,
+        first_fired_at=min(t.fired_at for t in tickets), ready_at=order.ready_at, picked_up_at=order.picked_up_at,
+        tickets=[TicketOut.model_validate(t) for t in tickets])
+
+
+@router.get("/kds/expo", response_model=list[ExpoOrderOut])
+def kds_expo(view: str = Query(default="active", pattern="^(active|done)$"), ctx: Ctx = Depends(kds_ctx)):
+    """Expo screen: every order in the kitchen or waiting to go out, with all of its station tickets."""
+    out = [_expo_out(o, ts) for o, ts in ks.expo_orders(ctx.db, ctx.principal.location_id, view)]
+    ctx.db.commit()  # last_seen_at
+    return out
+
+
+def _expo_order(ctx: Ctx, order_id: uuid.UUID) -> Order:
+    order = ctx.db.scalar(select(Order).where(Order.id == order_id).with_for_update()
+                          .execution_options(populate_existing=True))
+    if order is None or order.location_id != ctx.principal.location_id:
+        raise NotFound("Order not found")
+    if order.status == OrderStatus.VOIDED:
+        raise Conflict("Order is voided", code="order_not_editable")
+    return order
+
+
+@router.post("/kds/orders/{order_id}/picked-up", status_code=204)
+def kds_picked_up(order_id: uuid.UUID, ctx: Ctx = Depends(kds_ctx)):
+    """Expo hands the order over (collected, or served to the table)."""
+    order = _expo_order(ctx, order_id)
+    ks.mark_picked_up(ctx.db, order)
+    audit(ctx, "order.picked_up", entity_type="order", entity_id=order.id, data={"by": "expo"})
+    ctx.db.commit()
+
+
+@router.post("/kds/orders/{order_id}/undo-pickup", status_code=204)
+def kds_undo_pickup(order_id: uuid.UUID, ctx: Ctx = Depends(kds_ctx)):
+    order = _expo_order(ctx, order_id)
+    ks.undo_pickup(ctx.db, order)
+    audit(ctx, "order.pickup_undone", entity_type="order", entity_id=order.id, data={"by": "expo"})
+    ctx.db.commit()
+
+
+@router.post("/kds/orders/{order_id}/rush", status_code=204)
+def kds_rush(order_id: uuid.UUID, body: PriorityIn, ctx: Ctx = Depends(kds_ctx)):
+    order = _expo_order(ctx, order_id)
+    ks.set_rush(ctx.db, order, body.priority)
+    audit(ctx, "order.rush", entity_type="order", entity_id=order.id, data={"rush": body.priority, "by": "expo"})
+    ctx.db.commit()
 
 
 # ---------- "Now ready" board ----------

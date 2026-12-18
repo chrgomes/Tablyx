@@ -519,3 +519,53 @@ def test_escpos_rendering():
     assert "Crème brûlée".encode("cp1252") in esc
     star = printing.to_starprnt(doc, 58)
     assert b"\x1b\x1da\x01\x1bi\x01\x01\x1bEGRILL\n" in star and b"-" * 32 + b"\n" in star
+
+
+def test_expo_shows_whole_orders_and_hands_them_over(kitchen):
+    k, m = kitchen, kitchen["m"]
+    first = fire(k["term"], m)  # Grill + Beverage
+    second = fire(k["term"], m, coffee(m), rush=True, name="Ana Diaz")
+    expo = k["kds"].get("/kds/expo")
+    assert [o["order_number"] for o in expo] == [second["order_number"], first["order_number"]]  # rush first
+    o = expo[1]
+    assert o["fulfillment_status"] == "in_kitchen" and o["customer_name"] == "Lee Chan" and o["server_name"] == "Sam"
+    assert sorted(t["station_name"] for t in o["tickets"]) == ["Beverage", "Grill"]
+    # one station done: still on expo, its ticket shows done
+    grill = next(t for t in o["tickets"] if t["station_name"] == "Grill")
+    k["kds"].post(f"/kds/tickets/{grill['id']}/bump")
+    o = next(x for x in k["kds"].get("/kds/expo") if x["order_id"] == first["id"])
+    assert {t["station_name"]: t["status"] for t in o["tickets"]} == {"Grill": "done", "Beverage": "new"}
+    k["kds"].post(f"/kds/orders/{first['id']}/picked-up", status=409)  # not ready yet
+    bev = next(t for t in o["tickets"] if t["station_name"] == "Beverage")
+    k["kds"].post(f"/kds/tickets/{bev['id']}/bump")
+    o = next(x for x in k["kds"].get("/kds/expo") if x["order_id"] == first["id"])
+    assert o["fulfillment_status"] == "ready" and o["ready_at"]
+    # expo hands it over; it moves to the done list and off the POS ready list
+    k["kds"].post(f"/kds/orders/{first['id']}/picked-up", status=204)
+    assert first["id"] not in [x["order_id"] for x in k["kds"].get("/kds/expo")]
+    assert [x["order_id"] for x in k["kds"].get("/kds/expo?view=done")] == [first["id"]]
+    assert k["term"].get(f"/orders/{first['id']}")["fulfillment_status"] == "picked_up"
+    # undo a mistaken hand-off
+    k["kds"].post(f"/kds/orders/{first['id']}/undo-pickup", status=204)
+    assert k["term"].get(f"/orders/{first['id']}")["fulfillment_status"] == "ready"
+    k["kds"].post(f"/kds/orders/{first['id']}/undo-pickup", status=409)
+    # rush from expo flags every open ticket of the order
+    k["kds"].post(f"/kds/orders/{second['id']}/rush", {"priority": False}, status=204)
+    assert all(not t["priority"] for t in k["kds"].get("/kds/tickets") if t["order_id"] == second["id"])
+    assert k["kds"].get("/kds/expo")[-1]["order_id"] == second["id"]  # no longer first
+    # orders with nothing for the kitchen never show
+    fire(k["term"], m, {"product_id": m["beer"]["id"]})
+    assert len(k["kds"].get("/kds/expo")) == 2
+
+
+def test_expo_roles_and_isolation(kitchen):
+    k, m = kitchen, kitchen["m"]
+    order = fire(k["term"], m)
+    k["board"].get("/kds/expo", status=403)
+    k["board"].post(f"/kds/orders/{order['id']}/picked-up", status=403)
+    assert k["term"].client.get(f"{API}/kds/expo").status_code == 403
+    other = Tenant(new_client())
+    other_kds = Screen(other, "kds")
+    assert other_kds.get("/kds/expo") == []
+    other_kds.post(f"/kds/orders/{order['id']}/picked-up", status=404)
+    other_kds.post(f"/kds/orders/{order['id']}/rush", {"priority": True}, status=404)

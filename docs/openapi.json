@@ -5872,6 +5872,238 @@
     }
    }
   },
+  "/api/v1/kds/expo": {
+   "get": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Expo",
+    "description": "Expo screen: every order in the kitchen or waiting to go out, with all of its station tickets.",
+    "operationId": "kds_expo_api_v1_kds_expo_get",
+    "parameters": [
+     {
+      "name": "view",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^(active|done)$",
+       "default": "active",
+       "title": "View"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ExpoOrderOut"
+         },
+         "title": "Response Kds Expo Api V1 Kds Expo Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/orders/{order_id}/picked-up": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Picked Up",
+    "description": "Expo hands the order over (collected, or served to the table).",
+    "operationId": "kds_picked_up_api_v1_kds_orders__order_id__picked_up_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/orders/{order_id}/undo-pickup": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Undo Pickup",
+    "operationId": "kds_undo_pickup_api_v1_kds_orders__order_id__undo_pickup_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/kds/orders/{order_id}/rush": {
+   "post": {
+    "tags": [
+     "kitchen"
+    ],
+    "summary": "Kds Rush",
+    "operationId": "kds_rush_api_v1_kds_orders__order_id__rush_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     },
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PriorityIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/board": {
    "get": {
     "tags": [
@@ -8790,6 +9022,127 @@
     },
     "type": "object",
     "title": "EmployeePatch"
+   },
+   "ExpoOrderOut": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "channel": {
+      "$ref": "#/components/schemas/OrderChannel"
+     },
+     "table_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table Label"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "server_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server Name"
+     },
+     "order_notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Notes"
+     },
+     "is_rush": {
+      "type": "boolean",
+      "title": "Is Rush"
+     },
+     "fulfillment_status": {
+      "$ref": "#/components/schemas/FulfillmentStatus"
+     },
+     "first_fired_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "First Fired At"
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
+     },
+     "picked_up_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Picked Up At"
+     },
+     "tickets": {
+      "items": {
+       "$ref": "#/components/schemas/TicketOut"
+      },
+      "type": "array",
+      "title": "Tickets"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_id",
+     "order_number",
+     "channel",
+     "table_label",
+     "customer_name",
+     "server_name",
+     "order_notes",
+     "is_rush",
+     "fulfillment_status",
+     "first_fired_at",
+     "ready_at",
+     "picked_up_at",
+     "tickets"
+    ],
+    "title": "ExpoOrderOut",
+    "description": "One order on the expo screen, with every station's ticket for it."
    },
    "FulfillmentStatus": {
     "type": "string",

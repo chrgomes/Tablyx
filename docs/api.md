@@ -53,6 +53,7 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | | `POST /payments/reconcile?location_id=` | `payments.manage` |
 | Webhooks | `POST /webhooks/stripe` (Stripe-Signature verified) | Stripe |
 | Kitchen screens | `GET /kds/config` · `GET /kds/tickets?view=active\|done&station_id=` | kitchen display (device cookie) |
+| | `GET /kds/expo?view=active\|done` · `POST /kds/orders/{id}/picked-up` · `/undo-pickup` · `/rush` | kitchen display (expo) |
 | | `POST /kds/tickets/{id}/start` · `/bump` · `/recall` · `/priority` · `/reprint` · `/items/{item}/toggle` | kitchen display |
 | | `GET /board` (pickup board: preparing and ready order numbers) | pickup board or kitchen display |
 | | `GET /events` (Server-Sent Events: `kitchen`, `orders`) | any registered device |

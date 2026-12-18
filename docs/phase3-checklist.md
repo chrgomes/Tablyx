@@ -11,6 +11,7 @@ Decisions (confirmed with the product owner):
 | Spec item (section 9) | Status | Where |
 | --- | --- | --- |
 | Incoming orders, real-time updates | Done | Server-Sent Events (`GET /events`) over PostgreSQL LISTEN/NOTIFY; `/kds` |
+| Expo screen: the whole order across stations | Done | **Expo** tab on `/kds`: one card per order with each station's ticket and status, hand-off (Picked up / Served), rush, "Handed over" list with undo (`GET /kds/expo`) |
 | Kitchen ticket creation | Done | `POST /orders/{id}/send` creates one ticket per station (`kitchen/service.py: fire`) |
 | Stations: Grill, Fryer, Pantry, Beverage, Dessert, General preparation | Done | station kinds; admin **Kitchen & printers → Stations** |
 | Item routing | Done | product rule → category rule → default station; "not sent to kitchen" option; admin **Routing** |
@@ -71,8 +72,10 @@ or StarPRNT for Star). The server renders the bytes; the terminal's browser only
   print as `?`).
 
 ## Verification
-* `pytest`: 89 pass and 2 live Stripe tests are skipped. 21 of them are kitchen tests: routing precedence;
-  the full KDS flow (start, item ready, bump, ready board, names setting, recall, pickup, re-fire); rush
+* `pytest`: 91 pass and 2 live Stripe tests are skipped. 23 of them are kitchen tests: routing precedence;
+  the full KDS flow (start, item ready, bump, ready board, names setting, recall, pickup, re-fire); the expo
+  view (whole orders, rush first, station progress, hand-off only when ready, undo, rush from expo, device roles,
+  tenant isolation); rush
   ordering; voids; device roles; tenant isolation for tickets and printers; station admin rules; Star
   CloudPRNT (poll, fetch, confirm, failure retry, reprint, secret rotation, 58 mm width, old firmware
   without tokens, stale claims); Epson Server Direct Print (GetRequest, SetResponse, and an XML entity bomb
@@ -83,8 +86,9 @@ or StarPRNT for Star). The server renders the bytes; the terminal's browser only
   kitchen display through PostgreSQL NOTIFY.
 * `e2e/smoke.mjs` runs three browsers (POS, kitchen display, pickup board). It checks the Kitchen admin
   pages and printer set-up, routing on the KDS (burger to Grill, coffee to Bar, lager not sent), a rush
-  takeout order, item ticking, bump, recall and re-bump, the order appearing as ready on the board and the
-  POS, the pickup, and the Kitchen performance page.
+  takeout order, the expo view of it (both stations, hand-off locked until ready), item ticking, bump, recall
+  and re-bump, the order appearing as ready on the board and the POS, the pickup and the expo "Handed over"
+  list, a USB/Bluetooth printer attached to the kitchen display, and the Kitchen performance page.
 
 ## Known limits and next steps
 * **No physical printer was tested.** The protocols follow Star's and Epson's published specifications

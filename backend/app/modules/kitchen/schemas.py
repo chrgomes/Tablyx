@@ -5,8 +5,8 @@ from pydantic import Field, model_validator
 
 from app.core.schemas import Schema, Stamped
 from app.models.enums import (
-    OrderChannel, PrinterCommandSet, PrinterProtocol, PrintJobKind, PrintJobStatus, StationKind, TicketItemStatus,
-    TicketStatus,
+    FulfillmentStatus, OrderChannel, PrinterCommandSet, PrinterProtocol, PrintJobKind, PrintJobStatus, StationKind,
+    TicketItemStatus, TicketStatus,
 )
 
 HexColor = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
@@ -120,6 +120,23 @@ class TicketOut(Schema):
 
 class PriorityIn(Schema):
     priority: bool
+
+
+class ExpoOrderOut(Schema):
+    """One order on the expo screen, with every station's ticket for it."""
+    order_id: uuid.UUID
+    order_number: int
+    channel: OrderChannel
+    table_label: str | None
+    customer_name: str | None
+    server_name: str | None
+    order_notes: str | None
+    is_rush: bool
+    fulfillment_status: FulfillmentStatus
+    first_fired_at: datetime
+    ready_at: datetime | None
+    picked_up_at: datetime | None
+    tickets: list[TicketOut]
 
 
 class KdsConfigOut(Schema):

@@ -209,6 +209,12 @@ export interface KitchenTicket {
   status: TicketStatus; priority: boolean; fired_at: string; started_at: string | null; done_at: string | null; voided_at: string | null;
   recall_count: number; items: TicketItem[];
 }
+/** One order on the expo screen with every station's ticket for it. */
+export interface ExpoOrder {
+  order_id: Uuid; order_number: number; channel: OrderChannel; table_label: string | null; customer_name: string | null;
+  server_name: string | null; order_notes: string | null; is_rush: boolean; fulfillment_status: FulfillmentStatus;
+  first_fired_at: string; ready_at: string | null; picked_up_at: string | null; tickets: KitchenTicket[];
+}
 export interface KdsConfig {
   device_id: Uuid; device_name: string; location_id: Uuid; location_name: string; timezone: string;
   stations: KitchenStation[]; settings: KitchenSettings; server_time: string;

@@ -5,16 +5,19 @@ import { Api, ApiError, toApiError } from '../core/api';
 import { LiveEvents } from '../core/live-events';
 import { CHANNEL_LABEL, KdsConfig, KitchenTicket, TicketItem, minutesSeconds } from '../core/models';
 import { PrinterRelayButton } from '../shared/printer-relay';
+import { ExpoBoard } from './expo-board';
 import { Toasts } from '../shared/toast';
 import { PrintRelay } from '../core/print-relay';
 
 type View = 'active' | 'done';
+/** Station filter value for the expo view (whole orders). */
+const EXPO = 'expo';
 
 /** Kitchen display. Runs unattended on a screen registered as a "Kitchen display" device: the device
  *  cookie is its credential, no staff PIN. Updates arrive over Server-Sent Events. */
 @Component({
   selector: 'app-kds',
-  imports: [RouterLink, DatePipe, PrinterRelayButton],
+  imports: [RouterLink, DatePipe, PrinterRelayButton, ExpoBoard],
   template: `
     @if (state() === 'loading') {
       <div class="vh-100 d-flex align-items-center justify-content-center bg-dark"><span class="spinner-border text-light"></span></div>
@@ -41,6 +44,8 @@ type View = 'active' | 'done';
         <header class="d-flex align-items-center gap-2 px-2 py-1 border-bottom border-secondary flex-nowrap">
           <span class="fw-semibold text-truncate me-2">{{ cfg()!.location_name }} <span class="text-secondary">· {{ cfg()!.device_name }}</span></span>
           <div class="stations d-flex gap-1 overflow-auto me-auto">
+            <button class="btn btn-sm text-nowrap" [class]="station() === EXPO ? 'btn-warning' : 'btn-outline-warning'" (click)="pickStation(EXPO)"
+                    data-test="expo-tab" title="Expo: whole orders across all stations"><i class="bi bi-grid-3x3-gap me-1"></i>Expo</button>
             <button class="btn btn-sm" [class]="station() === null ? 'btn-light' : 'btn-outline-light'" (click)="pickStation(null)">
               All <span class="badge text-bg-secondary ms-1">{{ countFor(null) }}</span></button>
             @for (s of cfg()!.stations; track s.id) {
@@ -51,7 +56,7 @@ type View = 'active' | 'done';
           <div class="btn-group btn-group-sm">
             <button class="btn" [class]="view() === 'active' ? 'btn-light' : 'btn-outline-light'" (click)="setView('active')">Open</button>
             <button class="btn" [class]="view() === 'done' ? 'btn-light' : 'btn-outline-light'" (click)="setView('done')" data-test="recall-view">
-              <i class="bi bi-arrow-counterclockwise me-1"></i>Recall</button>
+              <i class="bi bi-arrow-counterclockwise me-1"></i>{{ station() === EXPO ? 'Handed over' : 'Recall' }}</button>
           </div>
           @if (late() > 0) { <span class="badge text-bg-danger fs-6" data-test="late-count"><i class="bi bi-alarm me-1"></i>{{ late() }} late</span> }
           <span class="fs-5 font-monospace ms-1">{{ now() | date: 'HH:mm' }}</span>
@@ -60,6 +65,9 @@ type View = 'active' | 'done';
         </header>
 
         <main class="flex-grow-1 overflow-auto p-2">
+          @if (station() === EXPO) {
+            <app-expo-board [cfg]="cfg()!" [now]="now() + skew" [view]="view()" />
+          } @else {
           <div class="board">
             @for (t of shown(); track t.id) {
               <article class="ticket card" [class]="'age-' + age(t)" [class.rush]="t.priority" [class.fresh]="fresh().has(t.id)" data-test="ticket">
@@ -109,6 +117,7 @@ type View = 'active' | 'done';
               <div class="text-secondary text-center p-5 w-100 fs-4">{{ view() === 'active' ? 'No open tickets' : 'Nothing completed in the last 12 hours' }}</div>
             }
           </div>
+          }
         </main>
         @if (!armed()) {
           <button class="arm btn btn-primary btn-lg shadow" (click)="arm()"><i class="bi bi-volume-up me-2"></i>Tap to start (enables sound)</button>
@@ -151,7 +160,8 @@ export class KdsPage implements OnInit, OnDestroy {
   now = signal(Date.now());
   fresh = signal<Set<string>>(new Set());
   armed = signal(false);
-  private skew = 0; // server clock minus local clock, ms
+  readonly EXPO = EXPO;
+  skew = 0; // server clock minus local clock, ms
   private seen = new Set<string>();
   private first = true;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -160,7 +170,7 @@ export class KdsPage implements OnInit, OnDestroy {
 
   shown = computed(() => {
     const st = this.station();
-    return this.tickets().filter((t) => st === null || t.station_id === st);
+    return this.tickets().filter((t) => st === null || st === EXPO || t.station_id === st);
   });
   late = computed(() => this.view() === 'active' ? this.shown().filter((t) => this.age(t) === 'late').length : 0);
 
@@ -174,7 +184,7 @@ export class KdsPage implements OnInit, OnDestroy {
     try {
       const cfg = await this.api.get<KdsConfig>('/kds/config');
       this.skew = new Date(cfg.server_time).getTime() - Date.now();
-      if (this.station() && !cfg.stations.some((s) => s.id === this.station())) this.station.set(null);
+      if (this.station() && this.station() !== EXPO && !cfg.stations.some((s) => s.id === this.station())) this.station.set(null);
       this.cfg.set(cfg);
       await this.load();
       if (this.state() !== 'ready') {

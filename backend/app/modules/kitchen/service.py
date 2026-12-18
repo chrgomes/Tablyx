@@ -230,6 +230,39 @@ def mark_picked_up(db: Session, order: Order) -> None:
     notify(db, order.location_id, "orders")
 
 
+def undo_pickup(db: Session, order: Order) -> None:
+    """A hand-off tapped by mistake: the order is ready again."""
+    if order.fulfillment_status != FulfillmentStatus.PICKED_UP or order.picked_up_at is None:
+        raise Conflict("Order was not handed over", code="not_picked_up")
+    order.picked_up_at = None
+    db.flush()
+    _sync_order(db, order)
+
+
+def expo_orders(db: Session, location_id: uuid.UUID, view: str) -> list[tuple[Order, list[KitchenTicket]]]:
+    """Orders for the expo screen with all their tickets. ``active``: in the kitchen or ready and not yet
+    handed over (rush first, then oldest). ``done``: handed over in the last 12 hours, newest first."""
+    since = utcnow() - timedelta(hours=12)
+    q = select(Order).where(Order.location_id == location_id, Order.opened_at >= since)
+    if view == "active":
+        q = q.where(Order.fulfillment_status.in_((FulfillmentStatus.IN_KITCHEN, FulfillmentStatus.READY)))
+    else:
+        q = (q.where(Order.fulfillment_status == FulfillmentStatus.PICKED_UP, Order.picked_up_at >= since)
+             .order_by(Order.picked_up_at.desc()).limit(30))
+    orders = list(db.scalars(q))
+    if not orders:
+        return []
+    by_order: dict[uuid.UUID, list[KitchenTicket]] = defaultdict(list)
+    for t in db.scalars(select(KitchenTicket).where(KitchenTicket.order_id.in_([o.id for o in orders]),
+                                                    KitchenTicket.status != TicketStatus.VOIDED)
+                        .order_by(KitchenTicket.fire_number, KitchenTicket.station_name)):
+        by_order[t.order_id].append(t)
+    rows = [(o, by_order[o.id]) for o in orders if by_order[o.id]]
+    if view == "active":
+        rows.sort(key=lambda r: (not r[0].is_rush, min(t.fired_at for t in r[1])))
+    return rows
+
+
 def set_rush(db: Session, order: Order, rush: bool) -> None:
     order.is_rush = rush
     for t in db.scalars(select(KitchenTicket).where(KitchenTicket.order_id == order.id,

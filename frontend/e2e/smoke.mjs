@@ -38,7 +38,7 @@ async function screen(roleLabel, name, path) {
 const shotOf = async (p, name) => { if (!shots) return; await p.waitForTimeout(500); await p.screenshot({ path: `${shots}/${name}.png` }); };
 const ticketFor = (p, num) => p.locator('[data-test=ticket]').filter({ has: p.locator('.card-header .fs-4.fw-bold', { hasText: new RegExp(`^#${num}\\b`) }) });
 process.on('uncaughtException', async (e) => {
-  console.error('FAILED:', e.message.split('\n')[0]);
+  console.error('FAILED:', e.message.split('\n').slice(0, 3).join(' | '));
   if (shots) await page.screenshot({ path: `${shots}/failure.png` }).catch(() => undefined);
   await browser.close();
   process.exit(1);
@@ -251,6 +251,16 @@ await board.locator('[data-test=preparing]').getByText(toGo, { exact: true }).wa
 await shotOf(kds, '10a-kds');
 await shotOf(board, '10b-board-preparing');
 
+step(`expo: #${toGo} as one order across Fryer and Pastry`);
+const expoFor = (num) => kds.locator('[data-test=expo-order]').filter({ has: kds.locator('.card-header .fs-4.fw-bold', { hasText: new RegExp(`^#${num}\\b`) }) });
+await kds.locator('[data-test=expo-tab]').click();
+await expoFor(toGo).getByText('RUSH').waitFor();
+if ((await expoFor(toGo).locator('[data-test=expo-station]').count()) !== 2) throw new Error('expo should show both stations');
+await expoFor(toGo).getByText('0/2 stations', { exact: false }).waitFor();
+if (!(await expoFor(toGo).locator('[data-test=expo-handover]').isDisabled())) throw new Error('hand-over must wait until ready');
+await shotOf(kds, '10a2-kds-expo');
+await kds.getByRole('button', { name: /^All/ }).click();
+
 step('cook ticks the fish, bumps both tickets; recall one and bump again');
 await ticketFor(kds, toGo).locator('li', { hasText: 'Fish & Chips' }).click();
 await ticketFor(kds, toGo).locator('li.ready', { hasText: 'Fish & Chips' }).waitFor();
@@ -274,6 +284,13 @@ step('customer collects it: picked up, gone from the board');
 await page.locator('[data-test=picked-up]').click();
 await page.locator('[data-test=kitchen-status]', { hasText: 'Picked up' }).waitFor();
 await board.locator('[data-test=ready]').getByText(toGo, { exact: true }).waitFor({ state: 'detached' });
+
+step(`expo: #${toGo} is in the "Handed over" list`);
+await kds.locator('[data-test=expo-tab]').click();
+await kds.locator('[data-test=recall-view]').click();
+await expoFor(toGo).locator('[data-test=expo-undo]').waitFor();
+await kds.getByRole('button', { name: /^Open/ }).click();
+await kds.getByRole('button', { name: /^All/ }).click();
 
 step('lock terminal');
 await page.getByRole('button', { name: /Lock/ }).click();
