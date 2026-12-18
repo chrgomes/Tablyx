@@ -221,6 +221,10 @@ def _sync_order(db: Session, order: Order) -> None:
     order.fulfillment_status, order.ready_at = status, ready_at
     if status != before:
         notify(db, order.location_id, "orders")
+        if order.online_state is not None:
+            from app.modules.online.lifecycle import kitchen_changed  # customer messages ("ready for pickup")
+
+            kitchen_changed(db, order, before)
 
 
 def mark_picked_up(db: Session, order: Order) -> None:
@@ -229,6 +233,10 @@ def mark_picked_up(db: Session, order: Order) -> None:
     order.picked_up_at = utcnow()
     order.fulfillment_status = FulfillmentStatus.PICKED_UP
     notify(db, order.location_id, "orders")
+    if order.online_state is not None:
+        from app.modules.online.lifecycle import handed_over
+
+        handed_over(db, order)
 
 
 def undo_pickup(db: Session, order: Order) -> None:

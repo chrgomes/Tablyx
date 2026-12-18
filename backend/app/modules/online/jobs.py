@@ -1,0 +1,48 @@
+"""Background work for online ordering, run in the API process: send scheduled orders to the kitchen,
+cancel unpaid ones whose payment window lapsed, request and follow couriers, and send customer messages.
+Each tenant with due work is found through one narrow database function, then handled under its own
+row-level security like a request. Safe with several API processes: rows are claimed with SKIP LOCKED."""
+import asyncio
+import logging
+
+from sqlalchemy import text
+
+from app.core.config import get_settings
+from app.core.db import SessionLocal, set_tenant
+from app.modules.online import deliveries, lifecycle, notify
+
+log = logging.getLogger(__name__)
+
+
+def run_once() -> dict[str, int]:
+    totals = {"fired": 0, "expired": 0, "deliveries": 0, "messages": 0}
+    with SessionLocal() as db:
+        tenants = [r[0] for r in db.execute(text("SELECT tenant_id FROM online_due_tenants()"))]
+        db.rollback()
+    for tid in tenants:
+        for key, fn in (("fired", lifecycle.release_due), ("expired", lifecycle.expire_unpaid),
+                        ("deliveries", deliveries.due), ("messages", notify.send_due)):
+            with SessionLocal() as db:
+                set_tenant(db, tid)
+                try:
+                    totals[key] += fn(db)
+                    db.commit()
+                except Exception:  # noqa: BLE001 - one tenant's failure must not stop the others
+                    db.rollback()
+                    log.exception("online job %s failed for tenant %s", key, tid)
+    return totals
+
+
+async def loop() -> None:
+    interval = max(5, get_settings().jobs_interval_seconds)
+    while True:
+        try:
+            await asyncio.to_thread(run_once)
+        except Exception:  # noqa: BLE001
+            log.exception("online jobs")
+        await asyncio.sleep(interval)
+
+
+def enabled() -> bool:
+    s = get_settings()
+    return s.jobs_enabled and s.environment != "test"

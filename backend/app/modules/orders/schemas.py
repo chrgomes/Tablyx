@@ -5,7 +5,10 @@ from decimal import Decimal
 from pydantic import Field, model_validator
 
 from app.core.schemas import Pin, Schema
-from app.models.enums import DiscountType, FulfillmentStatus, OrderChannel, OrderItemStatus, OrderStatus, PaymentStatus
+from app.models.enums import (
+    DiscountType, FulfillmentStatus, FulfillmentType, OnlineState, OrderChannel, OrderItemStatus, OrderStatus,
+    PaymentStatus,
+)
 
 
 class Approval(Schema):
@@ -156,6 +159,18 @@ class OrderOut(Schema):
     is_rush: bool = False
     ready_at: datetime | None = None
     picked_up_at: datetime | None = None
+    # Customer orders (online, phone, QR)
+    online_state: OnlineState | None = None
+    fulfillment_type: FulfillmentType | None = None
+    customer_email: str | None = None
+    payment_choice: str | None = None
+    scheduled_for: datetime | None = None
+    promised_at: datetime | None = None
+    fire_at: datetime | None = None
+    accepted_at: datetime | None = None
+    reject_reason: str | None = None
+    delivery_address: dict | None = None
+    delivery_fee_cents: int = 0
     opened_at: datetime
     closed_at: datetime | None
     voided_at: datetime | None
@@ -184,6 +199,10 @@ class OrderSummaryOut(Schema):
     fulfillment_status: FulfillmentStatus = FulfillmentStatus.NONE
     is_rush: bool = False
     ready_at: datetime | None = None
+    online_state: OnlineState | None = None
+    fulfillment_type: FulfillmentType | None = None
+    scheduled_for: datetime | None = None
+    promised_at: datetime | None = None
     opened_at: datetime
     closed_at: datetime | None
     updated_at: datetime

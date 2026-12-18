@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -16,6 +17,9 @@ from app.modules.kitchen.realtime import hub
 from app.modules.kitchen.router import router as kitchen_router
 from app.modules.locations.router import router as locations_router
 from app.modules.menu.router import router as menu_router
+from app.modules.online import jobs as online_jobs
+from app.modules.online.public import router as public_router
+from app.modules.online.router import router as online_router
 from app.modules.orders.router import router as orders_router
 from app.modules.payments.router import router as payments_router
 from app.modules.tables.router import router as tables_router
@@ -24,19 +28,22 @@ from app.modules.tenants.router import router as tenants_router
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):  # noqa: ANN201
+    task = asyncio.create_task(online_jobs.loop()) if online_jobs.enabled() else None
     yield
+    if task is not None:
+        task.cancel()
     await hub.stop()
 
 
 def create_app() -> FastAPI:
     s = get_settings()
     app = FastAPI(
-        title="Restaurant POS Platform API", version="0.3.0", lifespan=lifespan,
+        title="Restaurant POS Platform API", version="0.4.0", lifespan=lifespan,
         docs_url=f"{s.api_prefix}/docs" if s.environment != "production" else None,
         openapi_url=f"{s.api_prefix}/openapi.json",
     )
     app.add_middleware(CORSMiddleware, allow_origins=s.cors_origins, allow_credentials=True,
-                       allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])
+                       allow_methods=["*"], allow_headers=["Authorization", "Content-Type", "X-Table-Session"])
 
     @app.middleware("http")
     async def security_headers(request, call_next):  # noqa: ANN001
@@ -51,7 +58,8 @@ def create_app() -> FastAPI:
 
     install_error_handlers(app)
     for r in (auth_router, tenants_router, locations_router, employees_router, devices_router, menu_router,
-              tables_router, orders_router, payments_router, kitchen_router, cloudprint_router, audit_router):
+              tables_router, orders_router, payments_router, kitchen_router, cloudprint_router, audit_router,
+              online_router, public_router):
         app.include_router(r, prefix=s.api_prefix)
 
     @app.get(f"{s.api_prefix}/health", tags=["health"])

@@ -9,6 +9,10 @@ from app.models.menu import (
     CategoryProduct, Menu, MenuCategory, MenuLocation, Modifier, ModifierGroup, Product,
     ProductLocationOverride, ProductModifierGroup, ProductVariant,
 )
+from app.models.online import (
+    AssistanceRequest, Customer, Delivery, DeliveryIntegration, Notification, PromoCode, PromoRedemption, Storefront,
+    TableSession,
+)
 from app.models.orders import Order, OrderItem, OrderItemModifier, OrderTax
 from app.models.payments import (
     LocationPaymentSettings, MerchantAccount, Payment, PaymentEvent, Refund, TerminalReader, WebhookEvent,
@@ -17,6 +21,8 @@ from app.models.staff import Employee, EmployeeLocation, RefreshToken, Role
 from app.models.tenancy import Location, LocationCounter, Restaurant, TaxCategory, TaxRate, TaxRateCategory, Tenant
 
 __all__ = [
+    "AssistanceRequest", "Customer", "Delivery", "DeliveryIntegration", "Notification", "PromoCode",
+    "PromoRedemption", "Storefront", "TableSession",
     "AuditLog", "Base", "CategoryProduct", "Device", "DiningTable", "Employee", "EmployeeLocation", "FloorArea",
     "LocationPaymentSettings", "MerchantAccount", "Payment", "PaymentEvent", "Refund", "TerminalReader",
     "WebhookEvent", "KitchenPrinter", "KitchenRoute", "KitchenSettings", "KitchenStation", "KitchenTicket",

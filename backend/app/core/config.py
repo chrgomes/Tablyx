@@ -43,6 +43,31 @@ class Settings(BaseSettings):
     # How long a card payment may wait at the reader before it is cancelled.
     card_payment_timeout_seconds: int = 180
 
+    # Stripe publishable key (pk_test_... / pk_live_...) for card payments in the customer portal.
+    stripe_publishable_key: str | None = None
+    # How long an online order waits for its card payment before it is cancelled.
+    online_payment_minutes: int = 30
+
+    # Encrypts integration credentials stored in the database (courier services). A Fernet key:
+    # python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    data_encryption_key: str | None = None
+
+    # Customer messages (Phase 4). Each channel is off until configured; nothing is simulated.
+    twilio_account_sid: str | None = None
+    twilio_auth_token: str | None = None
+    twilio_from_number: str | None = None  # E.164, or use a messaging service
+    twilio_messaging_service_sid: str | None = None
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_starttls: bool = True
+    smtp_from: str | None = None  # e.g. "Orders <orders@example.com>"
+
+    # Background worker (scheduled orders, payment expiry, messages, courier follow-up).
+    jobs_enabled: bool = True
+    jobs_interval_seconds: int = 15
+
     login_max_failures: int = 5
     login_lockout_minutes: int = 15
 
@@ -54,9 +79,20 @@ class Settings(BaseSettings):
                 raise RuntimeError("A Stripe test-mode key cannot be used in production")
             if self.stripe_secret_key and not self.stripe_webhook_secret:
                 raise RuntimeError("POS_STRIPE_WEBHOOK_SECRET is required when Stripe is configured")
+            if self.stripe_publishable_key and self.stripe_publishable_key.startswith("pk_test_"):
+                raise RuntimeError("A Stripe test-mode publishable key cannot be used in production")
             if not self.cookie_secure:
                 raise RuntimeError("POS_COOKIE_SECURE must be true in production")
 
+
+    @property
+    def sms_configured(self) -> bool:
+        return bool(self.twilio_account_sid and self.twilio_auth_token
+                    and (self.twilio_from_number or self.twilio_messaging_service_sid))
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.smtp_host and self.smtp_from)
 
     @property
     def public_api_base(self) -> str:

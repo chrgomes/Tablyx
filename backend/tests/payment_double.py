@@ -94,6 +94,29 @@ class FakeStripe(PaymentProvider):
         self.intents[i.provider_ref] = self.idem[idempotency_key] = i
         return i
 
+    def create_online_intent(self, account, *, amount_cents, currency, application_fee_cents, description,
+                             receipt_email, idempotency_key, metadata):
+        self._maybe_fail("create_online_intent")
+        if idempotency_key in self.idem:
+            return self.idem[idempotency_key]
+        ref = _id("pi")
+        i = IntentResult(provider_ref=ref, status=IntentStatus.REQUIRES_PAYMENT_METHOD, amount_cents=amount_cents,
+                         amount_received_cents=0, currency=currency, livemode=False,
+                         application_fee_cents=application_fee_cents or None, client_secret=f"{ref}_secret_test")
+        self.intents[ref] = self.idem[idempotency_key] = i
+        return i
+
+    # test helper: the customer completes the Payment Element in their browser
+    def confirm_online(self, intent: str, *, card: str = "visa", wallet: str | None = None):
+        i = self.intents[intent]
+        if card == "declined":
+            self.intents[intent] = replace(i, failure_code="card_declined", failure_message="Your card was declined.")
+        else:
+            self.intents[intent] = replace(i, status=IntentStatus.SUCCEEDED, amount_received_cents=i.amount_cents,
+                                           card=CardDetails(brand=card, last4="4242", funding="credit", network=card,
+                                                            wallet=wallet))
+        return self.intents[intent]
+
     def process_on_reader(self, account, *, reader, intent, idempotency_key):
         self._maybe_fail("process")
         r = self.readers[reader]

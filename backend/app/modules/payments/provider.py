@@ -6,7 +6,8 @@ Rules every implementation follows:
 
 * No card data ever touches this system. Card-present payments are collected by certified
   hardware (Stripe Terminal smart readers now; Tap to Pay via native apps later). Browser NFC
-  APIs cannot accept payment cards and are not used.
+  APIs cannot accept payment cards and are not used. Online, the customer types their card into
+  Stripe's own Payment Element (an iframe served by Stripe); this system only sees the result.
 * A payment is only "succeeded" when the provider says so (API response or signed webhook).
   A client's report is never authoritative.
 * Every mutating provider call carries an idempotency key derived from our own record id.
@@ -62,6 +63,8 @@ class IntentResult:
     failure_message: str | None = None
     card: CardDetails | None = None
     application_fee_cents: int | None = None
+    # Online payments only: handed to the customer's browser (Stripe Payment Element). Never stored.
+    client_secret: str | None = None
 
 
 @dataclass(frozen=True)
@@ -154,6 +157,12 @@ class PaymentProvider(ABC):
     def create_card_present_intent(self, account: str, *, amount_cents: int, currency: str,
                                    application_fee_cents: int, description: str, idempotency_key: str,
                                    metadata: dict[str, str]) -> IntentResult: ...
+
+    # ---- online payments (customer portal: Payment Element, cards and wallets) ----
+    @abstractmethod
+    def create_online_intent(self, account: str, *, amount_cents: int, currency: str, application_fee_cents: int,
+                             description: str, receipt_email: str | None, idempotency_key: str,
+                             metadata: dict[str, str]) -> IntentResult: ...
 
     @abstractmethod
     def process_on_reader(self, account: str, *, reader: str, intent: str, idempotency_key: str) -> ReaderInfo: ...
