@@ -96,6 +96,7 @@ def main() -> None:
         call("POST", "/employees", json={"first_name": first, "role_id": roles[role], "pin": pin, "location_ids": [loc]})
     owner_id = call("GET", "/auth/me")["employee_id"]
     call("PUT", f"/employees/{owner_id}/pin", json={"pin": "0000"})
+    seed_phase6(call, loc, burger=mains[0], poutine=starters[0], fish=mains[3], tart=desserts[0])
 
     print(f"Owner sign-in : {args.email} / {args.password}  (POS PIN 0000)")
     for first, role, pin in staff:
@@ -118,6 +119,46 @@ def seed_kitchen(call, loc: str, category: dict[str, str], fryer: list[str], no_
     routes += [{"product_id": pid, "station_id": station["Fryer"]} for pid in fryer]
     routes += [{"product_id": pid, "station_id": None} for pid in no_kitchen]
     call("PUT", f"/locations/{loc}/kitchen-routes", json={"routes": routes})
+
+
+def seed_phase6(call, loc: str, *, burger: str, poutine: str, fish: str, tart: str) -> None:  # noqa: ANN001
+    """Inventory with recipes (stock drops when items are sent to the kitchen), a supplier, the stamp card and
+    staff settings (clock-in and a cash drawer required at the till)."""
+    sup = call("POST", "/inventory/suppliers", json={"name": "Lakeshore Foods", "contact_name": "Dana Roy",
+                                                      "email": "orders@lakeshore.example", "lead_days": 2})["id"]
+
+    def item(name, unit, cost, cat, on_hand, reorder, par, purchase_unit=None, per=1):
+        i = call("POST", "/inventory/items", json={"name": name, "unit": unit, "category": cat, "cost_cents": cost,
+                                                   "purchase_unit": purchase_unit, "units_per_purchase": per,
+                                                   "default_supplier_id": sup})["id"]
+        call("PUT", f"/inventory/items/{i}/levels/{loc}", json={"reorder_point": reorder, "par_level": par})
+        call("POST", "/inventory/receive", json={"location_id": loc, "item_id": i, "quantity": on_hand,
+                                                 "unit_cost_cents": cost, "reason": "Opening stock"})
+        return i
+
+    beef = item("Ground beef", "kg", 1400, "Meat", 12, 5, 20, "case (10 kg)", 10)
+    buns = item("Brioche buns", "each", 65, "Bakery", 60, 24, 96, "bag (12)", 12)
+    potatoes = item("Potatoes", "kg", 180, "Produce", 25, 10, 40, "sack (22.7 kg)", "22.7")
+    curds = item("Cheese curds", "kg", 1650, "Dairy", 4, 2, 8)
+    haddock = item("Haddock fillet", "kg", 2600, "Seafood", 5, 2, 8)
+    tarts = item("Butter tart shells", "each", 45, "Bakery", 30, 12, 48, "box (24)", 24)
+    call("PUT", f"/inventory/recipes/products/{burger}", json={"lines": [
+        {"item_id": beef, "quantity": 170, "unit": "g"}, {"item_id": buns, "quantity": 1, "unit": "each"},
+        {"item_id": potatoes, "quantity": 250, "unit": "g"}]})
+    call("PUT", f"/inventory/recipes/products/{poutine}", json={"lines": [
+        {"item_id": potatoes, "quantity": 300, "unit": "g"}, {"item_id": curds, "quantity": 100, "unit": "g"}]})
+    call("PUT", f"/inventory/recipes/products/{fish}", json={"lines": [
+        {"item_id": haddock, "quantity": 200, "unit": "g"}, {"item_id": potatoes, "quantity": 250, "unit": "g"}]})
+    call("PUT", f"/inventory/recipes/products/{tart}",
+         json={"lines": [{"item_id": tarts, "quantity": 1, "unit": "each"}]})
+
+    call("PUT", "/loyalty/program", json={
+        "enabled": True, "name": "Ember stamp card", "stamps_required": 8, "min_spend_cents": 1000,
+        "reward_type": "free_item", "reward_product_ids": [burger, tart], "reward_label": "free burger or butter tart",
+        "channels": ["pos", "online"]})
+    call("PUT", f"/locations/{loc}/staff-settings", json={
+        "require_clock_in": True, "require_cash_drawer": True, "default_float_cents": 20000, "tip_pooling": False,
+        "pay_period_days": 14, "pay_period_anchor": "2026-01-05", "max_shift_hours": 14})
 
 
 if __name__ == "__main__":

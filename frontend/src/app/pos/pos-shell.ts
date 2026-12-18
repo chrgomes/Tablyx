@@ -3,6 +3,10 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { Api, toApiError } from '../core/api';
 import { LiveEvents } from '../core/live-events';
 import { AssistanceRequest, CHANNEL_LABEL, OnlineOrder, ReadyOrder } from '../core/models';
+import { ClockStatus } from '../core/phase6';
+import { FormsModule } from '@angular/forms';
+import { Modal } from '../shared/modal';
+import { toCents } from '../shared/money';
 import { PosSession } from '../core/pos-session';
 import { PinPad } from '../shared/pin-pad';
 import { PrinterRelayButton } from '../shared/printer-relay';
@@ -12,7 +16,7 @@ import { PosStore } from './pos-store';
 
 @Component({
   selector: 'app-pos-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton, FormsModule, Modal],
   template: `
     @if (!session.deviceChecked()) {
       <div class="vh-100 d-flex align-items-center justify-content-center"><span class="spinner-border"></span></div>
@@ -61,6 +65,9 @@ import { PosStore } from './pos-store';
             <a class="btn btn-dark" routerLink="catering" routerLinkActive="active" data-test="nav-catering"><i class="bi bi-box2-heart"></i><span class="d-none d-md-inline ms-1">Catering</span></a>
             <a class="btn btn-dark" routerLink="online" routerLinkActive="active" data-test="nav-online"><i class="bi bi-globe"></i><span class="d-none d-md-inline ms-1">Online</span>
               @if (newOnline()) { <span class="badge text-bg-danger ms-1" data-test="online-count">{{ newOnline() }}</span> }</a>
+            @if (session.has('cash.drawer')) {
+              <a class="btn btn-dark" routerLink="drawer" routerLinkActive="active" data-test="nav-drawer"><i class="bi bi-safe"></i><span class="d-none d-lg-inline ms-1">Drawer</span></a>
+            }
           </div>
           @if (assist().length) {
             <div class="position-relative me-2">
@@ -95,10 +102,44 @@ import { PosStore } from './pos-store';
             </div>
           }
           <app-printer-relay class="me-2" [dark]="true" />
-          <span class="text-light small me-2 text-truncate"><i class="bi bi-person-circle me-1"></i>{{ session.me()!.display_name || session.me()!.first_name }}</span>
+          <div class="position-relative me-2">
+            @let c = clockStatus();
+            <button class="btn" [class]="!c?.clocked_in ? 'btn-outline-warning' : (c.on_break ? 'btn-info' : 'btn-outline-success')" (click)="clockMenu.set(!clockMenu())" data-test="clock-button">
+              <i class="bi bi-person-circle me-1"></i><span class="d-none d-sm-inline">{{ session.me()!.display_name || session.me()!.first_name }}</span>
+              <span class="small ms-1">@if (!c?.clocked_in) { · clocked out } @else if (c!.on_break) { · on break } @else { · {{ sinceIn() }} }</span></button>
+            @if (clockMenu()) {
+              <div class="ready-menu list-group shadow">
+                @if (!c?.clocked_in) {
+                  <button class="list-group-item list-group-item-action" (click)="punch('in')" data-test="clock-in"><i class="bi bi-play-circle me-2"></i>Clock in</button>
+                } @else {
+                  @if (c!.on_break) { <button class="list-group-item list-group-item-action" (click)="punch('break/end')" data-test="break-end"><i class="bi bi-cup-hot me-2"></i>End break</button> }
+                  @else { <button class="list-group-item list-group-item-action" (click)="punch('break/start')" data-test="break-start"><i class="bi bi-cup-hot me-2"></i>Start break</button> }
+                  <button class="list-group-item list-group-item-action" (click)="clockMenu.set(false); clockOut.set(true)" data-test="clock-out"><i class="bi bi-stop-circle me-2"></i>Clock out</button>
+                }
+                @if (c?.next_shift; as n) { <div class="list-group-item small text-secondary">Next shift {{ shiftLabel(n.starts_at, n.ends_at) }}</div> }
+              </div>
+            }
+          </div>
           <button class="btn btn-outline-light" (click)="lock()" aria-label="Lock"><i class="bi bi-lock"></i><span class="d-none d-md-inline ms-1">Lock</span></button>
         </nav>
+        @if (clockStatus()?.required && !clockStatus()!.clocked_in) {
+          <div class="alert alert-warning rounded-0 m-0 py-2 d-flex align-items-center" data-test="clock-banner">
+            <i class="bi bi-clock me-2"></i><span class="me-auto">Clock in to take orders and payments.</span>
+            <button class="btn btn-sm btn-warning" (click)="punch('in')">Clock in</button></div>
+        } @else if (clockStatus()?.required && clockStatus()!.on_break) {
+          <div class="alert alert-info rounded-0 m-0 py-2 d-flex align-items-center"><i class="bi bi-cup-hot me-2"></i><span class="me-auto">You are on a break.</span>
+            <button class="btn btn-sm btn-info" (click)="punch('break/end')">End break</button></div>
+        }
         <div class="flex-grow-1 overflow-hidden"><router-outlet /></div>
+        @if (clockOut()) {
+          <app-modal title="Clock out" size="sm" (closed)="clockOut.set(false)">
+            <label class="form-label" for="dct">Cash tips you are taking home ($)</label>
+            <input id="dct" class="form-control form-control-lg" type="number" min="0" step="0.01" [(ngModel)]="declaredTips" data-test="declared-tips">
+            <p class="small text-secondary mt-2 mb-0">Card tips are already recorded. Declared cash tips go on your timesheet for payroll.</p>
+            <div footer><button class="btn btn-secondary" (click)="clockOut.set(false)">Cancel</button>
+              <button class="btn btn-danger" (click)="doClockOut()" data-test="clock-out-confirm">Clock out</button></div>
+          </app-modal>
+        }
       </div>
     }`,
   styles: `:host { display: block; user-select: none; -webkit-user-select: none; } .pos .btn { min-height: 44px; }
@@ -122,6 +163,10 @@ export class PosShell implements OnInit {
   busy = signal(false);
   pinError = signal<string | null>(null);
   offline = signal(false);
+  clockStatus = signal<ClockStatus | null>(null);
+  clockMenu = signal(false);
+  clockOut = signal(false);
+  declaredTips = 0;
   clock = signal(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
 
   async ngOnInit() {
@@ -180,6 +225,7 @@ export class PosShell implements OnInit {
       this.loadReady();
       this.loadOnline();
       this.loadAssist();
+      this.loadClock();
       await this.store.refreshMenu().catch((e) => this.toasts.error(e));
       if (this.router.url === '/pos' || this.router.url === '/pos/') this.router.navigateByUrl('/pos/floor');
     } catch (e) {
@@ -191,7 +237,40 @@ export class PosShell implements OnInit {
     }
   }
 
-  lock() { this.session.lock(); }
+  lock() { this.clockStatus.set(null); this.clockMenu.set(false); this.session.lock(); }
+
+  async loadClock() {
+    try { this.clockStatus.set(await this.api.get<ClockStatus>('/pos/clock')); } catch { this.clockStatus.set(null); }
+  }
+
+  async punch(action: 'in' | 'break/start' | 'break/end') {
+    this.clockMenu.set(false);
+    try {
+      this.clockStatus.set(await this.api.post<ClockStatus>(`/pos/clock/${action}`));
+      this.toasts.success(action === 'in' ? 'Clocked in' : action === 'break/start' ? 'Break started' : 'Break ended');
+    } catch (e) { this.toasts.error(e); }
+  }
+
+  async doClockOut() {
+    try {
+      this.clockStatus.set(await this.api.post<ClockStatus>('/pos/clock/out', { declared_cash_tips_cents: toCents(this.declaredTips || 0) }));
+      this.clockOut.set(false); this.declaredTips = 0;
+      this.toasts.success('Clocked out');
+      this.lock();
+    } catch (e) { this.toasts.error(e); }
+  }
+
+  sinceIn() {
+    this.clock();  // re-render as the minute ticks
+    const at = this.clockStatus()?.entry?.clock_in_at; if (!at) return '';
+    const m = Math.max(0, Math.floor((Date.now() - new Date(at).getTime()) / 60000));
+    return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+  }
+
+  shiftLabel(a: string, b: string) {
+    const f = (d: string) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return `${new Date(a).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} ${f(a)}–${f(b)}`;
+  }
 
   @HostListener('document:pointerdown') @HostListener('document:keydown')
   activity() { this.session.touch(); }

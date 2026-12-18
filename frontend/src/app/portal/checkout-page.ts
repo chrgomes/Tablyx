@@ -98,6 +98,17 @@ const PROVINCES = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', '
                   <input class="form-control" placeholder="Promo code" [(ngModel)]="promo" name="promo" (keydown.enter)="requote()" data-test="co-promo">
                   <button class="btn btn-outline-secondary" (click)="requote()">Apply</button></div>
                 @if (q.promo_error) { <div class="small text-danger mb-2">{{ q.promo_error }}</div> }
+                @if (q.loyalty; as l) {
+                  <div class="border rounded p-2 mb-2 small" data-test="co-loyalty">
+                    <div class="d-flex align-items-center"><i class="bi bi-gift me-2 text-primary"></i><span class="me-auto fw-semibold">{{ l.name }}</span>
+                      <span class="text-secondary">{{ l.stamps }} / {{ l.stamps_required }} stamps</span></div>
+                    @if (l.rewards_available) {
+                      <div class="form-check form-switch mt-1"><input id="co-rw" class="form-check-input" type="checkbox" [(ngModel)]="useReward" name="rw" (change)="requote()" data-test="co-use-reward">
+                        <label class="form-check-label" for="co-rw">Use my {{ l.reward_label }} ({{ l.rewards_available }} available)</label></div>
+                    } @else { <div class="text-secondary">Earn a stamp with every paid order.</div> }
+                    @if (q.reward_error) { <div class="text-danger">{{ q.reward_error }}</div> }
+                  </div>
+                }
                 <div class="d-flex small"><span class="me-auto">Subtotal</span><span>{{ q.subtotal_cents | money }}</span></div>
                 @if (q.discount_cents) { <div class="d-flex small text-success"><span class="me-auto">{{ q.discount_label || 'Discount' }}</span><span>−{{ q.discount_cents | money }}</span></div> }
                 @if (q.delivery_fee_cents) { <div class="d-flex small"><span class="me-auto">Delivery</span><span>{{ q.delivery_fee_cents | money }}</span></div> }
@@ -149,7 +160,7 @@ export class PortalCheckout {
   error = signal<string | null>(null);
   tipPct = signal(0);
   when = '';
-  name = ''; email = ''; phone = ''; sms = false; notes = ''; promo = ''; customTip: number | null = null;
+  name = ''; email = ''; phone = ''; sms = false; notes = ''; promo = ''; useReward = false; customTip: number | null = null;
   payment: 'online' | 'in_store' = 'in_store';
   addr = { line1: '', line2: '', city: '', province: 'ON', postal_code: '', instructions: '' };
   private orderKey = crypto.randomUUID();
@@ -199,7 +210,7 @@ export class PortalCheckout {
     if (!this.p.count()) return;
     try {
       this.quote.set(await this.api.post<Quote>(`/stores/${this.p.slug()}/quote`, {
-        items: this.p.cartPayload(), fulfillment: this.p.fulfillment(), promo_code: this.promo.trim() || null,
+        items: this.p.cartPayload(), fulfillment: this.p.fulfillment(), promo_code: this.promo.trim() || null, use_reward: this.useReward,
         postal_code: this.p.fulfillment() === 'delivery' && this.addr.postal_code.trim() ? this.addr.postal_code.trim() : null,
       }, this.p.auth()));
     } catch (e) { this.error.set(toApiError(e).message); }
@@ -207,7 +218,7 @@ export class PortalCheckout {
 
   canPlace() {
     const q = this.quote();
-    if (!q || q.delivery_error || !this.name.trim() || !this.email.includes('@')) return false;
+    if (!q || q.delivery_error || (this.useReward && q.reward_error) || !this.name.trim() || !this.email.includes('@')) return false;
     if (!this.slots()?.asap && !this.when) return false;
     if (this.p.fulfillment() === 'delivery' && (!this.phone.trim() || !this.addr.line1.trim() || !this.addr.city.trim() || !this.addr.postal_code.trim())) return false;
     return this.payment === 'online' ? !!this.p.store()!.pay_online : this.inStoreAllowed();
@@ -220,7 +231,7 @@ export class PortalCheckout {
     try {
       const r = await this.api.post<CheckoutResult>(`/stores/${this.p.slug()}/checkout`, {
         client_order_id: this.orderKey, items: this.p.cartPayload(), fulfillment: this.p.fulfillment(),
-        promo_code: this.promo.trim() || null, tip_cents: this.payment === 'online' ? this.tipCents() : 0,
+        promo_code: this.promo.trim() || null, use_reward: this.useReward && !!this.quote()?.reward_applied, tip_cents: this.payment === 'online' ? this.tipCents() : 0,
         scheduled_for: this.when || null, payment: this.payment, notes: this.notes.trim() || null,
         contact: { name: this.name.trim(), email: this.email.trim(), phone: this.phone.trim() || null, sms_updates: this.sms && !!this.phone.trim() },
         address: delivery ? { ...this.addr, line2: this.addr.line2 || null, instructions: this.addr.instructions || null } : null,

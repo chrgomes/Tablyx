@@ -24,6 +24,8 @@ export interface Quote {
   lines: QuoteLine[]; subtotal_cents: number; discount_cents: number; discount_label: string | null; delivery_fee_cents: number;
   tax_cents: number; taxes: { name: string; amount_cents: number }[]; tip_cents: number; total_cents: number; charge_cents: number;
   promo_error: string | null; delivery_error: string | null;
+  reward_error?: string | null; reward_applied?: boolean;
+  loyalty?: { name: string; stamps: number; stamps_required: number; rewards_available: number; reward_label: string } | null;
 }
 export interface Slots { asap: string | null; days: { date: string; times: string[] }[]; }
 export interface TrackItem { name: string; variant_name: string | null; quantity: number; modifiers: string[]; notes: string | null; line_total_cents: number; }

@@ -30,7 +30,7 @@ interface Promo {
   location_ids: string[]; channels: ('pickup' | 'delivery')[]; is_active: boolean; redemption_count?: number;
 }
 interface Integration { id: string; provider: string; is_active: boolean; sandbox: boolean; credential_hint: string | null; pickup_instructions: string | null; last_error: string | null; verified_at: string | null; webhook_url: string; }
-interface CustomerRow { id: string; email: string; first_name: string; last_name: string | null; phone: string | null; marketing_opt_in: boolean; created_at: string; order_count: number; last_order_at: string | null; }
+interface CustomerRow { id: string; email: string | null; first_name: string; last_name: string | null; phone: string | null; marketing_opt_in: boolean; created_at: string; visit_count: number; last_visit_at: string | null; }
 interface Message { id: string; channel: string; kind: string; to_address: string; status: string; attempts: number; error: string | null; sent_at: string | null; created_at: string; }
 
 const COURIERS = [
@@ -250,13 +250,14 @@ const COURIERS = [
         }
 
         @case ('customers') {
-          <input class="form-control mb-2" style="max-width: 320px" placeholder="Search name, email, phone" [(ngModel)]="q" (ngModelChange)="loadCustomers()">
+          <div class="d-flex align-items-center gap-2 mb-2"><input class="form-control" style="max-width: 320px" placeholder="Search name, email, phone" [(ngModel)]="q" (ngModelChange)="loadCustomers()">
+            <span class="small text-secondary">Customers with an online account. The full customer list, notes and loyalty are in <a href="/admin/customers">Customers</a>.</span></div>
           <div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
             <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Orders</th><th>Last order</th><th>Offers</th></tr></thead>
             <tbody>
               @for (c of customers(); track c.id) {
-                <tr><td>{{ c.first_name }} {{ c.last_name }}</td><td>{{ c.email }}</td><td>{{ c.phone }}</td><td>{{ c.order_count }}</td>
-                  <td>{{ c.last_order_at | date: 'mediumDate' }}</td><td>@if (c.marketing_opt_in) { <i class="bi bi-check-lg text-success"></i> }</td></tr>
+                <tr><td>{{ c.first_name }} {{ c.last_name }}</td><td>{{ c.email }}</td><td>{{ c.phone }}</td><td>{{ c.visit_count }}</td>
+                  <td>{{ c.last_visit_at | date: 'mediumDate' }}</td><td>@if (c.marketing_opt_in) { <i class="bi bi-check-lg text-success"></i> }</td></tr>
               } @empty { <tr><td colspan="6" class="text-secondary">No customer accounts yet.</td></tr> }
             </tbody></table></div></div>
         }
@@ -492,7 +493,7 @@ export class OnlinePage {
   }
 
   async loadCustomers() {
-    try { this.customers.set(await this.api.get<CustomerRow[]>('/customers', { q: this.q.trim() || null })); }
+    try { this.customers.set((await this.api.get<{ items: CustomerRow[] }>('/customers', { q: this.q.trim() || null, segment: 'account' })).items); }
     catch (e) { this.toasts.error(e); }
   }
 }

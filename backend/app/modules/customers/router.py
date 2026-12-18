@@ -59,6 +59,7 @@ SEGMENT_LABELS = {
     "all": "All customers", "new": "New (last 30 days)", "regular": f"Regulars ({svc.REGULAR_VISITS}+ visits)",
     "vip": "Top spenders (top 10%)", "lapsed": f"Lapsed ({svc.LAPSED_DAYS}+ days)", "never": "No visits yet",
     "marketing": "Marketing consent", "birthday_month": "Birthday this month", "reward_ready": "Reward ready",
+    "account": "Online account",
 }
 
 

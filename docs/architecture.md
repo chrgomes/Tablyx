@@ -248,6 +248,48 @@ until the in-person refunds are made), so the order closes, stays open for what 
 **Jobs.** `catering_due_tenants()` adds tenants with quotes to expire, confirmed events due in the kitchen, and
 balance reminders to send; they run in the Phase 4 job loop.
 
+## Inventory, customers and staff (Phase 6)
+
+**Inventory model.** `inventory_items` (per tenant: stock unit, purchase unit and pack size, weighted-average cost
+in fractional cents, default supplier), `inventory_stock` (per item and location: on hand, reorder point, par
+level, low-stock flag), `recipe_lines` (per product, per variant or per modifier, in any unit compatible with the
+item's), `stock_movements` (append-only ledger: sale, sale return, waste, adjustment, receive, count; quantity,
+value and on-hand after), `suppliers`, `purchase_orders` and `purchase_order_lines`. The ledger, the loyalty events
+and the cash drawer movements are append-only: the app role has no UPDATE or DELETE on them.
+
+**Deduction follows the kitchen.** `kitchen.fire` (every channel: POS, online, QR tables, catering) deducts the
+recipe of each item it sends, before printing. `item_voided` returns the stock if no ticket was started for the
+item, otherwise records it as waste; `order_voided` does the same for the whole order. Variant recipe lines replace
+the product's general line for the same item; modifier recipes add to it; catering packages deduct their
+components. Receiving (directly or from a purchase order) updates the weighted-average cost. Stock can go below
+zero (the kitchen is never blocked); a live `inventory` event updates open screens.
+
+**Customers.** One `customers` table serves online accounts (Phase 4) and profiles created at the POS or in the
+back office (no password). Visit statistics (count, spend, first and last visit) are recomputed from paid orders
+whenever an attached order's payment status changes. Segments are queries (new, regulars, top 10% spenders,
+lapsed, birthday this month, reward ready, marketing consent, online account). Marketing consent is recorded with
+its time and source (CASL); the CSV export contains consented customers only and is audited. Claiming a
+passwordless profile when signing up online does not reveal earlier orders: an account sees online orders placed
+since `account_created_at`.
+
+**Stamp card.** `loyalty_programs` (one per tenant), `loyalty_accounts` (per customer) and `loyalty_events`.
+`payments.recompute_order` calls `customers.payment_changed`: an order that becomes paid earns one stamp (once:
+a unique index on earn events per order) if it meets the minimum spend and its channel is enabled; a refunded
+order takes it back. Every N stamps make a reward, applied as an order discount (a free item from the reward list,
+an amount or a percent) at the POS or at online checkout; voiding, rejecting or removing the discount gives it
+back.
+
+**Time and tips.** `staff_settings` (per location), `time_entries` (one open entry per employee), `time_breaks`,
+`shifts`. `require_pos` checks the clock for order and payment permissions when the location requires it. Tips
+are credited to the order's server (or the employee who took the payment). With pooling on, each local day's tips
+are shared by hours worked times the role's weight (largest remainder, so cents add up). Pay periods come from an
+anchor date and a length.
+
+**Cash drawers.** `cash_drawer_sessions` (one open per POS device) and `cash_drawer_movements` (cash sales and
+refunds, pay-ins, pay-outs, tip-outs). The payment service checks for an open drawer before taking cash (when
+required) and records the movement after. Closing is a blind count: staff enter what they counted; the expected
+amount and the over/short appear afterwards and on the manager's report per employee.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

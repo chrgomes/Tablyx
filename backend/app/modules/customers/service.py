@@ -31,7 +31,8 @@ ONLINE_CHANNELS = (OrderChannel.ONLINE, OrderChannel.CATERING)
 LAPSED_DAYS = 60
 REGULAR_VISITS = 5
 NEW_DAYS = 30
-SEGMENTS = ("all", "new", "regular", "vip", "lapsed", "never", "marketing", "birthday_month", "reward_ready")
+SEGMENTS = ("all", "new", "regular", "vip", "lapsed", "never", "marketing", "birthday_month", "reward_ready",
+            "account")
 
 
 def name(c: Customer) -> str:
@@ -88,6 +89,8 @@ def segment_filter(db: Session, segment: str, now: datetime | None = None):  # n
         return Customer.birthday.like(f"{now.month:02d}-%")
     if segment == "reward_ready":
         return Customer.id.in_(select(LoyaltyAccount.customer_id).where(LoyaltyAccount.rewards_available > 0))
+    if segment == "account":
+        return Customer.password_hash.is_not(None)
     return None
 
 

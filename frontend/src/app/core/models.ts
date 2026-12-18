@@ -105,6 +105,7 @@ export interface Order {
   subtotal_cents: number; discount_cents: number; tax_cents: number; total_cents: number; paid_cents: number; tip_cents: number;
   refunded_cents: number; balance_due_cents: number;
   fulfillment_status: FulfillmentStatus; is_rush: boolean; ready_at: string | null; picked_up_at: string | null;
+  customer_id?: Uuid | null; loyalty_reward?: boolean; promo_code_id?: Uuid | null;
   opened_at: string; closed_at: string | null; voided_at: string | null; void_reason: string | null; version: number; updated_at: string;
   items: OrderItem[]; taxes: { tax_rate_id: Uuid | null; name: string; rate_percent: string; taxable_cents: number; amount_cents: number }[];
 }

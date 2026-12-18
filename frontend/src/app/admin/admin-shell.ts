@@ -4,7 +4,7 @@ import { AdminSession } from '../core/admin-session';
 import { Toasts } from '../shared/toast';
 import { AdminContext } from './admin-context';
 
-interface NavItem { path: string; icon: string; label: string; perm?: string; }
+interface NavItem { path: string; icon: string; label: string; perm?: string; query?: Record<string, string>; }
 
 @Component({
   selector: 'app-admin-shell',
@@ -26,9 +26,9 @@ interface NavItem { path: string; icon: string; label: string; perm?: string; }
     <div class="d-flex">
       <aside class="sidebar bg-body-tertiary border-end" [class.open]="open()">
         <ul class="nav nav-pills flex-column p-2 gap-1">
-          @for (n of visibleNav(); track n.path) {
+          @for (n of visibleNav(); track n.label) {
             <li class="nav-item">
-              <a class="nav-link" [routerLink]="n.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: n.path === '/admin' }"
+              <a class="nav-link" [routerLink]="n.path" [queryParams]="n.query ?? {}" routerLinkActive="active" [routerLinkActiveOptions]="n.path === '/admin' || n.query ? exactOpts : subsetOpts"
                  (click)="open.set(false)"><i class="bi me-2" [class]="n.icon"></i>{{ n.label }}</a>
             </li>
           }
@@ -62,6 +62,10 @@ export class AdminShell implements OnInit {
     { path: '/admin/products', icon: 'bi-egg-fried', label: 'Products', perm: 'menu.manage' },
     { path: '/admin/modifiers', icon: 'bi-ui-checks', label: 'Modifiers', perm: 'menu.manage' },
     { path: '/admin/catering', icon: 'bi-box2-heart', label: 'Catering', perm: 'catering.manage' },
+    { path: '/admin/inventory', icon: 'bi-box-seam', label: 'Inventory', perm: 'inventory.count' },
+    { path: '/admin/customers', icon: 'bi-person-heart', label: 'Customers', perm: 'customers.manage' },
+    { path: '/admin/staff', icon: 'bi-person-badge', label: 'Staff & time', perm: 'staff.manage' },
+    { path: '/admin/staff', icon: 'bi-safe', label: 'Cash drawers', perm: 'cash.manage', query: { tab: 'drawers' } },
     { path: '/admin/online', icon: 'bi-globe', label: 'Online ordering', perm: 'online.manage' },
     { path: '/admin/kitchen', icon: 'bi-fire', label: 'Kitchen & printers', perm: 'kitchen.manage' },
     { path: '/admin/tables', icon: 'bi-grid-3x3-gap', label: 'Floor & tables', perm: 'tables.manage' },
@@ -73,6 +77,8 @@ export class AdminShell implements OnInit {
     { path: '/admin/business', icon: 'bi-building', label: 'Business' },
     { path: '/admin/audit', icon: 'bi-clock-history', label: 'Audit log', perm: 'audit.view' },
   ];
+  exactOpts = { paths: 'exact', queryParams: 'subset', fragment: 'ignored', matrixParams: 'ignored' } as const;
+  subsetOpts = { paths: 'subset', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' } as const;
   visibleNav = () => this.nav.filter((n) => !n.perm || this.session.has(n.perm));
 
   async ngOnInit() {

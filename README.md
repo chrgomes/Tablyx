@@ -8,9 +8,9 @@ Multi-tenant restaurant POS and hospitality management platform for the Canadian
 
 **Status:** Phase 1 (Core POS Foundation), Phase 2 (Stripe Terminal and payments), Phase 3 (kitchen
 display, fulfillment and cloud, USB and Bluetooth printers) and Phase 4 (online, mobile and QR ordering; online
-payments, couriers and customer messages built but awaiting tests with real test accounts). See [docs/phase1-checklist.md](docs/phase1-checklist.md),
-[docs/phase2-checklist.md](docs/phase2-checklist.md), [docs/phase3-checklist.md](docs/phase3-checklist.md) and
-[docs/phase4-checklist.md](docs/phase4-checklist.md).
+payments, couriers and customer messages built but awaiting tests with real test accounts), Phase 5 (catering)
+and Phase 6 (inventory and recipes, customers and the stamp card, time clock, scheduling, tips and cash drawers).
+See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase6-checklist.md`).
 
 | Doc | Contents |
 | --- | --- |
@@ -21,6 +21,8 @@ payments, couriers and customer messages built but awaiting tests with real test
 | [docs/phase2-checklist.md](docs/phase2-checklist.md) | Phase 2 payments: decisions, status, how to turn on Stripe test mode |
 | [docs/phase3-checklist.md](docs/phase3-checklist.md) | Phase 3 kitchen: KDS, routing, pickup board, printers (cloud, USB, Bluetooth), performance |
 | [docs/phase4-checklist.md](docs/phase4-checklist.md) | Phase 4 online ordering: portal, accounts, promo codes, QR tables, delivery couriers, messages; what to turn on later |
+| [docs/phase5-checklist.md](docs/phase5-checklist.md) | Phase 5 catering: packages, quotes, deposits, production schedule, cancellation policy |
+| [docs/phase6-checklist.md](docs/phase6-checklist.md) | Phase 6 inventory, customers & loyalty, time clock, schedule, tips, cash drawers |
 
 ## Repository layout
 
