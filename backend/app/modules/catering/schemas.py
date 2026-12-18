@@ -236,7 +236,7 @@ class CancelIn(ReasonIn):
     keep_cents: Cents | None = None  # staff may keep less than the policy says (never more than paid + owed)
 
 
-class AcceptIn(Schema):
+class QuoteAcceptIn(Schema):
     name: str = Field(min_length=2, max_length=120)  # the customer types their name
     agree: bool
 
@@ -254,6 +254,9 @@ class LineOut(Schema):
     kind: Literal["package", "product", "custom"]
     package_id: uuid.UUID | None
     product_id: uuid.UUID | None
+    variant_id: uuid.UUID | None = None
+    modifier_ids: list[uuid.UUID] = []  # to send the line back unchanged
+    tax_category_id: uuid.UUID | None = None
     name: str
     variant_name: str | None
     modifiers: list[str]
@@ -278,7 +281,7 @@ class PaymentLineOut(Schema):
     created_at: datetime
 
 
-class TaxOut(Schema):
+class CateringTaxOut(Schema):
     name: str
     amount_cents: int
 
@@ -325,7 +328,7 @@ class EventOut(Schema):
     discount_value: Decimal | None
     discount_cents: int
     delivery_fee_cents: int
-    taxes: list[TaxOut]
+    taxes: list[CateringTaxOut]
     tax_cents: int
     total_cents: int
     paid_cents: int
@@ -378,9 +381,11 @@ class EventSummaryOut(Schema):
     balance_cents: int
     deposit_cents: int
     deposit_paid: bool
+    deposit_due_cents: int
     balance_due_at: datetime | None
     overdue: bool
     quote_expires_at: datetime | None
+    contact_phone: str | None
     created_at: datetime
 
 
@@ -493,7 +498,7 @@ class PublicEventOut(Schema):
     subtotal_cents: int
     discount_cents: int
     delivery_fee_cents: int
-    taxes: list[TaxOut]
+    taxes: list[CateringTaxOut]
     tax_cents: int
     total_cents: int
     paid_cents: int

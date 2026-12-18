@@ -220,7 +220,7 @@ export interface ExpoOrder {
   first_fired_at: string; ready_at: string | null; picked_up_at: string | null; tickets: KitchenTicket[];
 }
 /** Takeout screen lanes: takeout rung in at the POS, online pickup, delivery. */
-export type TakeoutLane = 'counter' | 'online' | 'delivery';
+export type TakeoutLane = 'counter' | 'online' | 'delivery' | 'catering';
 export interface TakeoutOrder extends ExpoOrder {
   lane: TakeoutLane; fulfillment_type: 'pickup' | 'delivery' | 'table' | null; scheduled_for: string | null; promised_at: string | null;
   balance_due_cents: number;

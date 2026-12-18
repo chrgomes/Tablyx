@@ -54,13 +54,13 @@ from app.models.enums import (
 )
 from app.modules.catering.schemas import (
     CancelPreviewOut,
+    CateringTaxOut,
     Dietary,
     EventDetailsIn,
     LineIn,
     LineOut,
     PaymentLineOut,
     PolicyTier,
-    TaxOut,
 )
 from app.modules.kitchen import service as kitchen
 from app.modules.kitchen.realtime import notify as live
@@ -188,7 +188,9 @@ def line_kind(i: OrderItem) -> str:
 
 
 def lines_out(order: Order) -> list[LineOut]:
-    return [LineOut(id=i.id, kind=line_kind(i), package_id=i.catering_package_id, product_id=i.product_id, name=i.name,
+    return [LineOut(id=i.id, kind=line_kind(i), package_id=i.catering_package_id, product_id=i.product_id,
+                    variant_id=i.variant_id, modifier_ids=[m.modifier_id for m in i.modifiers if m.modifier_id],
+                    tax_category_id=i.tax_category_id, name=i.name,
                     variant_name=i.variant_name, modifiers=[m.name for m in i.modifiers],
                     unit_price_cents=i.unit_price_cents, modifiers_cents=i.modifiers_cents, quantity=i.quantity,
                     line_total_cents=i.line_total_cents, notes=i.notes, components=i.components or [],
@@ -588,7 +590,8 @@ def common_out(db: Session, event: CateringEvent, order: Order) -> dict:
         dietary=Dietary(counts=event.dietary_counts or {}, notes=event.dietary_notes), lines=lines_out(order),
         subtotal_cents=order.subtotal_cents, discount_cents=order.discount_cents,
         delivery_fee_cents=order.delivery_fee_cents or 0,
-        taxes=[TaxOut(name=t.name, amount_cents=t.amount_cents) for t in order.taxes], tax_cents=order.tax_cents,
+        taxes=[CateringTaxOut(name=t.name, amount_cents=t.amount_cents) for t in order.taxes],
+        tax_cents=order.tax_cents,
         total_cents=order.total_cents, paid_cents=order.paid_cents, balance_cents=max(order.balance_due_cents, 0),
         deposit_percent=event.deposit_percent, deposit_cents=event.deposit_cents,
         deposit_due_cents=deposit_due(event, order), balance_due_at=event.balance_due_at,
@@ -619,8 +622,9 @@ def summary_out(event: CateringEvent, order: Order) -> dict:
         company=event.company, total_cents=order.total_cents, paid_cents=order.paid_cents,
         balance_cents=max(order.balance_due_cents, 0), deposit_cents=event.deposit_cents,
         deposit_paid=event.deposit_cents > 0 and deposit_due(event, order) == 0,
-        balance_due_at=event.balance_due_at, overdue=overdue(event, order),
-        quote_expires_at=event.quote_expires_at, created_at=event.created_at)
+        deposit_due_cents=deposit_due(event, order), balance_due_at=event.balance_due_at,
+        overdue=overdue(event, order), quote_expires_at=event.quote_expires_at,
+        contact_phone=event.contact_phone, created_at=event.created_at)
 
 
 # ======================= customer messages =======================

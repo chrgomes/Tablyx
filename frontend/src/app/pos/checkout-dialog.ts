@@ -21,6 +21,14 @@ const POLL_MS = 2000;
         @switch (step()) {
           @case ('amount') {
             <div class="text-center mb-3"><div class="text-secondary">Balance due</div><div class="big" data-test="balance">{{ remaining() | money }}</div></div>
+            @if (presets().length) {
+              <div class="d-grid gap-2 mb-3" [style.grid-template-columns]="'repeat(' + presets().length + ', 1fr)'">
+                @for (p of presets(); track p.label) {
+                  <button class="btn btn-success opt" (click)="chooseAmount(p.amount_cents, p.label)" [attr.data-test]="'preset-' + $index">
+                    <div class="fw-bold">{{ p.label }}</div><div>{{ p.amount_cents | money }}</div></button>
+                }
+              </div>
+            }
             <div class="d-grid gap-2 mb-3" style="grid-template-columns: repeat(4, 1fr)">
               <button class="btn btn-primary opt" (click)="chooseAmount(remaining(), null)">Pay in full</button>
               @for (n of [2, 3, 4]; track n) { <button class="btn btn-outline-primary opt" (click)="split('even', n)">Split {{ n }} ways</button> }
@@ -148,6 +156,10 @@ export class CheckoutDialog implements OnInit, OnDestroy {
   closed = output<void>();
   finished = output<void>();
   receipt = output<string>();
+  /** Quick amounts shown first (catering: the deposit, the balance). */
+  presets = input<{ label: string; amount_cents: number }[]>([]);
+  /** Skip the tip step (catering deposits and balances). */
+  noTip = input(false);
 
   toCents = toCents;
   config = signal<PosPaymentConfig | null>(null);
@@ -198,7 +210,7 @@ export class CheckoutDialog implements OnInit, OnDestroy {
     if (cents <= 0) return;
     if (cents > this.remaining()) { this.toasts.show('That is more than the balance due', 'warning'); return; }
     this.amount.set(cents); this.label.set(label); this.tip.set(0);
-    this.step.set(this.config()!.tips_enabled ? 'tip' : 'method');
+    this.step.set(this.config()!.tips_enabled && !this.noTip() ? 'tip' : 'method');
   }
   chooseTip(cents: number) {
     if (cents < 0 || cents > this.amount()) { this.toasts.show('Tip cannot be more than the amount', 'warning'); return; }

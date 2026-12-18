@@ -496,3 +496,30 @@ def test_other_tenants_cannot_see_catering(cater, client):
     other.get(f"/catering/events/{ev['id']}", status=404)
     assert other.get("/catering/events")["total"] == 0
     assert other.get("/catering/packages") == []
+
+
+def test_pos_lists_catering_to_collect_payments(cater):
+    t, term = cater["t"], cater["term"]
+    ev = new_event(cater)
+    assert term.get("/pos/catering") == []  # drafts are not payable yet
+    t.post(f"/catering/events/{ev['id']}/accept")
+    rows = term.get("/pos/catering")
+    assert len(rows) == 1 and rows[0]["deposit_due_cents"] == rows[0]["deposit_cents"] > 0
+    t.get("/pos/catering", status=403)  # terminals only
+
+
+def test_quote_page_syncs_an_online_payment_without_a_webhook(cater):
+    fake = FakeStripe()
+    set_provider(fake)
+    t = cater["t"]
+    acct = t.post(f"/restaurants/{t.restaurant_id}/merchant-account", status=201)
+    fake.complete_onboarding(acct["provider_account_id"])
+    t.post(f"/restaurants/{t.restaurant_id}/merchant-account/sync")
+    get_settings().stripe_publishable_key = "pk_test_123"
+    ev = t.post(f"/catering/events/{new_event(cater)['id']}/send-quote")
+    guest = Guest()
+    guest.post(f"/catering/{token_of(ev)}/accept", {"name": "Dana", "agree": True})
+    start = guest.post(f"/catering/{token_of(ev)}/pay", {"what": "deposit"})
+    fake.confirm_online(start["client_secret"].removesuffix("_secret_test"))
+    page = guest.get(f"/catering/{token_of(ev)}")  # no webhook: the page asks Stripe
+    assert page["status"] == "confirmed" and page["paid_cents"] == ev["deposit_cents"]

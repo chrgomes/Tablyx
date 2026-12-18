@@ -18,6 +18,7 @@ export const routes: Routes = [
   { path: 'takeout', loadComponent: () => import('./kds/kds-page').then((m) => m.KdsPage) },
   { path: 'board', loadComponent: () => import('./board/board-page').then((m) => m.BoardPage) },
   { path: 'order', loadChildren: () => import('./portal/portal.routes').then((m) => m.PORTAL_ROUTES) },
+  { path: 'catering/:token', loadComponent: () => import('./portal/catering-quote').then((m) => m.CateringQuotePage) },
   { path: 't/:token', loadComponent: () => import('./portal/table-page').then((m) => m.TableOrderPage) },
   { path: '**', redirectTo: '' },
 ];

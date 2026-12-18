@@ -2,6 +2,7 @@
 quote page (/catering/<token>) where the customer views, downloads, accepts, pays and cancels. The token is
 resolved to its tenant by a narrow database function; everything after runs under row-level security."""
 import uuid
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select, text
@@ -17,7 +18,6 @@ from app.models.catering import DIETARY_TAGS
 from app.models.enums import CateringPricing, CateringStatus, OrderStatus, PaymentMethod
 from app.modules.catering import service as svc
 from app.modules.catering.schemas import (
-    AcceptIn,
     CancelPreviewOut,
     CateringRequestIn,
     CateringRequestOut,
@@ -28,11 +28,13 @@ from app.modules.catering.schemas import (
     PublicCateringOut,
     PublicEventOut,
     PublicPackageOut,
+    QuoteAcceptIn,
     ReasonIn,
 )
 from app.modules.kitchen.realtime import notify as live
 from app.modules.online.public import Store, _ctx, _store
 from app.modules.payments import service as payments
+from app.modules.payments.gateway import get_provider
 
 router = APIRouter(prefix="/public", tags=["catering (customer)"])
 request_limiter = RateLimiter(limit=5, window_seconds=3600)
@@ -158,6 +160,15 @@ def view(token: str, db: Session = Depends(get_db)):
     event, order = _resolve(db, token)
     if event.status == CateringStatus.DRAFT and event.source != "online":
         raise NotFound("Catering order not found", code="catering_not_found")  # staff drafts stay private
+    # Without webhooks (or before one arrives), ask the provider: the customer is waiting on this page.
+    p = db.scalar(select(Payment).where(Payment.order_id == order.id, Payment.state.in_(payments.IN_FLIGHT),
+                                        Payment.method == PaymentMethod.CARD_ONLINE))
+    provider = get_provider()
+    if provider is not None and p is not None and p.provider_ref and \
+            (p.synced_at is None or utcnow() - p.synced_at > timedelta(seconds=3)):
+        payments.sync_payment(payments.Actor(db, source="customer"), p, provider)
+        db.commit()
+        event, order = _resolve(db, token)
     out = _public_out(db, event, order)
     db.commit()
     return out
@@ -174,7 +185,7 @@ def document(token: str, db: Session = Depends(get_db)):
 
 
 @router.post("/catering/{token}/accept", response_model=PublicEventOut)
-def accept(token: str, body: AcceptIn, request: Request, db: Session = Depends(get_db)):
+def accept(token: str, body: QuoteAcceptIn, request: Request, db: Session = Depends(get_db)):
     action_limiter.hit(client_ip(request) or "?")
     if not body.agree:
         raise AppError("Please agree to the quote and the cancellation policy", code="agreement_required")

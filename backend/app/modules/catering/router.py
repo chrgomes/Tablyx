@@ -9,7 +9,7 @@ from sqlalchemy import func, or_, select
 
 from app.core.audit import audit
 from app.core.config import get_settings
-from app.core.deps import Ctx, get_ctx, require
+from app.core.deps import Ctx, get_ctx, require, require_pos
 from app.core.errors import AppError
 from app.core.permissions import P
 from app.core.schemas import Page
@@ -320,3 +320,15 @@ def document(event_id: uuid.UUID, kind: str, ctx: Ctx = Depends(manage)):
 def production(location_id: uuid.UUID, day: date = Query(alias="date"), ctx: Ctx = Depends(manage)):
     _location(ctx, location_id)
     return svc.production(ctx.db, location_id, day.isoformat())
+
+
+# ======================= POS: deposits and balances =======================
+@router.get("/pos/catering", response_model=list[EventSummaryOut])
+def pos_catering(ctx: Ctx = Depends(require_pos(P.PAYMENTS_TAKE))):
+    """Accepted and confirmed catering at this terminal's location, soonest first, to take a deposit or balance."""
+    rows = ctx.db.execute(select(CateringEvent, Order).join(Order, Order.id == CateringEvent.order_id).where(
+        CateringEvent.location_id == ctx.principal.location_id, Order.status == OrderStatus.OPEN,
+        CateringEvent.status.in_((CateringStatus.QUOTED, CateringStatus.ACCEPTED, CateringStatus.CONFIRMED,
+                                  CateringStatus.CANCELLED)))
+        .order_by(CateringEvent.serve_at).limit(200)).all()
+    return [EventSummaryOut(**svc.summary_out(e, o)) for e, o in rows]
