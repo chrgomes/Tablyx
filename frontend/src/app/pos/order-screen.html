@@ -212,7 +212,7 @@
       <hr>
       <label class="form-label" for="promo">Promo code</label>
       <div class="input-group input-group-lg mb-2"><input id="promo" class="form-control text-uppercase" [(ngModel)]="promoCode" name="promo" maxlength="40" placeholder="Code" data-test="promo-code">
-        <button class="btn btn-outline-primary" type="button" [disabled]="!promoCode.trim() || !!order()?.discount_type" (click)="applyPromo()" data-test="promo-apply">Apply code</button></div>
+        <button class="btn btn-outline-primary" type="button" [disabled]="!promoCode.trim() || !!order()?.discount_type" (click)="applyPromo()" data-test="promo-apply">Use code</button></div>
       @if (order()?.discount_type) { <div class="small text-secondary">Remove the current discount to use a code.</div> }
       <div footer>
         @if (order()?.discount_type) { <button class="btn btn-outline-danger me-auto" (click)="removeDiscount()">Remove discount</button> }
