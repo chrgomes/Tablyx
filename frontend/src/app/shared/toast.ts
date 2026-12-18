@@ -21,7 +21,7 @@ export class Toasts {
 @Component({
   selector: 'app-toasts',
   template: `
-    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1100">
+    <div class="toast-container position-fixed top-0 start-50 translate-middle-x p-2" style="z-index: 1100">
       @for (t of toasts.items(); track t.id) {
         <div class="toast show align-items-center border-0" [class]="'text-bg-' + t.kind" role="alert" aria-live="assertive">
           <div class="d-flex">
