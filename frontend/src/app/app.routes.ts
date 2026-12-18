@@ -11,6 +11,8 @@ export const routes: Routes = [
   { path: 'admin', canActivate: [adminGuard], loadChildren: () => import('./admin/admin.routes').then((m) => m.ADMIN_ROUTES) },
   { path: 'pos', loadChildren: () => import('./pos/pos.routes').then((m) => m.POS_ROUTES) },
   { path: 'kds', loadComponent: () => import('./kds/kds-page').then((m) => m.KdsPage) },
+  // the expo screen is the same app; the device's role (Expo display) decides what it shows
+  { path: 'expo', loadComponent: () => import('./kds/kds-page').then((m) => m.KdsPage) },
   { path: 'board', loadComponent: () => import('./board/board-page').then((m) => m.BoardPage) },
   { path: '**', redirectTo: '' },
 ];

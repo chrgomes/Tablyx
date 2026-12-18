@@ -39,7 +39,7 @@ export interface Employee {
   role_id: Uuid; location_ids: Uuid[]; is_active: boolean; has_pin: boolean; has_password: boolean; last_login_at: string | null;
 }
 
-export type DeviceRole = 'pos' | 'kds' | 'display';
+export type DeviceRole = 'pos' | 'kds' | 'expo' | 'display';
 export type DeviceCategory = 'phone' | 'tablet' | 'desktop' | 'laptop' | 'unknown';
 export interface Capabilities {
   category: DeviceCategory; os_name: string | null; os_version: string | null; browser_name: string | null;
@@ -220,7 +220,7 @@ export interface ExpoOrder {
   first_fired_at: string; ready_at: string | null; picked_up_at: string | null; tickets: KitchenTicket[];
 }
 export interface KdsConfig {
-  device_id: Uuid; device_name: string; location_id: Uuid; location_name: string; timezone: string;
+  device_id: Uuid; device_name: string; device_role: 'kds' | 'expo'; location_id: Uuid; location_name: string; timezone: string;
   stations: KitchenStation[]; settings: KitchenSettings; server_time: string;
 }
 export interface BoardEntry { order_number: number; name: string | null; ready_at: string | null; }

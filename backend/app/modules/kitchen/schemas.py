@@ -5,8 +5,8 @@ from pydantic import Field, model_validator
 
 from app.core.schemas import Schema, Stamped
 from app.models.enums import (
-    FulfillmentStatus, OrderChannel, PrinterCommandSet, PrinterProtocol, PrintJobKind, PrintJobStatus, StationKind,
-    TicketItemStatus, TicketStatus,
+    DeviceRole, FulfillmentStatus, OrderChannel, PrinterCommandSet, PrinterProtocol, PrintJobKind, PrintJobStatus,
+    StationKind, TicketItemStatus, TicketStatus,
 )
 
 HexColor = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
@@ -177,6 +177,7 @@ class ExpoOrderOut(Schema):
 class KdsConfigOut(Schema):
     device_id: uuid.UUID
     device_name: str
+    device_role: DeviceRole  # kds (a line screen) or expo
     location_id: uuid.UUID
     location_name: str
     timezone: str

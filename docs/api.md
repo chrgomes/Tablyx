@@ -52,9 +52,9 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | History | `GET /payments` (filters, totals) · `GET /payments/{id}` · `GET /payments/{id}/events` | `payments.view` |
 | | `POST /payments/reconcile?location_id=` | `payments.manage` |
 | Webhooks | `POST /webhooks/stripe` (Stripe-Signature verified) | Stripe |
-| Kitchen screens | `GET /kds/config` · `GET /kds/tickets?view=active\|done&station_id=` | kitchen display (device cookie) |
-| | `PUT /kds/keys` (bump bar layout for all kitchen screens at the location) | kitchen display |
-| | `GET /kds/expo?view=active\|done` · `POST /kds/orders/{id}/picked-up` · `/undo-pickup` · `/rush` | kitchen display (expo) |
+| Kitchen screens | `GET /kds/config` (includes `device_role`) · `GET /kds/tickets?view=active\|done&station_id=` | kitchen or expo display (device cookie) |
+| | `PUT /kds/keys` (bump bar layout for all kitchen screens at the location) | kitchen or expo display |
+| | `GET /kds/expo?view=active\|done` · `POST /kds/orders/{id}/picked-up` · `/undo-pickup` · `/rush` | expo display only |
 | | `POST /kds/tickets/{id}/start` · `/bump` · `/recall` · `/priority` · `/reprint` · `/items/{item}/toggle` | kitchen display |
 | | `GET /board` (pickup board: preparing and ready order numbers) | pickup board or kitchen display |
 | | `GET /events` (Server-Sent Events: `kitchen`, `orders`) | any registered device |

@@ -155,9 +155,11 @@ per send, with snapshots of the order details) and `kitchen_ticket_items`, `kitc
 thresholds and board options per location), `kitchen_printers` and `print_jobs`. Orders gain
 `fulfillment_status`, `is_rush`, `ready_at` and `picked_up_at`. All tables are tenant-scoped under RLS.
 
-**Device-only screens.** Kitchen displays (`kds`) and pickup boards (`display`) authenticate with the device
-cookie alone (scope `device`, no employee). Their actions are audited against the device. They cannot use
-PIN login, and the board endpoints are read-only.
+**Device-only screens.** Kitchen displays (`kds`), expo displays (`expo`) and pickup boards (`display`)
+authenticate with the device cookie alone (scope `device`, no employee). Their actions are audited against the device. They cannot use
+PIN login, and the board endpoints are read-only. Expo is kept apart from the line: only an `expo` device may
+hand orders over, undo a hand-off or rush a whole order; both kinds of kitchen screen run the same `/kds` app,
+which shows the expo board or the station tickets by the role `GET /kds/config` reports.
 
 **Real time.** `kitchen/realtime.py` sends `pg_notify('tablyx_events', {loc, topic})` inside the writing
 transaction. One LISTEN connection per API process fans out to open `GET /events` streams for that location.

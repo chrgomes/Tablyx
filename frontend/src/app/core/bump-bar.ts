@@ -3,7 +3,7 @@ import { Injectable, computed, signal } from '@angular/core';
 /** Kitchen display actions a bump bar (or any keyboard / keypad) can trigger. */
 export type BumpAction =
   | 'next' | 'prev' | 'itemDown' | 'itemUp' | 'bump' | 'toggleItem' | 'start' | 'recall' | 'rush' | 'reprint'
-  | 'pageDown' | 'pageUp' | 'switchView' | 'expo' | 'switchPane' | 'help';
+  | 'pageDown' | 'pageUp' | 'switchView' | 'switchPane' | 'help';
 
 export interface BumpActionInfo { action: BumpAction; label: string; expo: string; }
 
@@ -22,7 +22,6 @@ export const BUMP_ACTIONS: BumpActionInfo[] = [
   { action: 'pageDown', label: 'Scroll down a page', expo: 'Scroll down a page' },
   { action: 'pageUp', label: 'Scroll up a page', expo: 'Scroll up a page' },
   { action: 'switchView', label: 'Switch between open and recall lists', expo: 'Switch between open and handed-over lists' },
-  { action: 'expo', label: 'Switch between this station and Expo', expo: 'Switch back to the station view' },
   { action: 'switchPane', label: 'Split screen: move control to the next station', expo: '—' },
   { action: 'help', label: 'Show the key help', expo: 'Show the key help' },
 ];
@@ -43,7 +42,6 @@ export const DEFAULT_KEYS: Record<BumpAction, string[]> = {
   pageDown: ['PageDown', 'NumpadAdd'],
   pageUp: ['PageUp'],
   switchView: ['KeyV'],
-  expo: ['KeyE'],
   switchPane: ['KeyX'],
   help: ['F1', 'Shift+Slash'],
 };

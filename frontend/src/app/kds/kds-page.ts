@@ -19,8 +19,9 @@ const EXPO = 'expo';
 const SPLIT = 'split';
 const SPLIT_STORE = 'kds.split';
 
-/** Kitchen display. Runs unattended on a screen registered as a "Kitchen display" device: the device
- *  cookie is its credential, no staff PIN. Updates arrive over Server-Sent Events. */
+/** Kitchen display. Runs unattended on a screen registered as a "Kitchen display" (line stations) or an
+ *  "Expo display" (whole orders and hand-off) device: the device cookie is its credential, no staff PIN.
+ *  The device's role decides which of the two it shows. Updates arrive over Server-Sent Events. */
 @Component({
   selector: 'app-kds',
   imports: [RouterLink, DatePipe, NgTemplateOutlet, PrinterRelayButton, ExpoBoard, BumpBarSettings, Modal],
@@ -34,10 +35,11 @@ const SPLIT_STORE = 'kds.split';
           @if (state() === 'unregistered') {
             <h1 class="h4 mt-2">This screen is not registered</h1>
             <p class="text-secondary">A manager must sign in to the back office on this screen and register it under
-              <strong>Devices → Register this device</strong> as a <strong>Kitchen display</strong>.</p>
+              <strong>Devices → Register this device</strong> as a <strong>Kitchen display</strong> or an <strong>Expo display</strong>.</p>
           } @else if (state() === 'wrong_role') {
-            <h1 class="h4 mt-2">This device is not a kitchen display</h1>
-            <p class="text-secondary">It is registered for another use. Register it again as a <strong>Kitchen display</strong>.</p>
+            <h1 class="h4 mt-2">This device is not a kitchen or expo display</h1>
+            <p class="text-secondary">It is registered for another use. Register it again as a <strong>Kitchen display</strong>
+              or an <strong>Expo display</strong>.</p>
           } @else {
             <h1 class="h4 mt-2">Cannot reach the server</h1>
             <p class="text-secondary">Retrying…</p>
@@ -49,9 +51,10 @@ const SPLIT_STORE = 'kds.split';
       <div class="kds vh-100 d-flex flex-column" [class.armed]="armed()">
         <header class="d-flex align-items-center gap-2 px-2 py-1 border-bottom border-secondary flex-nowrap">
           <span class="fw-semibold text-truncate me-2">{{ cfg()!.location_name }} <span class="text-secondary">· {{ cfg()!.device_name }}</span></span>
+          @if (isExpo()) {
+            <span class="badge text-bg-warning fs-6 me-auto" data-test="expo-label"><i class="bi bi-grid-3x3-gap me-1"></i>Expo · whole orders</span>
+          } @else {
           <div class="stations d-flex gap-1 overflow-auto me-auto flex-grow-1">
-            <button class="btn btn-sm text-nowrap" [class]="station() === EXPO ? 'btn-warning' : 'btn-outline-warning'" (click)="pickStation(EXPO)"
-                    data-test="expo-tab" title="Expo: whole orders across all stations"><i class="bi bi-grid-3x3-gap me-1"></i>Expo</button>
             <button class="btn btn-sm" [class]="station() === null ? 'btn-light' : 'btn-outline-light'" (click)="pickStation(null)">
               All <span class="badge text-bg-secondary ms-1">{{ countFor(null) }}</span></button>
             <button class="btn btn-sm text-nowrap" [class]="station() === SPLIT ? 'btn-light' : 'btn-outline-light'" (click)="splitClick()"
@@ -62,6 +65,7 @@ const SPLIT_STORE = 'kds.split';
                 {{ s.name }} <span class="badge text-bg-secondary ms-1">{{ countFor(s.id) }}</span></button>
             }
           </div>
+          }
           <div class="btn-group btn-group-sm flex-shrink-0 text-nowrap">
             <button class="btn" [class]="view() === 'active' ? 'btn-light' : 'btn-outline-light'" (click)="setView('active')">Open</button>
             <button class="btn" [class]="view() === 'done' ? 'btn-light' : 'btn-outline-light'" (click)="setView('done')" data-test="recall-view">
@@ -177,7 +181,7 @@ const SPLIT_STORE = 'kds.split';
             </div>
           </app-modal>
         }
-        @if (keysOpen(); as mode) { <app-bump-bar-settings [editable]="mode === 'edit'" (closed)="keysOpen.set(null)" /> }
+        @if (keysOpen(); as mode) { <app-bump-bar-settings [editable]="mode === 'edit'" [expo]="isExpo()" (closed)="keysOpen.set(null)" /> }
         @if (!armed()) {
           <button class="arm btn btn-primary btn-lg shadow" (click)="arm()"><i class="bi bi-volume-up me-2"></i>Tap to start (enables sound)</button>
         }
@@ -231,6 +235,8 @@ export class KdsPage implements OnInit, OnDestroy {
   fresh = signal<Set<string>>(new Set());
   armed = signal(false);
   readonly EXPO = EXPO;
+  /** An Expo display shows whole orders only; a Kitchen display shows the line stations and never the expo view. */
+  isExpo = computed(() => this.cfg()?.device_role === 'expo');
   readonly SPLIT = SPLIT;
   // ---- split screen ----
   /** Station ids on this screen's split view (saved in this browser). */
@@ -261,7 +267,6 @@ export class KdsPage implements OnInit, OnDestroy {
   selItem = signal(0);
   keysOpen = signal<'edit' | 'help' | null>(null);
   private lastBumped: string[] = [];
-  private lastStation: string | null = null;
   /** The selected ticket, falling back to the first one when it left the screen. */
   selectedId = computed(() => {
     const list = this.navList();
@@ -316,7 +321,9 @@ export class KdsPage implements OnInit, OnDestroy {
   /** Fall back to "All" when the chosen station (or too many split stations) was removed or turned off. */
   private checkStation() {
     const st = this.station(), stations = this.cfg()!.stations;
-    if (st === SPLIT) { if (this.splitStations().length < 2) this.pickStation(null); else if (this.pane() >= this.panes().length) this.pane.set(0); }
+    if (this.isExpo()) { if (st !== EXPO) this.station.set(EXPO); return; }  // not saved: the line view stays as it was
+    if (st === EXPO) this.pickStation(null);  // a line screen never shows expo (saved before expo was its own screen)
+    else if (st === SPLIT) { if (this.splitStations().length < 2) this.pickStation(null); else if (this.pane() >= this.panes().length) this.pane.set(0); }
     else if (st && st !== EXPO && !stations.some((s) => s.id === st)) this.pickStation(null);
   }
 
@@ -376,7 +383,6 @@ export class KdsPage implements OnInit, OnDestroy {
     return this.tickets().filter((t) => stationId === null || t.station_id === stationId).length;
   }
   pickStation(id: string | null) {
-    if (this.station() !== EXPO) this.lastStation = this.station();
     this.station.set(id); localStorage.setItem('kds.station', id ?? ''); }
   setView(v: View) { this.view.set(v); this.tickets.set([]); this.load(); }
   channel(t: KitchenTicket) { return CHANNEL_LABEL[t.channel]; }
@@ -433,7 +439,6 @@ export class KdsPage implements OnInit, OnDestroy {
     this.kbd.set(true);
     switch (action) {
       case 'help': this.keysOpen.set('help'); return;
-      case 'expo': this.pickStation(this.station() === EXPO ? this.lastStation : EXPO); return;
       case 'switchView': this.setView(this.view() === 'active' ? 'done' : 'active'); return;
       case 'switchPane': if (this.station() === SPLIT) this.switchPane(); return;
       case 'pageDown': case 'pageUp': {

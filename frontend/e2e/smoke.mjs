@@ -98,9 +98,14 @@ if (!already) {
   await page.getByText('This browser is registered').waitFor();
 }
 
-step('register a kitchen display and a pickup board (separate browsers)');
+step('register a kitchen display, an expo display and a pickup board (separate browsers)');
 const kds = await screen('Kitchen display', 'Line screen', '/kds');
 await kds.getByRole('button', { name: /Tap to start/ }).click();
+if (await kds.locator('[data-test=expo-tab]').count()) throw new Error('a line screen must not offer the expo view');
+const expo = await screen('Expo display', 'Pass', '/expo');
+await expo.getByRole('button', { name: /Tap to start/ }).click();
+await expo.locator('[data-test=expo-label]').waitFor();
+if (await expo.locator('[data-test=split-tab]').count()) throw new Error('the expo screen has no station tabs');
 const board = await screen('Pickup board', 'Front window', '/board');
 await board.getByText('Ready for pickup').waitFor();
 
@@ -260,14 +265,16 @@ await shotOf(kds, '10a-kds');
 await shotOf(board, '10b-board-preparing');
 
 step(`expo: #${toGo} as one order across Fryer and Pastry`);
-const expoFor = (num) => kds.locator('[data-test=expo-order]').filter({ has: kds.locator('.card-header .fs-4.fw-bold', { hasText: new RegExp(`^#${num}\\b`) }) });
-await kds.locator('[data-test=expo-tab]').click();
+const expoFor = (num) => expo.locator('[data-test=expo-order]').filter({ has: expo.locator('.card-header .fs-4.fw-bold', { hasText: new RegExp(`^#${num}\\b`) }) });
 await expoFor(toGo).getByText('RUSH').waitFor();
 if ((await expoFor(toGo).locator('[data-test=expo-station]').count()) !== 2) throw new Error('expo should show both stations');
 await expoFor(toGo).getByText('0/2 stations', { exact: false }).waitFor();
 if (!(await expoFor(toGo).locator('[data-test=expo-handover]').isDisabled())) throw new Error('hand-over must wait until ready');
-await shotOf(kds, '10a2-kds-expo');
-await kds.getByRole('button', { name: /^All/ }).click();
+await expo.keyboard.press('1');  // bump bar on the expo screen: Enter on an order that is not ready only warns
+await expo.locator('[data-test=expo-order].selected').waitFor();
+await expo.keyboard.press('Enter');
+await expo.getByText('is not ready', { exact: false }).first().waitFor();
+await shotOf(expo, '10a2-expo');
 
 step('bump bar: number key selects, Space ticks an item, keys can be reassigned');
 kds.on('dialog', (d) => d.accept());
@@ -280,12 +287,6 @@ await selTicket.locator('li.ready.selected').waitFor();
 await shotOf(kds, '10a3-kds-keyboard');
 await kds.keyboard.press('Space');
 await selTicket.locator('li.ready').waitFor({ state: 'detached' });
-await kds.keyboard.press('KeyE');  // to Expo: Enter on an order that is not ready only warns
-await kds.locator('[data-test=expo-order].selected').waitFor();
-await kds.keyboard.press('Enter');
-await kds.getByText('is not ready', { exact: false }).first().waitFor();
-await kds.keyboard.press('KeyE');
-await kds.locator('[data-test=ticket].selected').waitFor();
 await kds.locator('[data-test=bump-settings]').click();
 await kds.locator('[data-test=assign-bump]').click();
 await kds.locator('[data-test=bump-listening]').waitFor();
@@ -345,11 +346,9 @@ await page.locator('[data-test=kitchen-status]', { hasText: 'Picked up' }).waitF
 await board.locator('[data-test=ready]').getByText(toGo, { exact: true }).waitFor({ state: 'detached' });
 
 step(`expo: #${toGo} is in the "Handed over" list`);
-await kds.locator('[data-test=expo-tab]').click();
-await kds.locator('[data-test=recall-view]').click();
+await expo.locator('[data-test=recall-view]').click();
 await expoFor(toGo).locator('[data-test=expo-undo]').waitFor();
-await kds.getByRole('button', { name: /^Open/ }).click();
-await kds.getByRole('button', { name: /^All/ }).click();
+await expo.getByRole('button', { name: /^Open/ }).click();
 
 step('lock terminal');
 await page.getByRole('button', { name: /Lock/ }).click();

@@ -40,7 +40,7 @@ import { Modal } from '../shared/modal';
         <tbody>
           @for (a of actions; track a.action) {
             <tr [class.table-warning]="listening() === a.action">
-              <td>{{ a.label }}@if (a.expo !== '—' && a.expo !== a.label) { <div class="text-secondary">Expo: {{ a.expo }}</div> }</td>
+              <td>{{ expo() ? a.expo : a.label }}</td>
               <td>
                 @for (k of keys.keys()[a.action]; track k) {
                   <span class="badge text-bg-light border me-1 mb-1 fs-6 fw-normal">{{ label(k) }}
@@ -75,8 +75,10 @@ import { Modal } from '../shared/modal';
 export class BumpBarSettings {
   keys = inject(BumpBarKeys);
   editable = input(true);
+  /** On the expo screen the keys work on orders; show what each does there and hide what does not apply. */
+  expo = input(false);
   closed = output<void>();
-  actions = BUMP_ACTIONS;
+  get actions() { return BUMP_ACTIONS.filter((a) => (this.expo() ? a.expo : a.label) !== '—'); }
   listening = signal<BumpAction | null>(null);
   note = signal('');
   label = keyLabel;

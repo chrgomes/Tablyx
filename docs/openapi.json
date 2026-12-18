@@ -8801,7 +8801,8 @@
     "enum": [
      "pos",
      "kds",
-     "display"
+     "display",
+     "expo"
     ],
     "title": "DeviceRole"
    },
@@ -9721,6 +9722,9 @@
       "type": "string",
       "title": "Device Name"
      },
+     "device_role": {
+      "$ref": "#/components/schemas/DeviceRole"
+     },
      "location_id": {
       "type": "string",
       "format": "uuid",
@@ -9754,6 +9758,7 @@
     "required": [
      "device_id",
      "device_name",
+     "device_role",
      "location_id",
      "location_name",
      "timezone",

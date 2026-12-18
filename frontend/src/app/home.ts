@@ -29,6 +29,15 @@ import { RouterLink } from '@angular/router';
             </a>
           </div>
           <div class="col-md-6">
+            <a routerLink="/expo" class="card h-100 text-decoration-none shadow-sm">
+              <div class="card-body p-4">
+                <i class="bi bi-grid-3x3-gap fs-1 text-primary"></i>
+                <h2 class="h5 mt-2">Expo display</h2>
+                <p class="text-secondary mb-0">Whole orders across stations; hands orders over when everything is up.</p>
+              </div>
+            </a>
+          </div>
+          <div class="col-md-6">
             <a routerLink="/board" class="card h-100 text-decoration-none shadow-sm">
               <div class="card-body p-4">
                 <i class="bi bi-tv fs-1 text-primary"></i>

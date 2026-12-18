@@ -26,6 +26,7 @@ class DeviceRole(StrEnum):
     POS = "pos"
     KDS = "kds"  # kitchen display: device-authenticated, no PIN
     DISPLAY = "display"  # customer-facing "Now ready" board: read-only
+    EXPO = "expo"  # expediter screen: whole orders and hand-off, kept apart from the line's kitchen displays
 
 
 class OrderChannel(StrEnum):
