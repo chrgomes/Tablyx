@@ -375,6 +375,7 @@ def _pos_order(ctx: Ctx, order_id: uuid.UUID) -> Order:
 class OnlineOrderOut(OrderSummaryOut):
     delivery: DeliveryOut | None = None
     customer_email: str | None = None
+    customer_phone: str | None = None
     payment_choice: str | None = None
     reject_reason: str | None = None
     delivery_address: dict | None = None

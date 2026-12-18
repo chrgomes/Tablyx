@@ -182,6 +182,43 @@ browser claims and relays them (`/device-print/*`, `frontend/src/app/core/print-
 Serial or Web Bluetooth. These requests use the device cookie and normal RLS; a device can only claim jobs of
 printers attached to it. A `print` topic on the event stream wakes the terminal when a job is queued.
 
+## Online ordering (Phase 4)
+
+**Model.** `storefronts` (one per location: slug, branding, hours, ordering, payment, delivery, QR and message
+options), `customers` (per tenant, Argon2id passwords), `promo_codes` and `promo_redemptions`, `table_sessions`
+(at most one open per table) and `assistance_requests`, `delivery_integrations` (credentials Fernet-encrypted
+with `POS_DATA_ENCRYPTION_KEY`, never returned) and `deliveries`, and `notifications` (outbox; no deletes).
+Orders gain `online_state` (awaiting_payment → received → accepted, or rejected / canceled),
+`fulfillment_type`, customer contact, `scheduled_for` / `promised_at` / `fire_at`, delivery address and fee,
+promo code and `tracking_hash`. Tables gain `qr_token`. All under RLS.
+
+**Public requests.** The portal and QR pages have no staff session. A public identifier is mapped to its
+tenant by a narrow SECURITY DEFINER function (`storefront_resolve`, `table_qr_resolve`,
+`order_track_resolve`, `delivery_integration_tenant`), then the request runs under that tenant's RLS like
+any other. Tracking links carry an HMAC of the order id; only its SHA-256 is stored. QR guests get a
+short-lived signed token naming the table and session, re-checked against the open session on every call.
+Customer tokens name their tenant and a version (sign out everywhere). Checkout, joining a table and sign-up
+are rate-limited.
+
+**Same order, same rules.** Customer orders are built with the POS code (`orders.service.build_item`,
+`recalculate`), so prices, modifiers, taxes and discounts match the POS exactly; a promo code becomes the
+order's discount. The delivery fee is added to the taxable base in proportion to the items' tax categories.
+Quotes are priced the same way and rolled back. Accepting an order sends it to the kitchen through
+`kitchen.fire`, now or at `fire_at`.
+
+**Payments.** An online order is saved as `awaiting_payment`, then a `card_online` payment and a Stripe
+PaymentIntent are created on the restaurant's connected account (idempotent per order). The browser confirms
+it with Stripe's Payment Element; the webhook (or the tracking page's read-back) moves the payment to
+succeeded, which submits the order. Unpaid orders are cancelled after `POS_ONLINE_PAYMENT_MINUTES`.
+Rejecting a paid order refunds it in full.
+
+**Couriers.** `online/couriers.py` implements Uber Direct (OAuth client credentials) and DoorDash Drive (JWT
+signed with the developer's secret) behind one interface. A courier is booked when the order reaches the
+kitchen; status comes from webhooks (verified, then read back from the provider) and polling.
+
+**Background jobs.** `online/jobs.py` runs in the API process: `online_due_tenants()` lists tenants with due
+work, and each is handled in its own RLS-scoped session; rows are claimed with `SKIP LOCKED`.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

@@ -47,7 +47,7 @@ export interface ItemChoice { product_id: string; variant_id: string | null; mod
       <div footer class="w-100 d-flex align-items-center">
         @if (problem(); as why) { <span class="small text-danger me-auto">{{ why }}</span> } @else { <span class="me-auto"></span> }
         <button class="btn btn-secondary btn-lg" (click)="cancel.emit()">Cancel</button>
-        <button class="btn btn-success btn-lg" [disabled]="!!problem()" (click)="add()">Add · {{ total() | money }}</button>
+        <button class="btn btn-success btn-lg" [disabled]="!!problem()" (click)="add()" data-test="product-add">{{ addLabel() }} · {{ total() | money }}</button>
       </div>
     </app-modal>`,
   styles: `.opt { min-width: 110px; min-height: 56px; }`,
@@ -55,13 +55,17 @@ export interface ItemChoice { product_id: string; variant_id: string | null; mod
 export class ProductDialog {
   private store = inject(PosStore);
   product = input.required<PosProduct>();
+  /** Modifier groups for the product; defaults to the POS menu's (the ordering portal passes its own). */
+  modGroups = input<PosModifierGroup[] | null>(null);
+  /** Label of the confirm button ("Add" on the POS, "Add to order" on the portal). */
+  addLabel = input('Add');
   added = output<ItemChoice>();
   cancel = output<void>();
   variantId = signal<string | null>(null);
   selected = signal<Set<string>>(new Set());
   qty = signal(1);
   notes = '';
-  groups = computed(() => this.store.groupsFor(this.product()));
+  groups = computed(() => this.modGroups() ?? this.store.groupsFor(this.product()));
 
   ngOnInit() {
     const p = this.product();

@@ -126,7 +126,9 @@ def store_out(store: Store) -> PublicStoreOut:
         delivery_enabled=sf.delivery_enabled, delivery_fee_cents=sf.delivery_fee_cents,
         delivery_min_subtotal_cents=sf.delivery_min_subtotal_cents,
         delivery_postal_prefixes=sf.delivery_postal_prefixes, prep_minutes=sf.prep_minutes,
-        delivery_minutes=sf.delivery_minutes, pay_online=pay is not None, pay_in_store=sf.pay_in_store,
+        delivery_minutes=sf.delivery_minutes,
+        courier_delivery=sf.delivery_provider != DeliveryProviderCode.OWN, pay_online=pay is not None,
+        pay_in_store=sf.pay_in_store,
         tips_online=sf.tips_online and tips.tips_enabled, tip_percentages=tips.tip_percentages or [],
         stripe=pay)
 

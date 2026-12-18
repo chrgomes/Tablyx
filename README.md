@@ -6,9 +6,11 @@ Multi-tenant restaurant POS and hospitality management platform for the Canadian
 - **Frontend:** Angular 22 · TypeScript (strict) · Bootstrap 5, as one responsive PWA with lazy-loaded areas
 - **Payments (Phase 2):** Stripe Terminal (in person) and Stripe Payments (online), through a provider-independent layer
 
-**Status:** Phase 1 (Core POS Foundation), Phase 2 (Stripe Terminal and payments) and Phase 3 (kitchen
-display, fulfillment and cloud, USB and Bluetooth printers). See [docs/phase1-checklist.md](docs/phase1-checklist.md),
-[docs/phase2-checklist.md](docs/phase2-checklist.md) and [docs/phase3-checklist.md](docs/phase3-checklist.md).
+**Status:** Phase 1 (Core POS Foundation), Phase 2 (Stripe Terminal and payments), Phase 3 (kitchen
+display, fulfillment and cloud, USB and Bluetooth printers) and Phase 4 (online, mobile and QR ordering; online
+payments, couriers and customer messages built but awaiting tests with real test accounts). See [docs/phase1-checklist.md](docs/phase1-checklist.md),
+[docs/phase2-checklist.md](docs/phase2-checklist.md), [docs/phase3-checklist.md](docs/phase3-checklist.md) and
+[docs/phase4-checklist.md](docs/phase4-checklist.md).
 
 | Doc | Contents |
 | --- | --- |
@@ -18,12 +20,13 @@ display, fulfillment and cloud, USB and Bluetooth printers). See [docs/phase1-ch
 | [docs/phase1-checklist.md](docs/phase1-checklist.md) | Phase 1 scope, status and known limits; roadmap |
 | [docs/phase2-checklist.md](docs/phase2-checklist.md) | Phase 2 payments: decisions, status, how to turn on Stripe test mode |
 | [docs/phase3-checklist.md](docs/phase3-checklist.md) | Phase 3 kitchen: KDS, routing, pickup board, printers (cloud, USB, Bluetooth), performance |
+| [docs/phase4-checklist.md](docs/phase4-checklist.md) | Phase 4 online ordering: portal, accounts, promo codes, QR tables, delivery couriers, messages; what to turn on later |
 
 ## Repository layout
 
 ```
 backend/    FastAPI modular monolith (app/), Alembic migrations, tests, scripts/seed_demo.py
-frontend/   Angular app: /admin (back office) and /pos (terminal), e2e/smoke.mjs
+frontend/   Angular app: /admin (back office), /pos (terminal), /kds, /board, /order/<slug> (customers), /t/<code> (QR tables); e2e/
 docs/       Architecture, conventions, API contract
 ```
 

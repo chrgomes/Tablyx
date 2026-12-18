@@ -259,3 +259,16 @@ export function minutesSeconds(totalSeconds: number | null): string {
   const s = Math.max(0, Math.round(totalSeconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+// ---------- online ordering (Phase 4) ----------
+export interface OnlineDelivery {
+  id: Uuid; order_id: Uuid; provider: 'own' | 'uber_direct' | 'doordash_drive'; status: 'pending' | 'requested' | 'assigned' | 'picked_up' | 'delivered' | 'canceled' | 'failed';
+  provider_status: string | null; fee_cents: number | null; tracking_url: string | null; courier_name: string | null; courier_phone: string | null;
+  pickup_eta: string | null; dropoff_eta: string | null; failure_reason: string | null; updated_at: string;
+}
+export interface OnlineOrder extends OrderSummary {
+  online_state: 'awaiting_payment' | 'received' | 'accepted' | 'rejected' | 'canceled' | null; fulfillment_type: 'pickup' | 'delivery' | 'table' | null;
+  scheduled_for: string | null; promised_at: string | null; fire_at: string | null; customer_email: string | null; customer_phone: string | null;
+  payment_choice: string | null; reject_reason: string | null; delivery_address: Record<string, string> | null; delivery: OnlineDelivery | null;
+}
+export interface AssistanceRequest { id: Uuid; table_id: Uuid; table_label: string; kind: 'server' | 'bill' | 'other'; note: string | null; status: 'open' | 'done'; created_at: string; }

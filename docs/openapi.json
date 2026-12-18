@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Restaurant POS Platform API",
-  "version": "0.3.0"
+  "version": "0.4.0"
  },
  "paths": {
   "/api/v1/auth/register": {
@@ -2823,7 +2823,7 @@
         "schema": {
          "type": "array",
          "items": {
-          "$ref": "#/components/schemas/TableOut"
+          "$ref": "#/components/schemas/app__modules__tables__router__TableOut"
          },
          "title": "Response List Tables Api V1 Locations  Location Id  Tables Get"
         }
@@ -2876,7 +2876,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/TableOut"
+         "$ref": "#/components/schemas/app__modules__tables__router__TableOut"
         }
        }
       }
@@ -2929,7 +2929,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/TableOut"
+         "$ref": "#/components/schemas/app__modules__tables__router__TableOut"
         }
        }
       }
@@ -3023,7 +3023,7 @@
         "schema": {
          "type": "array",
          "items": {
-          "$ref": "#/components/schemas/TableOut"
+          "$ref": "#/components/schemas/app__modules__tables__router__TableOut"
          },
          "title": "Response Save Layout Api V1 Locations  Location Id  Tables Layout Put"
         }
@@ -7778,6 +7778,2575 @@
     }
    }
   },
+  "/api/v1/locations/{location_id}/storefront": {
+   "get": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Get Storefront",
+    "operationId": "get_storefront_api_v1_locations__location_id__storefront_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StorefrontOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Put Storefront",
+    "operationId": "put_storefront_api_v1_locations__location_id__storefront_put",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StorefrontIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StorefrontOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/locations/{location_id}/storefront/pause": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Pause Storefront",
+    "description": "Busy? Stop new online orders until a time (None resumes). Allowed from the POS.",
+    "operationId": "pause_storefront_api_v1_locations__location_id__storefront_pause_post",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Until"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StorefrontOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/locations/{location_id}/table-qr": {
+   "get": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "List Table Qr",
+    "operationId": "list_table_qr_api_v1_locations__location_id__table_qr_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TableQrOut"
+         },
+         "title": "Response List Table Qr Api V1 Locations  Location Id  Table Qr Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/tables/{table_id}/qr/rotate": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Rotate Table Qr",
+    "description": "A new code for the table (e.g. a printed code was copied). The old code stops working at once.",
+    "operationId": "rotate_table_qr_api_v1_tables__table_id__qr_rotate_post",
+    "parameters": [
+     {
+      "name": "table_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Table Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TableQrOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/tables/{table_id}/qr.svg": {
+   "get": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Table Qr Svg",
+    "operationId": "table_qr_svg_api_v1_tables__table_id__qr_svg_get",
+    "parameters": [
+     {
+      "name": "table_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Table Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/promo-codes": {
+   "get": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "List Promos",
+    "operationId": "list_promos_api_v1_promo_codes_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PromoOut"
+         },
+         "type": "array",
+         "title": "Response List Promos Api V1 Promo Codes Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Create Promo",
+    "operationId": "create_promo_api_v1_promo_codes_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PromoIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromoOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/promo-codes/{promo_id}": {
+   "put": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Update Promo",
+    "operationId": "update_promo_api_v1_promo_codes__promo_id__put",
+    "parameters": [
+     {
+      "name": "promo_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Promo Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PromoIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromoOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Delete Promo",
+    "description": "Codes already used are kept (orders refer to them) and switched off instead.",
+    "operationId": "delete_promo_api_v1_promo_codes__promo_id__delete",
+    "parameters": [
+     {
+      "name": "promo_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Promo Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/locations/{location_id}/delivery-integrations": {
+   "get": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "List Integrations",
+    "operationId": "list_integrations_api_v1_locations__location_id__delivery_integrations_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/DeliveryIntegrationOut"
+         },
+         "title": "Response List Integrations Api V1 Locations  Location Id  Delivery Integrations Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/locations/{location_id}/delivery-integrations/{provider}": {
+   "put": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Put Integration",
+    "operationId": "put_integration_api_v1_locations__location_id__delivery_integrations__provider__put",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "provider",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Provider"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeliveryIntegrationIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryIntegrationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Delete Integration",
+    "operationId": "delete_integration_api_v1_locations__location_id__delivery_integrations__provider__delete",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "provider",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Provider"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/locations/{location_id}/delivery-integrations/{provider}/test": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Test Integration",
+    "operationId": "test_integration_api_v1_locations__location_id__delivery_integrations__provider__test_post",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "provider",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Provider"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryIntegrationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/customers": {
+   "get": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "List Customers",
+    "operationId": "list_customers_api_v1_customers_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 80
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/CustomerAdminOut"
+         },
+         "title": "Response List Customers Api V1 Customers Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/locations/{location_id}/notifications": {
+   "get": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "List Notifications",
+    "operationId": "list_notifications_api_v1_locations__location_id__notifications_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/NotificationOut"
+         },
+         "title": "Response List Notifications Api V1 Locations  Location Id  Notifications Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/online-orders": {
+   "get": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "List Online Orders",
+    "description": "The POS's online-orders panel: new (needs accepting), in progress, scheduled for later, and done today.",
+    "operationId": "list_online_orders_api_v1_online_orders_get",
+    "parameters": [
+     {
+      "name": "view",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^(active|scheduled|done)$",
+       "default": "active",
+       "title": "View"
+      }
+     },
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/OnlineOrderOut"
+         },
+         "title": "Response List Online Orders Api V1 Online Orders Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/online-orders/{order_id}/accept": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Accept Online Order",
+    "operationId": "accept_online_order_api_v1_online_orders__order_id__accept_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/AcceptIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnlineOrderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/online-orders/{order_id}/reject": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Reject Online Order",
+    "operationId": "reject_online_order_api_v1_online_orders__order_id__reject_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RejectIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnlineOrderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/online-orders/{order_id}/fire-now": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Fire Online Order",
+    "description": "Send a scheduled order to the kitchen early.",
+    "operationId": "fire_online_order_api_v1_online_orders__order_id__fire_now_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnlineOrderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/online-orders/{order_id}/delivery/retry": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Delivery Retry",
+    "operationId": "delivery_retry_api_v1_online_orders__order_id__delivery_retry_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnlineOrderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/online-orders/{order_id}/delivery/cancel": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Delivery Cancel",
+    "operationId": "delivery_cancel_api_v1_online_orders__order_id__delivery_cancel_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnlineOrderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/online-orders/{order_id}/delivery/own": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Delivery Own",
+    "operationId": "delivery_own_api_v1_online_orders__order_id__delivery_own_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnlineOrderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/online-orders/{order_id}/delivery/sync": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Delivery Sync",
+    "operationId": "delivery_sync_api_v1_online_orders__order_id__delivery_sync_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnlineOrderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/online-orders/{order_id}/delivery/status": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Delivery Own Status",
+    "description": "The restaurant's own driver: out for delivery / delivered.",
+    "operationId": "delivery_own_status_api_v1_online_orders__order_id__delivery_status_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OwnDeliveryStatusIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnlineOrderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/assistance": {
+   "get": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "List Assistance",
+    "operationId": "list_assistance_api_v1_assistance_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/AssistanceOut"
+         },
+         "title": "Response List Assistance Api V1 Assistance Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/assistance/{request_id}/done": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Resolve Assistance",
+    "operationId": "resolve_assistance_api_v1_assistance__request_id__done_post",
+    "parameters": [
+     {
+      "name": "request_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Request Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/tables/{table_id}/qr-session": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Open Table Session",
+    "description": "Staff-started QR ordering ('staff' mode): guests can order once a server opens the table.",
+    "operationId": "open_table_session_api_v1_tables__table_id__qr_session_post",
+    "parameters": [
+     {
+      "name": "table_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Table Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TableQrOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/tables/{table_id}/qr-session/close": {
+   "post": {
+    "tags": [
+     "online ordering"
+    ],
+    "summary": "Close Table Session",
+    "operationId": "close_table_session_api_v1_tables__table_id__qr_session_close_post",
+    "parameters": [
+     {
+      "name": "table_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Table Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/stores/{slug}": {
+   "get": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Get Store",
+    "operationId": "get_store_api_v1_public_stores__slug__get",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicStoreOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/stores/{slug}/menu": {
+   "get": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Get Menu",
+    "operationId": "get_menu_api_v1_public_stores__slug__menu_get",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/stores/{slug}/slots": {
+   "get": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Get Slots",
+    "operationId": "get_slots_api_v1_public_stores__slug__slots_get",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     },
+     {
+      "name": "fulfillment",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "pickup",
+       "title": "Fulfillment"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SlotsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/stores/{slug}/quote": {
+   "post": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Quote",
+    "operationId": "quote_api_v1_public_stores__slug__quote_post",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuoteIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuoteOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/stores/{slug}/checkout": {
+   "post": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Checkout",
+    "operationId": "checkout_api_v1_public_stores__slug__checkout_post",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CheckoutIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CheckoutOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/track/{token}": {
+   "get": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Track",
+    "operationId": "track_api_v1_public_track__token__get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrackOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/track/{token}/pay": {
+   "post": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Track Pay",
+    "operationId": "track_pay_api_v1_public_track__token__pay_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentStartOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/track/{token}/cancel": {
+   "post": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Track Cancel",
+    "operationId": "track_cancel_api_v1_public_track__token__cancel_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrackOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/stores/{slug}/account/register": {
+   "post": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Account Register",
+    "operationId": "account_register_api_v1_public_stores__slug__account_register_post",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CustomerRegisterIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomerTokenOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/stores/{slug}/account/login": {
+   "post": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Account Login",
+    "operationId": "account_login_api_v1_public_stores__slug__account_login_post",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CustomerLoginIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomerTokenOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/stores/{slug}/account/logout-everywhere": {
+   "post": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Account Logout All",
+    "operationId": "account_logout_all_api_v1_public_stores__slug__account_logout_everywhere_post",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/stores/{slug}/account": {
+   "get": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Account Get",
+    "operationId": "account_get_api_v1_public_stores__slug__account_get",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomerOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Account Patch",
+    "operationId": "account_patch_api_v1_public_stores__slug__account_patch",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CustomerPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomerOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/stores/{slug}/account/orders": {
+   "get": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Account Orders",
+    "operationId": "account_orders_api_v1_public_stores__slug__account_orders_get",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/HistoryOrderOut"
+         },
+         "title": "Response Account Orders Api V1 Public Stores  Slug  Account Orders Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/tables/{token}": {
+   "get": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Table Info",
+    "operationId": "table_info_api_v1_public_tables__token__get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/app__modules__online__schemas__TableOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/tables/{token}/menu": {
+   "get": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Table Menu",
+    "operationId": "table_menu_api_v1_public_tables__token__menu_get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/tables/{token}/session": {
+   "post": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Table Session",
+    "operationId": "table_session_api_v1_public_tables__token__session_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TableSessionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/tables/{token}/order": {
+   "get": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Table Order",
+    "operationId": "table_order_api_v1_public_tables__token__order_get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     },
+     {
+      "name": "x-table-session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Table-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TableOrderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/tables/{token}/items": {
+   "post": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Table Items",
+    "operationId": "table_items_api_v1_public_tables__token__items_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     },
+     {
+      "name": "x-table-session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Table-Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TableItemsIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TableOrderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/tables/{token}/assist": {
+   "post": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Table Assist",
+    "operationId": "table_assist_api_v1_public_tables__token__assist_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     },
+     {
+      "name": "x-table-session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Table-Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssistIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/tables/{token}/pay": {
+   "post": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Table Pay",
+    "operationId": "table_pay_api_v1_public_tables__token__pay_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     },
+     {
+      "name": "x-table-session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Table-Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TablePayIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentStartOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/tables/{token}/payments/{client_payment_id}": {
+   "get": {
+    "tags": [
+     "customer portal"
+    ],
+    "summary": "Table Payment Status",
+    "description": "The table's browser polls this after confirming a payment (also works before a webhook arrives).",
+    "operationId": "table_payment_status_api_v1_public_tables__token__payments__client_payment_id__get",
+    "parameters": [
+     {
+      "name": "client_payment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Client Payment Id"
+      }
+     },
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     },
+     {
+      "name": "x-table-session",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Table-Session"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -7800,6 +10369,33 @@
  },
  "components": {
   "schemas": {
+   "AcceptIn": {
+    "properties": {
+     "prep_minutes": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 240.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prep Minutes"
+     }
+    },
+    "type": "object",
+    "title": "AcceptIn"
+   },
+   "AcceptMode": {
+    "type": "string",
+    "enum": [
+     "auto",
+     "manual"
+    ],
+    "title": "AcceptMode"
+   },
    "AddItemsIn": {
     "properties": {
      "items": {
@@ -7817,6 +10413,64 @@
      "items"
     ],
     "title": "AddItemsIn"
+   },
+   "AddressIn": {
+    "properties": {
+     "line1": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Line1"
+     },
+     "line2": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Line2"
+     },
+     "city": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 2,
+      "title": "City"
+     },
+     "province": {
+      "type": "string",
+      "pattern": "^(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)$",
+      "title": "Province"
+     },
+     "postal_code": {
+      "type": "string",
+      "pattern": "^[A-Za-z]\\d[A-Za-z][ -]?\\d[A-Za-z]\\d$",
+      "title": "Postal Code"
+     },
+     "instructions": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Instructions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "line1",
+     "city",
+     "province",
+     "postal_code"
+    ],
+    "title": "AddressIn"
    },
    "Approval": {
     "properties": {
@@ -7945,6 +10599,98 @@
     },
     "type": "object",
     "title": "AreaPatch"
+   },
+   "AssistIn": {
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/AssistanceKind"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind"
+    ],
+    "title": "AssistIn"
+   },
+   "AssistanceKind": {
+    "type": "string",
+    "enum": [
+     "server",
+     "bill",
+     "other"
+    ],
+    "title": "AssistanceKind"
+   },
+   "AssistanceOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "table_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Table Id"
+     },
+     "table_label": {
+      "type": "string",
+      "title": "Table Label"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/AssistanceKind"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "status": {
+      "$ref": "#/components/schemas/AssistanceStatus"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "table_id",
+     "table_label",
+     "kind",
+     "note",
+     "status",
+     "created_at"
+    ],
+    "title": "AssistanceOut"
+   },
+   "AssistanceStatus": {
+    "type": "string",
+    "enum": [
+     "open",
+     "done"
+    ],
+    "title": "AssistanceStatus"
    },
    "AuditOut": {
     "properties": {
@@ -8295,6 +11041,74 @@
     "type": "object",
     "title": "Capabilities"
    },
+   "CartItemIn": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Product Id"
+     },
+     "variant_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Id"
+     },
+     "quantity": {
+      "type": "integer",
+      "maximum": 99.0,
+      "minimum": 1.0,
+      "title": "Quantity",
+      "default": 1
+     },
+     "modifiers": {
+      "items": {
+       "$ref": "#/components/schemas/CartModifierIn"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Modifiers",
+      "default": []
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id"
+    ],
+    "title": "CartItemIn"
+   },
+   "CartModifierIn": {
+    "properties": {
+     "modifier_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Modifier Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "modifier_id"
+    ],
+    "title": "CartModifierIn"
+   },
    "CategoryIn": {
     "properties": {
      "name": {
@@ -8511,6 +11325,195 @@
     "type": "object",
     "title": "CategoryPatch"
    },
+   "CheckoutIn": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/CartItemIn"
+      },
+      "type": "array",
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Items"
+     },
+     "fulfillment": {
+      "type": "string",
+      "enum": [
+       "pickup",
+       "delivery"
+      ],
+      "title": "Fulfillment",
+      "default": "pickup"
+     },
+     "promo_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promo Code"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Tip Cents",
+      "default": 0
+     },
+     "postal_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z]\\d[A-Za-z][ -]?\\d[A-Za-z]\\d$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Postal Code"
+     },
+     "client_order_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 8,
+      "title": "Client Order Id"
+     },
+     "scheduled_for": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduled For"
+     },
+     "contact": {
+      "$ref": "#/components/schemas/ContactIn"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AddressIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "payment": {
+      "type": "string",
+      "enum": [
+       "online",
+       "in_store"
+      ],
+      "title": "Payment"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "client_order_id",
+     "contact",
+     "payment"
+    ],
+    "title": "CheckoutIn"
+   },
+   "CheckoutOut": {
+    "properties": {
+     "tracking_token": {
+      "type": "string",
+      "title": "Tracking Token"
+     },
+     "order": {
+      "$ref": "#/components/schemas/TrackOut"
+     },
+     "payment": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PaymentStartOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "payment_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Error"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tracking_token",
+     "order",
+     "payment"
+    ],
+    "title": "CheckoutOut"
+   },
+   "ContactIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "email": {
+      "type": "string",
+      "format": "email",
+      "title": "Email"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "sms_updates": {
+      "type": "boolean",
+      "title": "Sms Updates",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "email"
+    ],
+    "title": "ContactIn"
+   },
    "CurrentDeviceOut": {
     "properties": {
      "device": {
@@ -8539,6 +11542,332 @@
     ],
     "title": "CurrentDeviceOut"
    },
+   "CustomerAdminOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "first_name": {
+      "type": "string",
+      "title": "First Name"
+     },
+     "last_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "marketing_opt_in": {
+      "type": "boolean",
+      "title": "Marketing Opt In"
+     },
+     "default_address": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Address"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "order_count": {
+      "type": "integer",
+      "title": "Order Count",
+      "default": 0
+     },
+     "last_order_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Order At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "email",
+     "first_name",
+     "last_name",
+     "phone",
+     "marketing_opt_in",
+     "default_address",
+     "created_at"
+    ],
+    "title": "CustomerAdminOut"
+   },
+   "CustomerLoginIn": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "format": "email",
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "CustomerLoginIn"
+   },
+   "CustomerOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "first_name": {
+      "type": "string",
+      "title": "First Name"
+     },
+     "last_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "marketing_opt_in": {
+      "type": "boolean",
+      "title": "Marketing Opt In"
+     },
+     "default_address": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Address"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "email",
+     "first_name",
+     "last_name",
+     "phone",
+     "marketing_opt_in",
+     "default_address",
+     "created_at"
+    ],
+    "title": "CustomerOut"
+   },
+   "CustomerPatch": {
+    "properties": {
+     "first_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 80,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First Name"
+     },
+     "last_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 80
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "marketing_opt_in": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Marketing Opt In"
+     },
+     "default_address": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AddressIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "title": "CustomerPatch"
+   },
+   "CustomerRegisterIn": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "format": "email",
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 10,
+      "title": "Password"
+     },
+     "first_name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "First Name"
+     },
+     "last_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 80
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "marketing_opt_in": {
+      "type": "boolean",
+      "title": "Marketing Opt In",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "password",
+     "first_name"
+    ],
+    "title": "CustomerRegisterIn"
+   },
+   "CustomerTokenOut": {
+    "properties": {
+     "access_token": {
+      "type": "string",
+      "title": "Access Token"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Expires At"
+     },
+     "customer": {
+      "$ref": "#/components/schemas/CustomerOut"
+     }
+    },
+    "type": "object",
+    "required": [
+     "access_token",
+     "expires_at",
+     "customer"
+    ],
+    "title": "CustomerTokenOut"
+   },
    "DefaultReaderIn": {
     "properties": {
      "reader_id": {
@@ -8559,6 +11888,285 @@
      "reader_id"
     ],
     "title": "DefaultReaderIn"
+   },
+   "DeliveryIntegrationIn": {
+    "properties": {
+     "credentials": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Credentials"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active",
+      "default": true
+     },
+     "sandbox": {
+      "type": "boolean",
+      "title": "Sandbox",
+      "default": true
+     },
+     "pickup_instructions": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pickup Instructions"
+     }
+    },
+    "type": "object",
+    "title": "DeliveryIntegrationIn",
+    "description": "Credentials for the location's own courier-service account. Fields depend on the provider:\nUber Direct: customer_id, client_id, client_secret, webhook_signing_key (optional).\nDoorDash Drive: developer_id, key_id, signing_secret, webhook_token (optional)."
+   },
+   "DeliveryIntegrationOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "provider": {
+      "$ref": "#/components/schemas/DeliveryProviderCode"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "sandbox": {
+      "type": "boolean",
+      "title": "Sandbox"
+     },
+     "credential_hint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Credential Hint"
+     },
+     "pickup_instructions": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pickup Instructions"
+     },
+     "last_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Error"
+     },
+     "verified_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Verified At"
+     },
+     "webhook_url": {
+      "type": "string",
+      "title": "Webhook Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "provider",
+     "is_active",
+     "sandbox",
+     "credential_hint",
+     "pickup_instructions",
+     "last_error",
+     "verified_at",
+     "webhook_url"
+    ],
+    "title": "DeliveryIntegrationOut"
+   },
+   "DeliveryOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "provider": {
+      "$ref": "#/components/schemas/DeliveryProviderCode"
+     },
+     "status": {
+      "$ref": "#/components/schemas/DeliveryStatus"
+     },
+     "provider_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider Status"
+     },
+     "fee_cents": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fee Cents"
+     },
+     "tracking_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tracking Url"
+     },
+     "courier_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Courier Name"
+     },
+     "courier_phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Courier Phone"
+     },
+     "pickup_eta": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pickup Eta"
+     },
+     "dropoff_eta": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dropoff Eta"
+     },
+     "failure_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failure Reason"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "order_id",
+     "provider",
+     "status",
+     "provider_status",
+     "fee_cents",
+     "tracking_url",
+     "courier_name",
+     "courier_phone",
+     "pickup_eta",
+     "dropoff_eta",
+     "failure_reason",
+     "updated_at"
+    ],
+    "title": "DeliveryOut"
+   },
+   "DeliveryProviderCode": {
+    "type": "string",
+    "enum": [
+     "own",
+     "uber_direct",
+     "doordash_drive"
+    ],
+    "title": "DeliveryProviderCode"
+   },
+   "DeliveryStatus": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "requested",
+     "assigned",
+     "picked_up",
+     "delivered",
+     "canceled",
+     "failed"
+    ],
+    "title": "DeliveryStatus"
    },
    "DeviceCategory": {
     "type": "string",
@@ -9331,6 +12939,15 @@
     ],
     "title": "FulfillmentStatus"
    },
+   "FulfillmentType": {
+    "type": "string",
+    "enum": [
+     "pickup",
+     "delivery",
+     "table"
+    ],
+    "title": "FulfillmentType"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -9343,6 +12960,69 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "HistoryOrderOut": {
+    "properties": {
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "store_slug": {
+      "type": "string",
+      "title": "Store Slug"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "fulfillment_type": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FulfillmentType"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "stage": {
+      "type": "string",
+      "title": "Stage"
+     },
+     "total_cents": {
+      "type": "integer",
+      "title": "Total Cents"
+     },
+     "item_summary": {
+      "type": "string",
+      "title": "Item Summary"
+     },
+     "tracking_token": {
+      "type": "string",
+      "title": "Tracking Token"
+     },
+     "reorder": {
+      "items": {
+       "$ref": "#/components/schemas/CartItemIn"
+      },
+      "type": "array",
+      "title": "Reorder"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_number",
+     "store_slug",
+     "created_at",
+     "fulfillment_type",
+     "stage",
+     "total_cents",
+     "item_summary",
+     "tracking_token",
+     "reorder"
+    ],
+    "title": "HistoryOrderOut"
    },
    "ItemIn": {
     "properties": {
@@ -11125,6 +14805,392 @@
     ],
     "title": "ModifierOut"
    },
+   "NotificationChannel": {
+    "type": "string",
+    "enum": [
+     "sms",
+     "email"
+    ],
+    "title": "NotificationChannel"
+   },
+   "NotificationOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "order_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Id"
+     },
+     "channel": {
+      "$ref": "#/components/schemas/NotificationChannel"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "to_address": {
+      "type": "string",
+      "title": "To Address"
+     },
+     "status": {
+      "$ref": "#/components/schemas/NotificationStatus"
+     },
+     "attempts": {
+      "type": "integer",
+      "title": "Attempts"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "sent_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sent At"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "order_id",
+     "channel",
+     "kind",
+     "to_address",
+     "status",
+     "attempts",
+     "error",
+     "sent_at",
+     "created_at"
+    ],
+    "title": "NotificationOut"
+   },
+   "NotificationStatus": {
+    "type": "string",
+    "enum": [
+     "queued",
+     "sent",
+     "failed",
+     "skipped"
+    ],
+    "title": "NotificationStatus"
+   },
+   "OnlineOrderOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "channel": {
+      "$ref": "#/components/schemas/OrderChannel"
+     },
+     "status": {
+      "$ref": "#/components/schemas/OrderStatus"
+     },
+     "payment_status": {
+      "$ref": "#/components/schemas/PaymentStatus"
+     },
+     "table_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table Id"
+     },
+     "server_employee_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server Employee Id"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "guest_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Guest Count"
+     },
+     "total_cents": {
+      "type": "integer",
+      "title": "Total Cents"
+     },
+     "paid_cents": {
+      "type": "integer",
+      "title": "Paid Cents"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "title": "Tip Cents"
+     },
+     "item_count": {
+      "type": "integer",
+      "title": "Item Count",
+      "default": 0
+     },
+     "fulfillment_status": {
+      "$ref": "#/components/schemas/FulfillmentStatus",
+      "default": "none"
+     },
+     "is_rush": {
+      "type": "boolean",
+      "title": "Is Rush",
+      "default": false
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
+     },
+     "online_state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OnlineState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "fulfillment_type": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FulfillmentType"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "scheduled_for": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduled For"
+     },
+     "promised_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promised At"
+     },
+     "opened_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Opened At"
+     },
+     "closed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closed At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "delivery": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DeliveryOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "customer_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Email"
+     },
+     "customer_phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Phone"
+     },
+     "payment_choice": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Choice"
+     },
+     "reject_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reject Reason"
+     },
+     "delivery_address": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delivery Address"
+     },
+     "fire_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fire At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "location_id",
+     "order_number",
+     "channel",
+     "status",
+     "payment_status",
+     "table_id",
+     "server_employee_id",
+     "customer_name",
+     "guest_count",
+     "total_cents",
+     "paid_cents",
+     "tip_cents",
+     "opened_at",
+     "closed_at",
+     "updated_at"
+    ],
+    "title": "OnlineOrderOut"
+   },
+   "OnlineState": {
+    "type": "string",
+    "enum": [
+     "awaiting_payment",
+     "received",
+     "accepted",
+     "rejected",
+     "canceled"
+    ],
+    "title": "OnlineState",
+    "description": "Where an order placed by a customer (web, phone, QR code) stands with the restaurant.\nKitchen progress stays in FulfillmentStatus; handing over / delivery in Delivery."
+   },
    "OpenOrderSummary": {
     "properties": {
      "id": {
@@ -11537,6 +15603,124 @@
       ],
       "title": "Picked Up At"
      },
+     "online_state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OnlineState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "fulfillment_type": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FulfillmentType"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "customer_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Email"
+     },
+     "payment_choice": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Choice"
+     },
+     "scheduled_for": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduled For"
+     },
+     "promised_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promised At"
+     },
+     "fire_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fire At"
+     },
+     "accepted_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accepted At"
+     },
+     "reject_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reject Reason"
+     },
+     "delivery_address": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delivery Address"
+     },
+     "delivery_fee_cents": {
+      "type": "integer",
+      "title": "Delivery Fee Cents",
+      "default": 0
+     },
      "opened_at": {
       "type": "string",
       "format": "date-time",
@@ -11847,6 +16031,50 @@
       ],
       "title": "Ready At"
      },
+     "online_state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OnlineState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "fulfillment_type": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FulfillmentType"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "scheduled_for": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduled For"
+     },
+     "promised_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promised At"
+     },
      "opened_at": {
       "type": "string",
       "format": "date-time",
@@ -11890,6 +16118,23 @@
      "updated_at"
     ],
     "title": "OrderSummaryOut"
+   },
+   "OwnDeliveryStatusIn": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "picked_up",
+       "delivered"
+      ],
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "OwnDeliveryStatusIn"
    },
    "PaymentCreate": {
     "properties": {
@@ -12417,6 +16662,34 @@
      "receipt_footer"
     ],
     "title": "PaymentSettingsOut"
+   },
+   "PaymentStartOut": {
+    "properties": {
+     "client_secret": {
+      "type": "string",
+      "title": "Client Secret"
+     },
+     "publishable_key": {
+      "type": "string",
+      "title": "Publishable Key"
+     },
+     "account": {
+      "type": "string",
+      "title": "Account"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "title": "Amount Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_secret",
+     "publishable_key",
+     "account",
+     "amount_cents"
+    ],
+    "title": "PaymentStartOut"
    },
    "PaymentState": {
     "type": "string",
@@ -13632,6 +17905,712 @@
     "type": "object",
     "title": "ProductPatch"
    },
+   "PromoIn": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{3,40}$",
+      "title": "Code"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "discount_type": {
+      "$ref": "#/components/schemas/DiscountType"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Value"
+     },
+     "max_discount_cents": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 100000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Discount Cents"
+     },
+     "min_subtotal_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Min Subtotal Cents",
+      "default": 0
+     },
+     "starts_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Starts At"
+     },
+     "ends_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends At"
+     },
+     "max_redemptions": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Redemptions"
+     },
+     "max_per_customer": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Per Customer"
+     },
+     "location_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "Location Ids",
+      "default": []
+     },
+     "channels": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "pickup",
+        "delivery"
+       ]
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Channels",
+      "default": [
+       "pickup",
+       "delivery"
+      ]
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active",
+      "default": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "discount_type",
+     "value"
+    ],
+    "title": "PromoIn"
+   },
+   "PromoOut": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{3,40}$",
+      "title": "Code"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "discount_type": {
+      "$ref": "#/components/schemas/DiscountType"
+     },
+     "value": {
+      "type": "string",
+      "title": "Value"
+     },
+     "max_discount_cents": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 100000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Discount Cents"
+     },
+     "min_subtotal_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Min Subtotal Cents",
+      "default": 0
+     },
+     "starts_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Starts At"
+     },
+     "ends_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends At"
+     },
+     "max_redemptions": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Redemptions"
+     },
+     "max_per_customer": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Per Customer"
+     },
+     "location_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "Location Ids",
+      "default": []
+     },
+     "channels": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "pickup",
+        "delivery"
+       ]
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Channels",
+      "default": [
+       "pickup",
+       "delivery"
+      ]
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active",
+      "default": true
+     },
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "redemption_count": {
+      "type": "integer",
+      "title": "Redemption Count"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "discount_type",
+     "value",
+     "id",
+     "redemption_count",
+     "created_at"
+    ],
+    "title": "PromoOut"
+   },
+   "PublicStoreOut": {
+    "properties": {
+     "slug": {
+      "type": "string",
+      "title": "Slug"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "restaurant_name": {
+      "type": "string",
+      "title": "Restaurant Name"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "brand_color": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Brand Color"
+     },
+     "logo_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Logo Url"
+     },
+     "hero_image_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hero Image Url"
+     },
+     "address": {
+      "type": "string",
+      "title": "Address"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     },
+     "hours": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Hours"
+     },
+     "is_open": {
+      "type": "boolean",
+      "title": "Is Open"
+     },
+     "accepting_orders": {
+      "type": "boolean",
+      "title": "Accepting Orders"
+     },
+     "paused_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paused Until"
+     },
+     "pickup_enabled": {
+      "type": "boolean",
+      "title": "Pickup Enabled"
+     },
+     "delivery_enabled": {
+      "type": "boolean",
+      "title": "Delivery Enabled"
+     },
+     "delivery_fee_cents": {
+      "type": "integer",
+      "title": "Delivery Fee Cents"
+     },
+     "delivery_min_subtotal_cents": {
+      "type": "integer",
+      "title": "Delivery Min Subtotal Cents"
+     },
+     "delivery_postal_prefixes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Delivery Postal Prefixes"
+     },
+     "prep_minutes": {
+      "type": "integer",
+      "title": "Prep Minutes"
+     },
+     "delivery_minutes": {
+      "type": "integer",
+      "title": "Delivery Minutes"
+     },
+     "courier_delivery": {
+      "type": "boolean",
+      "title": "Courier Delivery"
+     },
+     "pay_online": {
+      "type": "boolean",
+      "title": "Pay Online"
+     },
+     "pay_in_store": {
+      "type": "boolean",
+      "title": "Pay In Store"
+     },
+     "tips_online": {
+      "type": "boolean",
+      "title": "Tips Online"
+     },
+     "tip_percentages": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Tip Percentages"
+     },
+     "stripe": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stripe"
+     }
+    },
+    "type": "object",
+    "required": [
+     "slug",
+     "name",
+     "restaurant_name",
+     "description",
+     "brand_color",
+     "logo_url",
+     "hero_image_url",
+     "address",
+     "phone",
+     "timezone",
+     "hours",
+     "is_open",
+     "accepting_orders",
+     "paused_until",
+     "pickup_enabled",
+     "delivery_enabled",
+     "delivery_fee_cents",
+     "delivery_min_subtotal_cents",
+     "delivery_postal_prefixes",
+     "prep_minutes",
+     "delivery_minutes",
+     "courier_delivery",
+     "pay_online",
+     "pay_in_store",
+     "tips_online",
+     "tip_percentages",
+     "stripe"
+    ],
+    "title": "PublicStoreOut"
+   },
+   "QrOrderMode": {
+    "type": "string",
+    "enum": [
+     "scan",
+     "staff"
+    ],
+    "title": "QrOrderMode"
+   },
+   "QuoteIn": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/CartItemIn"
+      },
+      "type": "array",
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Items"
+     },
+     "fulfillment": {
+      "type": "string",
+      "enum": [
+       "pickup",
+       "delivery"
+      ],
+      "title": "Fulfillment",
+      "default": "pickup"
+     },
+     "promo_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promo Code"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Tip Cents",
+      "default": 0
+     },
+     "postal_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z]\\d[A-Za-z][ -]?\\d[A-Za-z]\\d$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Postal Code"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "title": "QuoteIn"
+   },
+   "QuoteLineOut": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Product Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "variant_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Name"
+     },
+     "modifiers": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Modifiers"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     },
+     "unit_price_cents": {
+      "type": "integer",
+      "title": "Unit Price Cents"
+     },
+     "line_total_cents": {
+      "type": "integer",
+      "title": "Line Total Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "name",
+     "variant_name",
+     "modifiers",
+     "quantity",
+     "unit_price_cents",
+     "line_total_cents"
+    ],
+    "title": "QuoteLineOut"
+   },
+   "QuoteOut": {
+    "properties": {
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/QuoteLineOut"
+      },
+      "type": "array",
+      "title": "Lines"
+     },
+     "subtotal_cents": {
+      "type": "integer",
+      "title": "Subtotal Cents"
+     },
+     "discount_cents": {
+      "type": "integer",
+      "title": "Discount Cents"
+     },
+     "discount_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discount Label"
+     },
+     "delivery_fee_cents": {
+      "type": "integer",
+      "title": "Delivery Fee Cents"
+     },
+     "tax_cents": {
+      "type": "integer",
+      "title": "Tax Cents"
+     },
+     "taxes": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Taxes"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "title": "Tip Cents"
+     },
+     "total_cents": {
+      "type": "integer",
+      "title": "Total Cents"
+     },
+     "charge_cents": {
+      "type": "integer",
+      "title": "Charge Cents"
+     },
+     "promo_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promo Error"
+     },
+     "delivery_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delivery Error"
+     }
+    },
+    "type": "object",
+    "required": [
+     "lines",
+     "subtotal_cents",
+     "discount_cents",
+     "discount_label",
+     "delivery_fee_cents",
+     "tax_cents",
+     "taxes",
+     "tip_cents",
+     "total_cents",
+     "charge_cents"
+    ],
+    "title": "QuoteOut"
+   },
    "ReaderCreate": {
     "properties": {
      "location_id": {
@@ -14155,6 +19134,21 @@
      "province"
     ],
     "title": "RegisterTenantIn"
+   },
+   "RejectIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "RejectIn"
    },
    "RelayJobOut": {
     "properties": {
@@ -14896,6 +19890,35 @@
     "type": "object",
     "title": "SimulateIn"
    },
+   "SlotsOut": {
+    "properties": {
+     "asap": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asap"
+     },
+     "days": {
+      "items": {
+       "$ref": "#/components/schemas/TimeSlotDay"
+      },
+      "type": "array",
+      "title": "Days"
+     }
+    },
+    "type": "object",
+    "required": [
+     "asap",
+     "days"
+    ],
+    "title": "SlotsOut"
+   },
    "SplitIn": {
     "properties": {
      "mode": {
@@ -15226,6 +20249,534 @@
     "type": "object",
     "title": "StationPatch"
    },
+   "StorefrontIn": {
+    "properties": {
+     "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{1,78}[a-z0-9])$",
+      "title": "Slug"
+     },
+     "enabled": {
+      "type": "boolean",
+      "title": "Enabled",
+      "default": false
+     },
+     "display_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "brand_color": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Brand Color"
+     },
+     "logo_url": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500,
+        "pattern": "^https://\\S+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Logo Url"
+     },
+     "hero_image_url": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500,
+        "pattern": "^https://\\S+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hero Image Url"
+     },
+     "pickup_enabled": {
+      "type": "boolean",
+      "title": "Pickup Enabled",
+      "default": true
+     },
+     "delivery_enabled": {
+      "type": "boolean",
+      "title": "Delivery Enabled",
+      "default": false
+     },
+     "accept_mode": {
+      "$ref": "#/components/schemas/AcceptMode",
+      "default": "auto"
+     },
+     "hours": {
+      "additionalProperties": {
+       "items": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Hours"
+     },
+     "prep_minutes": {
+      "type": "integer",
+      "maximum": 240.0,
+      "minimum": 0.0,
+      "title": "Prep Minutes",
+      "default": 20
+     },
+     "slot_minutes": {
+      "type": "integer",
+      "maximum": 120.0,
+      "minimum": 5.0,
+      "title": "Slot Minutes",
+      "default": 15
+     },
+     "days_ahead": {
+      "type": "integer",
+      "maximum": 30.0,
+      "minimum": 0.0,
+      "title": "Days Ahead",
+      "default": 7
+     },
+     "max_orders_per_slot": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 500.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Orders Per Slot"
+     },
+     "paused_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paused Until"
+     },
+     "pay_online": {
+      "type": "boolean",
+      "title": "Pay Online",
+      "default": true
+     },
+     "pay_in_store": {
+      "type": "boolean",
+      "title": "Pay In Store",
+      "default": true
+     },
+     "tips_online": {
+      "type": "boolean",
+      "title": "Tips Online",
+      "default": true
+     },
+     "delivery_provider": {
+      "$ref": "#/components/schemas/DeliveryProviderCode",
+      "default": "own"
+     },
+     "delivery_fee_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Delivery Fee Cents",
+      "default": 0
+     },
+     "delivery_min_subtotal_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Delivery Min Subtotal Cents",
+      "default": 0
+     },
+     "delivery_minutes": {
+      "type": "integer",
+      "maximum": 180.0,
+      "minimum": 5.0,
+      "title": "Delivery Minutes",
+      "default": 30
+     },
+     "delivery_postal_prefixes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 200,
+      "title": "Delivery Postal Prefixes",
+      "default": []
+     },
+     "qr_enabled": {
+      "type": "boolean",
+      "title": "Qr Enabled",
+      "default": false
+     },
+     "qr_order_mode": {
+      "$ref": "#/components/schemas/QrOrderMode",
+      "default": "scan"
+     },
+     "qr_auto_send": {
+      "type": "boolean",
+      "title": "Qr Auto Send",
+      "default": true
+     },
+     "qr_pay_online": {
+      "type": "boolean",
+      "title": "Qr Pay Online",
+      "default": true
+     },
+     "qr_assistance": {
+      "type": "boolean",
+      "title": "Qr Assistance",
+      "default": true
+     },
+     "qr_session_minutes": {
+      "type": "integer",
+      "maximum": 720.0,
+      "minimum": 15.0,
+      "title": "Qr Session Minutes",
+      "default": 180
+     },
+     "notify_email": {
+      "type": "boolean",
+      "title": "Notify Email",
+      "default": true
+     },
+     "notify_sms": {
+      "type": "boolean",
+      "title": "Notify Sms",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "slug",
+     "hours"
+    ],
+    "title": "StorefrontIn"
+   },
+   "StorefrontOut": {
+    "properties": {
+     "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{1,78}[a-z0-9])$",
+      "title": "Slug"
+     },
+     "enabled": {
+      "type": "boolean",
+      "title": "Enabled",
+      "default": false
+     },
+     "display_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "brand_color": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Brand Color"
+     },
+     "logo_url": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500,
+        "pattern": "^https://\\S+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Logo Url"
+     },
+     "hero_image_url": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500,
+        "pattern": "^https://\\S+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hero Image Url"
+     },
+     "pickup_enabled": {
+      "type": "boolean",
+      "title": "Pickup Enabled",
+      "default": true
+     },
+     "delivery_enabled": {
+      "type": "boolean",
+      "title": "Delivery Enabled",
+      "default": false
+     },
+     "accept_mode": {
+      "$ref": "#/components/schemas/AcceptMode",
+      "default": "auto"
+     },
+     "hours": {
+      "additionalProperties": {
+       "items": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Hours"
+     },
+     "prep_minutes": {
+      "type": "integer",
+      "maximum": 240.0,
+      "minimum": 0.0,
+      "title": "Prep Minutes",
+      "default": 20
+     },
+     "slot_minutes": {
+      "type": "integer",
+      "maximum": 120.0,
+      "minimum": 5.0,
+      "title": "Slot Minutes",
+      "default": 15
+     },
+     "days_ahead": {
+      "type": "integer",
+      "maximum": 30.0,
+      "minimum": 0.0,
+      "title": "Days Ahead",
+      "default": 7
+     },
+     "max_orders_per_slot": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 500.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Orders Per Slot"
+     },
+     "paused_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paused Until"
+     },
+     "pay_online": {
+      "type": "boolean",
+      "title": "Pay Online",
+      "default": true
+     },
+     "pay_in_store": {
+      "type": "boolean",
+      "title": "Pay In Store",
+      "default": true
+     },
+     "tips_online": {
+      "type": "boolean",
+      "title": "Tips Online",
+      "default": true
+     },
+     "delivery_provider": {
+      "$ref": "#/components/schemas/DeliveryProviderCode",
+      "default": "own"
+     },
+     "delivery_fee_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Delivery Fee Cents",
+      "default": 0
+     },
+     "delivery_min_subtotal_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Delivery Min Subtotal Cents",
+      "default": 0
+     },
+     "delivery_minutes": {
+      "type": "integer",
+      "maximum": 180.0,
+      "minimum": 5.0,
+      "title": "Delivery Minutes",
+      "default": 30
+     },
+     "delivery_postal_prefixes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 200,
+      "title": "Delivery Postal Prefixes",
+      "default": []
+     },
+     "qr_enabled": {
+      "type": "boolean",
+      "title": "Qr Enabled",
+      "default": false
+     },
+     "qr_order_mode": {
+      "$ref": "#/components/schemas/QrOrderMode",
+      "default": "scan"
+     },
+     "qr_auto_send": {
+      "type": "boolean",
+      "title": "Qr Auto Send",
+      "default": true
+     },
+     "qr_pay_online": {
+      "type": "boolean",
+      "title": "Qr Pay Online",
+      "default": true
+     },
+     "qr_assistance": {
+      "type": "boolean",
+      "title": "Qr Assistance",
+      "default": true
+     },
+     "qr_session_minutes": {
+      "type": "integer",
+      "maximum": 720.0,
+      "minimum": 15.0,
+      "title": "Qr Session Minutes",
+      "default": 180
+     },
+     "notify_email": {
+      "type": "boolean",
+      "title": "Notify Email",
+      "default": true
+     },
+     "notify_sms": {
+      "type": "boolean",
+      "title": "Notify Sms",
+      "default": false
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "public_url": {
+      "type": "string",
+      "title": "Public Url"
+     },
+     "online_payments_ready": {
+      "type": "boolean",
+      "title": "Online Payments Ready"
+     },
+     "email_configured": {
+      "type": "boolean",
+      "title": "Email Configured"
+     },
+     "sms_configured": {
+      "type": "boolean",
+      "title": "Sms Configured"
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "slug",
+     "hours",
+     "location_id",
+     "public_url",
+     "online_payments_ready",
+     "email_configured",
+     "sms_configured"
+    ],
+    "title": "StorefrontOut"
+   },
    "TableIn": {
     "properties": {
      "pos_x": {
@@ -15302,102 +20853,116 @@
     ],
     "title": "TableIn"
    },
-   "TableOut": {
+   "TableItemsIn": {
     "properties": {
-     "pos_x": {
-      "type": "integer",
-      "maximum": 200.0,
-      "minimum": 0.0,
-      "title": "Pos X",
-      "default": 0
-     },
-     "pos_y": {
-      "type": "integer",
-      "maximum": 200.0,
-      "minimum": 0.0,
-      "title": "Pos Y",
-      "default": 0
-     },
-     "width": {
-      "type": "integer",
-      "maximum": 20.0,
-      "minimum": 1.0,
-      "title": "Width",
-      "default": 1
-     },
-     "height": {
-      "type": "integer",
-      "maximum": 20.0,
-      "minimum": 1.0,
-      "title": "Height",
-      "default": 1
-     },
-     "id": {
+     "client_round_id": {
       "type": "string",
-      "format": "uuid",
-      "title": "Id"
+      "maxLength": 64,
+      "minLength": 8,
+      "title": "Client Round Id"
      },
-     "created_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Created At"
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/CartItemIn"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Items"
      },
-     "updated_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Updated At"
-     },
-     "location_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Location Id"
-     },
-     "area_id": {
+     "name": {
       "anyOf": [
        {
         "type": "string",
-        "format": "uuid"
+        "maxLength": 60
        },
        {
         "type": "null"
        }
       ],
-      "title": "Area Id"
-     },
-     "label": {
-      "type": "string",
-      "title": "Label"
-     },
-     "seats": {
-      "type": "integer",
-      "title": "Seats"
-     },
-     "shape": {
-      "$ref": "#/components/schemas/TableShape"
-     },
-     "is_active": {
-      "type": "boolean",
-      "title": "Is Active"
-     },
-     "out_of_service": {
-      "type": "boolean",
-      "title": "Out Of Service"
+      "title": "Name"
      }
     },
     "type": "object",
     "required": [
-     "id",
-     "created_at",
-     "updated_at",
-     "location_id",
-     "area_id",
-     "label",
-     "seats",
-     "shape",
-     "is_active",
-     "out_of_service"
+     "client_round_id",
+     "items"
     ],
-    "title": "TableOut"
+    "title": "TableItemsIn"
+   },
+   "TableOrderOut": {
+    "properties": {
+     "order_number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Number"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/TrackItemOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "subtotal_cents": {
+      "type": "integer",
+      "title": "Subtotal Cents"
+     },
+     "discount_cents": {
+      "type": "integer",
+      "title": "Discount Cents"
+     },
+     "tax_cents": {
+      "type": "integer",
+      "title": "Tax Cents"
+     },
+     "total_cents": {
+      "type": "integer",
+      "title": "Total Cents"
+     },
+     "paid_cents": {
+      "type": "integer",
+      "title": "Paid Cents"
+     },
+     "balance_due_cents": {
+      "type": "integer",
+      "title": "Balance Due Cents"
+     },
+     "pending_count": {
+      "type": "integer",
+      "title": "Pending Count"
+     },
+     "fulfillment_status": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FulfillmentStatus"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_number",
+     "items",
+     "subtotal_cents",
+     "discount_cents",
+     "tax_cents",
+     "total_cents",
+     "paid_cents",
+     "balance_due_cents",
+     "pending_count",
+     "fulfillment_status"
+    ],
+    "title": "TableOrderOut"
    },
    "TablePatch": {
     "properties": {
@@ -15526,6 +21091,120 @@
     },
     "type": "object",
     "title": "TablePatch"
+   },
+   "TablePayIn": {
+    "properties": {
+     "client_payment_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 8,
+      "title": "Client Payment Id"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Tip Cents",
+      "default": 0
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "email"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_payment_id"
+    ],
+    "title": "TablePayIn"
+   },
+   "TableQrOut": {
+    "properties": {
+     "table_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Table Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "area": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Area"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "session_open": {
+      "type": "boolean",
+      "title": "Session Open"
+     },
+     "session_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "table_id",
+     "label",
+     "area",
+     "url",
+     "session_open",
+     "session_id"
+    ],
+    "title": "TableQrOut"
+   },
+   "TableSessionOut": {
+    "properties": {
+     "session_token": {
+      "type": "string",
+      "title": "Session Token"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Expires At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_token",
+     "expires_at"
+    ],
+    "title": "TableSessionOut"
    },
    "TableShape": {
     "type": "string",
@@ -16407,6 +22086,28 @@
     ],
     "title": "TicketStatus"
    },
+   "TimeSlotDay": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "title": "Date"
+     },
+     "times": {
+      "items": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "type": "array",
+      "title": "Times"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "times"
+    ],
+    "title": "TimeSlotDay"
+   },
    "TokenOut": {
     "properties": {
      "access_token": {
@@ -16440,6 +22141,351 @@
      "scope"
     ],
     "title": "TokenOut"
+   },
+   "TrackDeliveryOut": {
+    "properties": {
+     "provider": {
+      "$ref": "#/components/schemas/DeliveryProviderCode"
+     },
+     "status": {
+      "$ref": "#/components/schemas/DeliveryStatus"
+     },
+     "tracking_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tracking Url"
+     },
+     "courier_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Courier Name"
+     },
+     "dropoff_eta": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dropoff Eta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "provider",
+     "status",
+     "tracking_url",
+     "courier_name",
+     "dropoff_eta"
+    ],
+    "title": "TrackDeliveryOut"
+   },
+   "TrackItemOut": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "variant_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Name"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     },
+     "modifiers": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Modifiers"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "line_total_cents": {
+      "type": "integer",
+      "title": "Line Total Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "variant_name",
+     "quantity",
+     "modifiers",
+     "notes",
+     "line_total_cents"
+    ],
+    "title": "TrackItemOut"
+   },
+   "TrackOut": {
+    "properties": {
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "store_slug": {
+      "type": "string",
+      "title": "Store Slug"
+     },
+     "store_name": {
+      "type": "string",
+      "title": "Store Name"
+     },
+     "store_phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Store Phone"
+     },
+     "fulfillment_type": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FulfillmentType"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "online_state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/OnlineState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "$ref": "#/components/schemas/OrderStatus"
+     },
+     "stage": {
+      "type": "string",
+      "title": "Stage"
+     },
+     "payment_status": {
+      "$ref": "#/components/schemas/PaymentStatus"
+     },
+     "payment_choice": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Choice"
+     },
+     "fulfillment_status": {
+      "$ref": "#/components/schemas/FulfillmentStatus"
+     },
+     "scheduled_for": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduled For"
+     },
+     "promised_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promised At"
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "delivery_address": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delivery Address"
+     },
+     "reject_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reject Reason"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/TrackItemOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "subtotal_cents": {
+      "type": "integer",
+      "title": "Subtotal Cents"
+     },
+     "discount_cents": {
+      "type": "integer",
+      "title": "Discount Cents"
+     },
+     "delivery_fee_cents": {
+      "type": "integer",
+      "title": "Delivery Fee Cents"
+     },
+     "tax_cents": {
+      "type": "integer",
+      "title": "Tax Cents"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "title": "Tip Cents"
+     },
+     "total_cents": {
+      "type": "integer",
+      "title": "Total Cents"
+     },
+     "paid_cents": {
+      "type": "integer",
+      "title": "Paid Cents"
+     },
+     "balance_due_cents": {
+      "type": "integer",
+      "title": "Balance Due Cents"
+     },
+     "delivery": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TrackDeliveryOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "can_cancel": {
+      "type": "boolean",
+      "title": "Can Cancel"
+     },
+     "can_pay": {
+      "type": "boolean",
+      "title": "Can Pay"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_number",
+     "store_slug",
+     "store_name",
+     "store_phone",
+     "fulfillment_type",
+     "online_state",
+     "status",
+     "stage",
+     "payment_status",
+     "payment_choice",
+     "fulfillment_status",
+     "scheduled_for",
+     "promised_at",
+     "ready_at",
+     "customer_name",
+     "delivery_address",
+     "reject_reason",
+     "items",
+     "subtotal_cents",
+     "discount_cents",
+     "delivery_fee_cents",
+     "tax_cents",
+     "tip_cents",
+     "total_cents",
+     "paid_cents",
+     "balance_due_cents",
+     "delivery",
+     "created_at",
+     "can_cancel",
+     "can_pay"
+    ],
+    "title": "TrackOut"
    },
    "TransactionOut": {
     "properties": {
@@ -16973,6 +23019,144 @@
      "reason"
     ],
     "title": "VoidIn"
+   },
+   "app__modules__online__schemas__TableOut": {
+    "properties": {
+     "store": {
+      "$ref": "#/components/schemas/PublicStoreOut"
+     },
+     "table_label": {
+      "type": "string",
+      "title": "Table Label"
+     },
+     "qr_enabled": {
+      "type": "boolean",
+      "title": "Qr Enabled"
+     },
+     "mode": {
+      "$ref": "#/components/schemas/QrOrderMode"
+     },
+     "session_open": {
+      "type": "boolean",
+      "title": "Session Open"
+     },
+     "assistance": {
+      "type": "boolean",
+      "title": "Assistance"
+     },
+     "pay_online": {
+      "type": "boolean",
+      "title": "Pay Online"
+     }
+    },
+    "type": "object",
+    "required": [
+     "store",
+     "table_label",
+     "qr_enabled",
+     "mode",
+     "session_open",
+     "assistance",
+     "pay_online"
+    ],
+    "title": "TableOut"
+   },
+   "app__modules__tables__router__TableOut": {
+    "properties": {
+     "pos_x": {
+      "type": "integer",
+      "maximum": 200.0,
+      "minimum": 0.0,
+      "title": "Pos X",
+      "default": 0
+     },
+     "pos_y": {
+      "type": "integer",
+      "maximum": 200.0,
+      "minimum": 0.0,
+      "title": "Pos Y",
+      "default": 0
+     },
+     "width": {
+      "type": "integer",
+      "maximum": 20.0,
+      "minimum": 1.0,
+      "title": "Width",
+      "default": 1
+     },
+     "height": {
+      "type": "integer",
+      "maximum": 20.0,
+      "minimum": 1.0,
+      "title": "Height",
+      "default": 1
+     },
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "area_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Area Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "seats": {
+      "type": "integer",
+      "title": "Seats"
+     },
+     "shape": {
+      "$ref": "#/components/schemas/TableShape"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "out_of_service": {
+      "type": "boolean",
+      "title": "Out Of Service"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "created_at",
+     "updated_at",
+     "location_id",
+     "area_id",
+     "label",
+     "seats",
+     "shape",
+     "is_active",
+     "out_of_service"
+    ],
+    "title": "TableOut"
    }
   }
  }

@@ -137,6 +137,7 @@ class PublicStoreOut(Schema):
     delivery_postal_prefixes: list[str]
     prep_minutes: int
     delivery_minutes: int
+    courier_delivery: bool  # a courier service delivers: such orders are paid online
     pay_online: bool  # online card payments available now
     pay_in_store: bool
     tips_online: bool

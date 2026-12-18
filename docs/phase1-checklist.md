@@ -35,8 +35,8 @@
 
 ## Roadmap
 2. Stripe Terminal & payments: done, see `phase2-checklist.md`.
-3. Kitchen & fulfilment: KDS app, stations and routing, timers, printers, realtime updates.
-4. Online, mobile & QR ordering.
+3. Kitchen & fulfilment: done, see `phase3-checklist.md`.
+4. Online, mobile & QR ordering: done, see `phase4-checklist.md`.
 5. Catering.
 6. Inventory, CRM & employee time.
 7. Reporting & analytics.
