@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, HostListener, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, ApiError, toApiError } from '../core/api';
@@ -7,19 +7,23 @@ import { CHANNEL_LABEL, KdsConfig, KitchenTicket, TicketItem, minutesSeconds } f
 import { PrinterRelayButton } from '../shared/printer-relay';
 import { ExpoBoard } from './expo-board';
 import { BumpBarSettings } from './bump-bar-settings';
-import { BumpAction, BumpBarKeys, digitOf, keyId } from '../core/bump-bar';
+import { BumpAction, BumpBarKeys, digitOf, keyId, keyLabel } from '../core/bump-bar';
+import { Modal } from '../shared/modal';
 import { Toasts } from '../shared/toast';
 import { PrintRelay } from '../core/print-relay';
 
 type View = 'active' | 'done';
 /** Station filter value for the expo view (whole orders). */
 const EXPO = 'expo';
+/** Station filter value for the split screen (two or three stations side by side). */
+const SPLIT = 'split';
+const SPLIT_STORE = 'kds.split';
 
 /** Kitchen display. Runs unattended on a screen registered as a "Kitchen display" device: the device
  *  cookie is its credential, no staff PIN. Updates arrive over Server-Sent Events. */
 @Component({
   selector: 'app-kds',
-  imports: [RouterLink, DatePipe, PrinterRelayButton, ExpoBoard, BumpBarSettings],
+  imports: [RouterLink, DatePipe, NgTemplateOutlet, PrinterRelayButton, ExpoBoard, BumpBarSettings, Modal],
   template: `
     @if (state() === 'loading') {
       <div class="vh-100 d-flex align-items-center justify-content-center bg-dark"><span class="spinner-border text-light"></span></div>
@@ -45,21 +49,30 @@ const EXPO = 'expo';
       <div class="kds vh-100 d-flex flex-column" [class.armed]="armed()">
         <header class="d-flex align-items-center gap-2 px-2 py-1 border-bottom border-secondary flex-nowrap">
           <span class="fw-semibold text-truncate me-2">{{ cfg()!.location_name }} <span class="text-secondary">· {{ cfg()!.device_name }}</span></span>
-          <div class="stations d-flex gap-1 overflow-auto me-auto">
+          <div class="stations d-flex gap-1 overflow-auto me-auto flex-grow-1">
             <button class="btn btn-sm text-nowrap" [class]="station() === EXPO ? 'btn-warning' : 'btn-outline-warning'" (click)="pickStation(EXPO)"
                     data-test="expo-tab" title="Expo: whole orders across all stations"><i class="bi bi-grid-3x3-gap me-1"></i>Expo</button>
             <button class="btn btn-sm" [class]="station() === null ? 'btn-light' : 'btn-outline-light'" (click)="pickStation(null)">
               All <span class="badge text-bg-secondary ms-1">{{ countFor(null) }}</span></button>
+            <button class="btn btn-sm text-nowrap" [class]="station() === SPLIT ? 'btn-light' : 'btn-outline-light'" (click)="splitClick()"
+                    data-test="split-tab" [title]="station() === SPLIT ? 'Change the stations on this split screen' : 'Show two or three stations side by side'">
+              <i class="bi bi-layout-split me-1"></i>{{ splitLabel() }}</button>
             @for (s of cfg()!.stations; track s.id) {
               <button class="btn btn-sm text-nowrap" [class]="station() === s.id ? 'btn-light' : 'btn-outline-light'" (click)="pickStation(s.id)">
                 {{ s.name }} <span class="badge text-bg-secondary ms-1">{{ countFor(s.id) }}</span></button>
             }
           </div>
-          <div class="btn-group btn-group-sm">
+          <div class="btn-group btn-group-sm flex-shrink-0 text-nowrap">
             <button class="btn" [class]="view() === 'active' ? 'btn-light' : 'btn-outline-light'" (click)="setView('active')">Open</button>
             <button class="btn" [class]="view() === 'done' ? 'btn-light' : 'btn-outline-light'" (click)="setView('done')" data-test="recall-view">
               <i class="bi bi-arrow-counterclockwise me-1"></i>{{ station() === EXPO ? 'Handed over' : 'Recall' }}</button>
           </div>
+          @if (station() === SPLIT && panes().length > 1) {
+            <button class="btn btn-sm btn-info fw-semibold text-nowrap" (click)="switchPane()" data-test="switch-pane"
+                    title="Move the bump bar to the next station on this screen">
+              <i class="bi bi-arrow-left-right me-1"></i>Switch to {{ nextPaneName() }}
+              @if (switchKey(); as k) { <span class="badge text-bg-dark ms-1">{{ k }}</span> }</button>
+          }
           @if (late() > 0) { <span class="badge text-bg-danger fs-6" data-test="late-count"><i class="bi bi-alarm me-1"></i>{{ late() }} late</span> }
           <span class="fs-5 font-monospace ms-1">{{ now() | date: 'HH:mm' }}</span>
           <app-printer-relay [dark]="true" />
@@ -68,63 +81,102 @@ const EXPO = 'expo';
           <button class="btn btn-sm btn-outline-light" (click)="fullscreen()" aria-label="Full screen"><i class="bi bi-arrows-fullscreen"></i></button>
         </header>
 
-        <main class="flex-grow-1 overflow-auto p-2">
+        <main class="flex-grow-1" [class]="station() === SPLIT ? 'overflow-hidden p-0 d-flex' : 'overflow-auto p-2'">
           @if (station() === EXPO) {
             <app-expo-board [cfg]="cfg()!" [now]="now() + skew" [view]="view()" [keyboard]="kbd()" />
+          } @else if (station() === SPLIT) {
+            <div class="panes">
+              @for (p of panes(); track p.station.id; let pi = $index) {
+                <section class="pane" [class.active]="pi === pane()" data-test="split-pane">
+                  <div class="pane-head d-flex align-items-center gap-2 px-2 py-1" role="button" (click)="setPane(pi)"
+                       [style.border-top-color]="p.station.color || '#6c757d'">
+                    <span class="fs-5 fw-bold text-truncate">{{ p.station.name }}</span>
+                    <span class="badge text-bg-secondary">{{ p.tickets.length }} {{ view() === 'active' ? 'open' : 'done' }}</span>
+                    @if (p.late) { <span class="badge text-bg-danger"><i class="bi bi-alarm me-1"></i>{{ p.late }} late</span> }
+                    @if (pi === pane()) { <span class="ms-auto badge text-bg-info fs-6" data-test="controlling"><i class="bi bi-keyboard me-1"></i>Controlling</span> }
+                    @else { <span class="ms-auto small text-secondary text-nowrap">Tap to control</span> }
+                  </div>
+                  <div class="board pane-board p-2">
+                    @for (t of p.tickets; track t.id) { <ng-container *ngTemplateOutlet="ticketCard; context: { $implicit: t }" /> }
+                    @empty { <div class="text-secondary text-center p-4 fs-5">{{ view() === 'active' ? 'No open tickets' : 'Nothing completed' }}</div> }
+                  </div>
+                </section>
+              }
+            </div>
           } @else {
           <div class="board">
-            @for (t of shown(); track t.id) {
-              <article class="ticket card" [class]="'age-' + age(t)" [class.rush]="t.priority" [class.fresh]="fresh().has(t.id)" data-test="ticket"
-                       [class.selected]="kbd() && selectedId() === t.id" [attr.data-ticket-id]="t.id">
-                <div class="card-header d-flex align-items-start gap-2 py-1 px-2">
-                  <div class="me-auto lh-sm">
-                    <div class="fs-4 fw-bold">#{{ t.order_number }}
-                      @if (t.priority) { <span class="badge text-bg-danger align-middle fs-6">RUSH</span> }
-                      @if (t.recall_count) { <span class="badge text-bg-warning align-middle fs-6">RECALLED</span> }</div>
-                    <div class="small">{{ channel(t) }} @if (t.table_label) { · Table {{ t.table_label }} } @else if (t.customer_name) { · {{ t.customer_name }} }
-                      @if (station() === null) { · <strong>{{ t.station_name }}</strong> }
-                      @if (t.fire_number > 1) { · send {{ t.fire_number }} }</div>
-                  </div>
-                  <div class="text-end lh-sm">
-                    <div class="fs-4 font-monospace" data-test="elapsed">{{ elapsed(t) }}</div>
-                    <div class="small">{{ t.server_name }}</div>
-                  </div>
-                </div>
-                <ul class="list-group list-group-flush">
-                  @for (i of t.items; track i.id) {
-                    <li class="list-group-item item px-2 py-1" [class.ready]="i.status === 'ready'" [class.voided]="i.status === 'voided'"
-                        [class.selected]="kbd() && selectedId() === t.id && selItem() === $index"
-                        (click)="toggle(t, i)" role="button">
-                      <div class="d-flex"><span class="qty me-2">{{ i.quantity }}</span>
-                        <span class="me-auto fw-semibold">{{ i.name }}@if (i.variant_name) { <span class="fw-normal"> · {{ i.variant_name }}</span> }</span>
-                        @if (i.status === 'ready') { <i class="bi bi-check-circle-fill text-success"></i> }
-                        @if (i.status === 'voided') { <span class="badge text-bg-danger">VOID</span> }</div>
-                      @for (m of i.modifiers; track $index) { <div class="mod">{{ m }}</div> }
-                      @if (i.notes) { <div class="note"><i class="bi bi-exclamation-circle me-1"></i>{{ i.notes }}</div> }
-                      @if (i.seat) { <div class="small text-secondary">Seat {{ i.seat }}</div> }
-                    </li>
-                  }
-                </ul>
-                @if (t.order_notes) { <div class="px-2 py-1 note border-top">{{ t.order_notes }}</div> }
-                <div class="card-footer d-flex gap-1 p-1">
-                  @if (view() === 'active') {
-                    @if (t.status === 'new') { <button class="btn btn-outline-light flex-grow-1" (click)="act(t, 'start')">Start</button> }
-                    <button class="btn btn-success flex-grow-1 fw-semibold" (click)="act(t, 'bump')" data-test="bump"><i class="bi bi-check2-all me-1"></i>Done</button>
-                    <button class="btn btn-outline-light" (click)="priority(t)" [attr.aria-label]="t.priority ? 'Clear rush' : 'Mark rush'"
-                            [title]="t.priority ? 'Clear rush' : 'Mark rush'"><i class="bi" [class]="t.priority ? 'bi-lightning-fill text-danger' : 'bi-lightning'"></i></button>
-                    <button class="btn btn-outline-light" (click)="act(t, 'reprint')" aria-label="Reprint" title="Reprint"><i class="bi bi-printer"></i></button>
-                  } @else {
-                    <span class="small text-secondary align-self-center me-auto ms-1">Done {{ t.done_at | date: 'HH:mm' }}</span>
-                    <button class="btn btn-warning" (click)="act(t, 'recall')" data-test="recall"><i class="bi bi-arrow-counterclockwise me-1"></i>Recall</button>
-                  }
-                </div>
-              </article>
-            } @empty {
+            @for (t of shown(); track t.id) { <ng-container *ngTemplateOutlet="ticketCard; context: { $implicit: t }" /> }
+            @empty {
               <div class="text-secondary text-center p-5 w-100 fs-4">{{ view() === 'active' ? 'No open tickets' : 'Nothing completed in the last 12 hours' }}</div>
             }
           </div>
           }
         </main>
+        <ng-template #ticketCard let-t>
+      <article class="ticket card" [class]="'age-' + age(t)" [class.rush]="t.priority" [class.fresh]="fresh().has(t.id)" data-test="ticket"
+               [class.selected]="kbd() && selectedId() === t.id" [attr.data-ticket-id]="t.id">
+        <div class="card-header d-flex align-items-start gap-2 py-1 px-2">
+          <div class="me-auto lh-sm">
+            <div class="fs-4 fw-bold">#{{ t.order_number }}
+              @if (t.priority) { <span class="badge text-bg-danger align-middle fs-6">RUSH</span> }
+              @if (t.recall_count) { <span class="badge text-bg-warning align-middle fs-6">RECALLED</span> }</div>
+            <div class="small">{{ channel(t) }} @if (t.table_label) { · Table {{ t.table_label }} } @else if (t.customer_name) { · {{ t.customer_name }} }
+              @if (station() === null) { · <strong>{{ t.station_name }}</strong> }
+              @if (t.fire_number > 1) { · send {{ t.fire_number }} }</div>
+          </div>
+          <div class="text-end lh-sm">
+            <div class="fs-4 font-monospace" data-test="elapsed">{{ elapsed(t) }}</div>
+            <div class="small">{{ t.server_name }}</div>
+          </div>
+        </div>
+        <ul class="list-group list-group-flush">
+          @for (i of t.items; track i.id) {
+            <li class="list-group-item item px-2 py-1" [class.ready]="i.status === 'ready'" [class.voided]="i.status === 'voided'"
+                [class.selected]="kbd() && selectedId() === t.id && selItem() === $index"
+                (click)="toggle(t, i)" role="button">
+              <div class="d-flex"><span class="qty me-2">{{ i.quantity }}</span>
+                <span class="me-auto fw-semibold">{{ i.name }}@if (i.variant_name) { <span class="fw-normal"> · {{ i.variant_name }}</span> }</span>
+                @if (i.status === 'ready') { <i class="bi bi-check-circle-fill text-success"></i> }
+                @if (i.status === 'voided') { <span class="badge text-bg-danger">VOID</span> }</div>
+              @for (m of i.modifiers; track $index) { <div class="mod">{{ m }}</div> }
+              @if (i.notes) { <div class="note"><i class="bi bi-exclamation-circle me-1"></i>{{ i.notes }}</div> }
+              @if (i.seat) { <div class="small text-secondary">Seat {{ i.seat }}</div> }
+            </li>
+          }
+        </ul>
+        @if (t.order_notes) { <div class="px-2 py-1 note border-top">{{ t.order_notes }}</div> }
+        <div class="card-footer d-flex gap-1 p-1">
+          @if (view() === 'active') {
+            @if (t.status === 'new') { <button class="btn btn-outline-light flex-grow-1" (click)="act(t, 'start')">Start</button> }
+            <button class="btn btn-success flex-grow-1 fw-semibold" (click)="act(t, 'bump')" data-test="bump"><i class="bi bi-check2-all me-1"></i>Done</button>
+            <button class="btn btn-outline-light" (click)="priority(t)" [attr.aria-label]="t.priority ? 'Clear rush' : 'Mark rush'"
+                    [title]="t.priority ? 'Clear rush' : 'Mark rush'"><i class="bi" [class]="t.priority ? 'bi-lightning-fill text-danger' : 'bi-lightning'"></i></button>
+            <button class="btn btn-outline-light" (click)="act(t, 'reprint')" aria-label="Reprint" title="Reprint"><i class="bi bi-printer"></i></button>
+          } @else {
+            <span class="small text-secondary align-self-center me-auto ms-1">Done {{ t.done_at | date: 'HH:mm' }}</span>
+            <button class="btn btn-warning" (click)="act(t, 'recall')" data-test="recall"><i class="bi bi-arrow-counterclockwise me-1"></i>Recall</button>
+          }
+        </div>
+      </article>
+        </ng-template>
+        @if (splitEdit(); as picks) {
+          <app-modal title="Split this screen" (closed)="splitEdit.set(null)">
+            <p class="small text-secondary">Choose two or three stations. Each gets an equal part of the screen. The bump bar controls one
+              station at a time: use <strong>Switch</strong> (or tap a station's header) to move it to the next.</p>
+            @for (s of cfg()!.stations; track s.id) {
+              <div class="form-check fs-5">
+                <input class="form-check-input" type="checkbox" [id]="'sp-' + s.id" [checked]="picks.includes(s.id)"
+                       [disabled]="!picks.includes(s.id) && picks.length >= 3" (change)="togglePick(s.id)">
+                <label class="form-check-label" [for]="'sp-' + s.id">{{ s.name }}</label>
+              </div>
+            }
+            <div class="small text-secondary mt-2">{{ picks.length < 2 ? 'Pick at least two.' : picks.length + ' stations side by side.' }}</div>
+            <div footer>
+              <button class="btn btn-secondary" (click)="splitEdit.set(null)">Cancel</button>
+              <button class="btn btn-primary" [disabled]="picks.length < 2" (click)="saveSplit(picks)" data-test="split-save">Show split screen</button>
+            </div>
+          </app-modal>
+        }
         @if (keysOpen(); as mode) { <app-bump-bar-settings [editable]="mode === 'edit'" (closed)="keysOpen.set(null)" /> }
         @if (!armed()) {
           <button class="arm btn btn-primary btn-lg shadow" (click)="arm()"><i class="bi bi-volume-up me-2"></i>Tap to start (enables sound)</button>
@@ -152,6 +204,15 @@ const EXPO = 'expo';
     .card-footer .btn { min-height: 44px; }
     .ticket.selected { outline: 4px solid #0dcaf0; outline-offset: 2px; }
     .item.selected { background: rgba(13, 202, 240, .22); box-shadow: inset 4px 0 0 #0dcaf0; }
+    .panes { display: flex; flex: 1; min-height: 0; }
+    .pane { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; border-right: 3px solid #2b2f34; }
+    .pane:last-child { border-right: 0; }
+    .pane-head { background: #1b1d20; border-top: 4px solid #6c757d; cursor: pointer; }
+    .pane.active .pane-head { background: #0d2f36; }
+    .pane-board { flex: 1; overflow: auto; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-content: start; }
+    header > * { flex-shrink: 0; }
+    header > .stations { flex-shrink: 1; min-width: 0; scrollbar-width: none; }
+    .stations .btn { flex-shrink: 0; white-space: nowrap; }
     .arm { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); }
   `,
 })
@@ -170,6 +231,21 @@ export class KdsPage implements OnInit, OnDestroy {
   fresh = signal<Set<string>>(new Set());
   armed = signal(false);
   readonly EXPO = EXPO;
+  readonly SPLIT = SPLIT;
+  // ---- split screen ----
+  /** Station ids on this screen's split view (saved in this browser). */
+  split = signal<string[]>(readSplit());
+  /** Index of the section the bump bar controls. */
+  pane = signal(0);
+  splitEdit = signal<string[] | null>(null);
+  /** The split stations still active, in station order: every section gets an equal share of the screen. */
+  splitStations = computed(() => (this.cfg()?.stations ?? []).filter((s) => this.split().includes(s.id)).slice(0, 3));
+  panes = computed(() => this.splitStations().map((station) => {
+    const tickets = this.tickets().filter((t) => t.station_id === station.id);
+    return { station, tickets, late: this.view() === 'active' ? tickets.filter((t) => this.age(t) === 'late').length : 0 };
+  }));
+  /** Tickets the bump bar moves through: the controlled section on a split screen, else everything shown. */
+  navList = computed(() => this.station() === SPLIT ? this.panes()[this.pane()]?.tickets ?? [] : this.shown());
   skew = 0; // server clock minus local clock, ms
   private seen = new Set<string>();
   private first = true;
@@ -188,12 +264,13 @@ export class KdsPage implements OnInit, OnDestroy {
   private lastStation: string | null = null;
   /** The selected ticket, falling back to the first one when it left the screen. */
   selectedId = computed(() => {
-    const list = this.shown();
+    const list = this.navList();
     return list.some((t) => t.id === this.sel()) ? this.sel() : list[0]?.id ?? null;
   });
 
   shown = computed(() => {
     const st = this.station();
+    if (st === SPLIT) { const ids = new Set(this.splitStations().map((s) => s.id)); return this.tickets().filter((t) => ids.has(t.station_id ?? '')); }
     return this.tickets().filter((t) => st === null || st === EXPO || t.station_id === st);
   });
   late = computed(() => this.view() === 'active' ? this.shown().filter((t) => this.age(t) === 'late').length : 0);
@@ -208,8 +285,8 @@ export class KdsPage implements OnInit, OnDestroy {
     try {
       const cfg = await this.api.get<KdsConfig>('/kds/config');
       this.skew = new Date(cfg.server_time).getTime() - Date.now();
-      if (this.station() && this.station() !== EXPO && !cfg.stations.some((s) => s.id === this.station())) this.station.set(null);
       this.cfg.set(cfg);
+      this.checkStation();
       this.applyKeys(cfg);
       await this.load();
       if (this.state() !== 'ready') {
@@ -233,8 +310,46 @@ export class KdsPage implements OnInit, OnDestroy {
   }
 
   private async refreshConfig() {
-    try { const cfg = await this.api.get<KdsConfig>('/kds/config'); this.cfg.set(cfg); this.applyKeys(cfg); } catch { /* keep the last one */ }
+    try { const cfg = await this.api.get<KdsConfig>('/kds/config'); this.cfg.set(cfg); this.checkStation(); this.applyKeys(cfg); } catch { /* keep the last one */ }
   }
+
+  /** Fall back to "All" when the chosen station (or too many split stations) was removed or turned off. */
+  private checkStation() {
+    const st = this.station(), stations = this.cfg()!.stations;
+    if (st === SPLIT) { if (this.splitStations().length < 2) this.pickStation(null); else if (this.pane() >= this.panes().length) this.pane.set(0); }
+    else if (st && st !== EXPO && !stations.some((s) => s.id === st)) this.pickStation(null);
+  }
+
+  // ---------- split screen ----------
+  splitLabel() {
+    const names = this.splitStations().map((s) => s.name);
+    return names.length >= 2 ? `Split: ${names.join(' | ')}` : 'Split screen';
+  }
+  splitClick() {
+    if (this.station() === SPLIT || this.splitStations().length < 2) this.splitEdit.set(this.splitStations().map((s) => s.id));
+    else this.pickStation(SPLIT);
+  }
+  togglePick(id: string) {
+    const p = this.splitEdit() ?? [];
+    this.splitEdit.set(p.includes(id) ? p.filter((x) => x !== id) : p.length < 3 ? [...p, id] : p);
+  }
+  saveSplit(ids: string[]) {
+    this.split.set(ids);
+    localStorage.setItem(SPLIT_STORE, JSON.stringify(ids));
+    this.splitEdit.set(null);
+    this.setPane(0);
+    this.pickStation(SPLIT);
+  }
+  setPane(i: number) {
+    this.pane.set(i);
+    this.sel.set(null); this.selItem.set(0);
+  }
+  switchPane() {
+    const n = this.panes().length;
+    if (n > 1) { this.setPane((this.pane() + 1) % n); this.reveal(); }
+  }
+  nextPaneName() { const ps = this.panes(); return ps.length ? ps[(this.pane() + 1) % ps.length].station.name : ''; }
+  switchKey() { const k = this.keys.keys().switchPane[0]; return k ? keyLabel(k) : null; }
 
   async load() {
     try {
@@ -306,7 +421,7 @@ export class KdsPage implements OnInit, OnDestroy {
     if (this.keysOpen()) return;
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
-    if (document.querySelector('.modal.d-block')) return;  // another dialog (printers) is open
+    if (this.splitEdit() || document.querySelector('.modal.d-block')) return;  // another dialog (printers, split) is open
     const id = keyId(e);
     if (!id) return;
     const action = this.keys.actionFor(id), digit = digitOf(id);
@@ -320,8 +435,9 @@ export class KdsPage implements OnInit, OnDestroy {
       case 'help': this.keysOpen.set('help'); return;
       case 'expo': this.pickStation(this.station() === EXPO ? this.lastStation : EXPO); return;
       case 'switchView': this.setView(this.view() === 'active' ? 'done' : 'active'); return;
+      case 'switchPane': if (this.station() === SPLIT) this.switchPane(); return;
       case 'pageDown': case 'pageUp': {
-        const main = document.querySelector('.kds main');
+        const main = document.querySelector(this.station() === SPLIT ? '.kds .pane.active .pane-board' : '.kds main');
         main?.scrollBy({ top: (action === 'pageDown' ? 1 : -1) * main.clientHeight * 0.9, behavior: 'smooth' });
         return;
       }
@@ -331,7 +447,7 @@ export class KdsPage implements OnInit, OnDestroy {
   }
 
   private ticketKey(action: BumpAction | null, digit: number | null) {
-    const list = this.shown();
+    const list = this.navList();
     if (action === 'recall' && this.view() === 'active') { this.recallLast(); return; }
     if (!list.length) return;
     let idx = Math.max(0, list.findIndex((t) => t.id === this.selectedId()));
@@ -393,4 +509,11 @@ export class KdsPage implements OnInit, OnDestroy {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
     else document.documentElement.requestFullscreen?.().catch(() => undefined);
   }
+}
+
+function readSplit(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(SPLIT_STORE) ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 3) : [];
+  } catch { return []; }
 }

@@ -26,20 +26,22 @@ class KitchenSettingsIn(Schema):
 
 
 BUMP_ACTIONS = ("next", "prev", "itemDown", "itemUp", "bump", "toggleItem", "start", "recall", "rush", "reprint",
-                "pageDown", "pageUp", "switchView", "expo", "help")
+                "pageDown", "pageUp", "switchView", "expo", "switchPane", "help")
 KEY_ID = r"^(?:(?:Ctrl|Alt|Meta|Shift)\+){0,4}[A-Za-z0-9]{1,30}$"
 
 
 class BumpKeysIn(Schema):
-    """A bump bar layout: every action with its keys (physical key codes, e.g. "Enter", "Shift+Tab")."""
+    """A bump bar layout: actions with their keys (physical key codes, e.g. "Enter", "Shift+Tab"). Screens
+    give an action that is left out its default keys, so layouts saved before an action existed keep working."""
     keys: dict[str, list[str]]
 
     @model_validator(mode="after")
     def _check(self):  # noqa: ANN202
         import re
 
-        if set(self.keys) != set(BUMP_ACTIONS):
-            raise ValueError(f"give keys for exactly these actions: {', '.join(BUMP_ACTIONS)}")
+        unknown = set(self.keys) - set(BUMP_ACTIONS)
+        if unknown:
+            raise ValueError(f"unknown actions: {', '.join(sorted(unknown))}; known: {', '.join(BUMP_ACTIONS)}")
         seen: set[str] = set()
         for action, ids in self.keys.items():
             if len(ids) > 10:

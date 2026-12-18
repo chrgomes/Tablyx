@@ -297,6 +297,29 @@ await kds.locator('[data-test=bump-source]').getByText('layout shared by all kit
 await shotOf(kds, '10a4-kds-keys');
 await kds.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
 
+step('split screen: Fryer | Pastry in equal halves; Switch moves the bump bar between them');
+await kds.locator('[data-test=split-tab]').click();
+const splitDlg = kds.getByRole('dialog');
+await splitDlg.getByLabel('Fryer', { exact: true }).check();
+await splitDlg.getByLabel('Pastry', { exact: true }).check();
+await splitDlg.locator('[data-test=split-save]').click();
+const panes = kds.locator('[data-test=split-pane]');
+await panes.nth(1).waitFor();
+if ((await panes.count()) !== 2) throw new Error('expected two sections');
+const [w1, w2] = [(await panes.nth(0).boundingBox()).width, (await panes.nth(1).boundingBox()).width];
+if (Math.abs(w1 - w2) > 4) throw new Error(`sections should be even: ${w1} vs ${w2}`);
+for (let i = 0; i < 2; i++) await panes.nth(i).locator('[data-test=ticket]', { hasText: `#${toGo}` }).waitFor();
+await panes.nth(0).locator('[data-test=controlling]').waitFor();
+await kds.keyboard.press('1');
+await panes.nth(0).locator('[data-test=ticket].selected').waitFor();
+await kds.keyboard.press('KeyX');  // the Switch key: the bump bar moves to Pastry
+await panes.nth(1).locator('[data-test=controlling]').waitFor();
+await panes.nth(1).locator('[data-test=ticket].selected', { hasText: 'Butter Tart' }).waitFor();
+await shotOf(kds, '10a5-kds-split');
+await kds.locator('[data-test=switch-pane]').click();  // and the on-screen button moves it back
+await panes.nth(0).locator('[data-test=controlling]').waitFor();
+await kds.getByRole('button', { name: /^All/ }).click();
+
 step('cook ticks the fish, bumps both tickets; recall one and bump again');
 await ticketFor(kds, toGo).locator('li', { hasText: 'Fish & Chips' }).click();
 await ticketFor(kds, toGo).locator('li.ready', { hasText: 'Fish & Chips' }).waitFor();

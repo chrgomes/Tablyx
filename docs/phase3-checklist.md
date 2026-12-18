@@ -12,6 +12,7 @@ Decisions (confirmed with the product owner):
 | --- | --- | --- |
 | Incoming orders, real-time updates | Done | Server-Sent Events (`GET /events`) over PostgreSQL LISTEN/NOTIFY; `/kds` |
 | Expo screen: the whole order across stations | Done | **Expo** tab on `/kds`: one card per order with each station's ticket and status, hand-off (Picked up / Served), rush, "Handed over" list with undo (`GET /kds/expo`) |
+| Split screen: two or three stations on one display | Done | **Split** button on `/kds`: equal sections, one bump bar switched between them (see "Split screen" below) |
 | Touch screens and bump bars | Done | Touch: tap items, Done, Recall, rush, reprint (44 px targets). Bump bars, keypads and keyboards (USB or Bluetooth, read as key presses): see "Bump bars" below |
 | Kitchen ticket creation | Done | `POST /orders/{id}/send` creates one ticket per station (`kitchen/service.py: fire`) |
 | Stations: Grill, Fryer, Pantry, Beverage, Dessert, General preparation | Done | station kinds; admin **Kitchen & printers → Stations** |
@@ -72,6 +73,18 @@ or StarPRNT for Star). The server renders the bytes; the terminal's browser only
   may need to be added. Text is encoded as Windows-1252 (accented French letters print; characters outside it
   print as `?`).
 
+## Split screen
+When two (or three) stations share one display, **Split** on the kitchen screen shows them side by side in
+equal sections (halves or thirds), each with its own header (station, open tickets, late count) and the usual
+tickets, item ticks, Done, Recall, rush and reprint. An order with items for both stations appears in both
+sections and each part is bumped on its own.
+
+* The bump bar controls one section at a time, marked **Controlling**. **Switch to …** in the top bar, the
+  **Switch** bump bar key (default X, reassignable and shareable like any other key), or a tap on a section's
+  header moves control to the next section. Arrow keys and 1–9 stay inside the controlled section.
+* The choice of stations is saved on that screen. If a station is removed or turned off and fewer than two
+  remain, the screen goes back to **All**.
+
 ## Bump bars and keyboards
 Kitchen bump bars act as USB keyboards, so the kitchen display reads their key presses directly: no driver or
 app. Numeric keypads and ordinary keyboards work the same way, also over Bluetooth (iPad included).
@@ -79,7 +92,8 @@ app. Numeric keypads and ordinary keyboards work the same way, also over Bluetoo
 * A highlighted ticket (Expo: order) moves with the keys; the highlight hides again when the screen is touched.
 * Default keys: ← → (and Tab / Shift+Tab) move between tickets, ↑ ↓ between items, Enter bumps, Space ticks
   the selected item, S starts, R recalls the last bumped ticket, U rushes, P reprints, Page Up/Down scrolls,
-  V switches between Open and Recall, E switches to and from Expo, F1 or ? shows the key help. The numeric
+  V switches between Open and Recall, E switches to and from Expo, X switches sections on a split screen, F1
+  or ? shows the key help. The numeric
   keypad has Enter, . (tick), 0 (start), − (recall), × (rush), ÷ (reprint) and + (page down). 1–9 jump to the
   Nth ticket on screen.
 * On Expo the same keys move between orders and stations; Enter hands the selected order over (only when it is
@@ -112,7 +126,8 @@ app. Numeric keypads and ordinary keyboards work the same way, also over Bluetoo
 * `e2e/smoke.mjs` runs three browsers (POS, kitchen display, pickup board). It checks the Kitchen admin
   pages and printer set-up, routing on the KDS (burger to Grill, coffee to Bar, lager not sent), a rush
   takeout order, keyboard control (number key selects, Space ticks an item, Enter on Expo warns that the
-  order is not ready, reassigning a key, applying the layout to all screens, and a back-office reset reaching
+  order is not ready, a Fryer | Pastry split screen in even halves with control moved by the Switch key and
+  button, reassigning a key, applying the layout to all screens, and a back-office reset reaching
   the running kitchen screen), the expo view of it (both stations, hand-off locked until ready), item ticking, bump, recall
   and re-bump, the order appearing as ready on the board and the POS, the pickup and the expo "Handed over"
   list, a USB/Bluetooth printer attached to the kitchen display, and the Kitchen performance page.

@@ -579,7 +579,7 @@ DEFAULT_KEYS = {
     "itemDown": ["ArrowDown"], "itemUp": ["ArrowUp"], "toggleItem": ["Space", "NumpadDecimal"],
     "start": ["KeyS", "Numpad0"], "recall": ["KeyR", "NumpadSubtract"], "rush": ["KeyU", "NumpadMultiply"],
     "reprint": ["KeyP", "NumpadDivide"], "pageDown": ["PageDown", "NumpadAdd"], "pageUp": ["PageUp"],
-    "switchView": ["KeyV"], "expo": ["KeyE"], "help": ["F1", "Shift+Slash"],
+    "switchView": ["KeyV"], "expo": ["KeyE"], "switchPane": ["KeyX"], "help": ["F1", "Shift+Slash"],
 }
 
 
@@ -608,8 +608,10 @@ def test_shared_bump_bar_layout(kitchen):
 
 def test_shared_bump_bar_layout_is_validated_and_scoped(kitchen):
     k, t = kitchen, kitchen["t"]
+    # a layout saved before an action existed (here: no "switchPane") is still accepted
+    older = {k2: v for k2, v in DEFAULT_KEYS.items() if k2 != "switchPane"}
+    assert k["kds"].put("/kds/keys", {"keys": older})["bump_keys"] == older
     bad = [
-        {k2: v for k2, v in DEFAULT_KEYS.items() if k2 != "help"},  # an action missing
         {**DEFAULT_KEYS, "launch": ["KeyL"]},  # an unknown action
         {**DEFAULT_KEYS, "bump": ["Enter"], "next": ["Enter"]},  # one key on two actions
         {**DEFAULT_KEYS, "bump": ["Digit1"]},  # 1-9 jump to tickets
@@ -622,4 +624,4 @@ def test_shared_bump_bar_layout_is_validated_and_scoped(kitchen):
     other = Tenant(new_client())
     other.put(f"/locations/{t.location_id}/kitchen-keys", {"keys": DEFAULT_KEYS}, status=404)
     Screen(other, "kds").put("/kds/keys", {"keys": {**DEFAULT_KEYS, "bump": ["KeyB"]}})
-    assert k["kds"].get("/kds/config")["settings"]["bump_keys"] is None  # the other restaurant's layout stays there
+    assert k["kds"].get("/kds/config")["settings"]["bump_keys"] == older  # the other restaurant's layout stays there

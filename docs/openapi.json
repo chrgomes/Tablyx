@@ -8186,7 +8186,7 @@
      "keys"
     ],
     "title": "BumpKeysIn",
-    "description": "A bump bar layout: every action with its keys (physical key codes, e.g. \"Enter\", \"Shift+Tab\")."
+    "description": "A bump bar layout: actions with their keys (physical key codes, e.g. \"Enter\", \"Shift+Tab\"). Screens\ngive an action that is left out its default keys, so layouts saved before an action existed keep working."
    },
    "Capabilities": {
     "properties": {
