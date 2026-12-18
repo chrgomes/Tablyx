@@ -1,11 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, ApiError, toApiError } from '../core/api';
 import { LiveEvents } from '../core/live-events';
 import { CHANNEL_LABEL, KdsConfig, KitchenTicket, TicketItem, minutesSeconds } from '../core/models';
 import { PrinterRelayButton } from '../shared/printer-relay';
 import { ExpoBoard } from './expo-board';
+import { BumpBarSettings } from './bump-bar-settings';
+import { BumpAction, BumpBarKeys, digitOf, keyId } from '../core/bump-bar';
 import { Toasts } from '../shared/toast';
 import { PrintRelay } from '../core/print-relay';
 
@@ -17,7 +19,7 @@ const EXPO = 'expo';
  *  cookie is its credential, no staff PIN. Updates arrive over Server-Sent Events. */
 @Component({
   selector: 'app-kds',
-  imports: [RouterLink, DatePipe, PrinterRelayButton, ExpoBoard],
+  imports: [RouterLink, DatePipe, PrinterRelayButton, ExpoBoard, BumpBarSettings],
   template: `
     @if (state() === 'loading') {
       <div class="vh-100 d-flex align-items-center justify-content-center bg-dark"><span class="spinner-border text-light"></span></div>
@@ -61,16 +63,19 @@ const EXPO = 'expo';
           @if (late() > 0) { <span class="badge text-bg-danger fs-6" data-test="late-count"><i class="bi bi-alarm me-1"></i>{{ late() }} late</span> }
           <span class="fs-5 font-monospace ms-1">{{ now() | date: 'HH:mm' }}</span>
           <app-printer-relay [dark]="true" />
+          <button class="btn btn-sm btn-outline-light" (click)="keysOpen.set('edit')" aria-label="Bump bar and keys" title="Bump bar and keys"
+                  data-test="bump-settings"><i class="bi bi-keyboard"></i></button>
           <button class="btn btn-sm btn-outline-light" (click)="fullscreen()" aria-label="Full screen"><i class="bi bi-arrows-fullscreen"></i></button>
         </header>
 
         <main class="flex-grow-1 overflow-auto p-2">
           @if (station() === EXPO) {
-            <app-expo-board [cfg]="cfg()!" [now]="now() + skew" [view]="view()" />
+            <app-expo-board [cfg]="cfg()!" [now]="now() + skew" [view]="view()" [keyboard]="kbd()" />
           } @else {
           <div class="board">
             @for (t of shown(); track t.id) {
-              <article class="ticket card" [class]="'age-' + age(t)" [class.rush]="t.priority" [class.fresh]="fresh().has(t.id)" data-test="ticket">
+              <article class="ticket card" [class]="'age-' + age(t)" [class.rush]="t.priority" [class.fresh]="fresh().has(t.id)" data-test="ticket"
+                       [class.selected]="kbd() && selectedId() === t.id" [attr.data-ticket-id]="t.id">
                 <div class="card-header d-flex align-items-start gap-2 py-1 px-2">
                   <div class="me-auto lh-sm">
                     <div class="fs-4 fw-bold">#{{ t.order_number }}
@@ -88,6 +93,7 @@ const EXPO = 'expo';
                 <ul class="list-group list-group-flush">
                   @for (i of t.items; track i.id) {
                     <li class="list-group-item item px-2 py-1" [class.ready]="i.status === 'ready'" [class.voided]="i.status === 'voided'"
+                        [class.selected]="kbd() && selectedId() === t.id && selItem() === $index"
                         (click)="toggle(t, i)" role="button">
                       <div class="d-flex"><span class="qty me-2">{{ i.quantity }}</span>
                         <span class="me-auto fw-semibold">{{ i.name }}@if (i.variant_name) { <span class="fw-normal"> · {{ i.variant_name }}</span> }</span>
@@ -119,6 +125,7 @@ const EXPO = 'expo';
           </div>
           }
         </main>
+        @if (keysOpen(); as mode) { <app-bump-bar-settings [editable]="mode === 'edit'" (closed)="keysOpen.set(null)" /> }
         @if (!armed()) {
           <button class="arm btn btn-primary btn-lg shadow" (click)="arm()"><i class="bi bi-volume-up me-2"></i>Tap to start (enables sound)</button>
         }
@@ -143,6 +150,8 @@ const EXPO = 'expo';
     .note { padding-left: 1.9rem; color: #ffda6a; font-style: italic; }
     .card-footer { background: transparent; border-top-color: #3a3d42; }
     .card-footer .btn { min-height: 44px; }
+    .ticket.selected { outline: 4px solid #0dcaf0; outline-offset: 2px; }
+    .item.selected { background: rgba(13, 202, 240, .22); box-shadow: inset 4px 0 0 #0dcaf0; }
     .arm { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); }
   `,
 })
@@ -167,6 +176,21 @@ export class KdsPage implements OnInit, OnDestroy {
   private timer: ReturnType<typeof setInterval> | null = null;
   private cfgTimer: ReturnType<typeof setInterval> | null = null;
   private audio: AudioContext | null = null;
+  // ---- bump bar / keyboard ----
+  private keys = inject(BumpBarKeys);
+  private expo = viewChild(ExpoBoard);
+  /** True once a key was used; the selection outline shows until the screen is touched again. */
+  kbd = signal(false);
+  sel = signal<string | null>(null);
+  selItem = signal(0);
+  keysOpen = signal<'edit' | 'help' | null>(null);
+  private lastBumped: string[] = [];
+  private lastStation: string | null = null;
+  /** The selected ticket, falling back to the first one when it left the screen. */
+  selectedId = computed(() => {
+    const list = this.shown();
+    return list.some((t) => t.id === this.sel()) ? this.sel() : list[0]?.id ?? null;
+  });
 
   shown = computed(() => {
     const st = this.station();
@@ -229,7 +253,9 @@ export class KdsPage implements OnInit, OnDestroy {
     if (this.view() !== 'active') return '';
     return this.tickets().filter((t) => stationId === null || t.station_id === stationId).length;
   }
-  pickStation(id: string | null) { this.station.set(id); localStorage.setItem('kds.station', id ?? ''); }
+  pickStation(id: string | null) {
+    if (this.station() !== EXPO) this.lastStation = this.station();
+    this.station.set(id); localStorage.setItem('kds.station', id ?? ''); }
   setView(v: View) { this.view.set(v); this.tickets.set([]); this.load(); }
   channel(t: KitchenTicket) { return CHANNEL_LABEL[t.channel]; }
 
@@ -252,6 +278,7 @@ export class KdsPage implements OnInit, OnDestroy {
     try {
       const r = await this.api.post<KitchenTicket | null>(`/kds/tickets/${t.id}/${action}`);
       if (action === 'reprint') { this.toasts.success('Sent to the printer'); return; }
+      if (action === 'bump') { this.lastBumped.push(t.id); this.lastBumped = this.lastBumped.slice(-20); }
       if (action === 'bump' || action === 'recall') this.tickets.update((ts) => ts.filter((x) => x.id !== t.id));
       else if (r) this.tickets.update((ts) => ts.map((x) => (x.id === t.id ? r : x)));
       if (action === 'recall') this.toasts.success(`#${t.order_number} is back on the screen`);
@@ -260,6 +287,82 @@ export class KdsPage implements OnInit, OnDestroy {
   private async update(t: KitchenTicket, p: Promise<KitchenTicket>) {
     try { const r = await p; this.tickets.update((ts) => ts.map((x) => (x.id === t.id ? r : x))); }
     catch (e) { this.toasts.error(e); this.load(); }
+  }
+
+  // ---------- bump bar / keyboard ----------
+  @HostListener('window:pointerdown') onPointer() { this.kbd.set(false); }
+
+  @HostListener('window:keydown', ['$event'])
+  onKey(e: KeyboardEvent) {
+    if (this.state() !== 'ready' || e.defaultPrevented) return;
+    if (this.keysOpen() === 'help') { e.preventDefault(); this.keysOpen.set(null); return; }
+    if (this.keysOpen()) return;
+    const el = e.target as HTMLElement | null;
+    if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
+    if (document.querySelector('.modal.d-block')) return;  // another dialog (printers) is open
+    const id = keyId(e);
+    if (!id) return;
+    const action = this.keys.actionFor(id), digit = digitOf(id);
+    if (!action && digit === null) return;
+    e.preventDefault();
+    (document.activeElement as HTMLElement | null)?.blur?.();  // a focused on-screen button must not react to Space/Enter too
+    if (e.repeat && (action === 'bump' || action === 'recall')) return;  // a held button must not bump a row of tickets
+    if (!this.armed()) this.arm();
+    this.kbd.set(true);
+    switch (action) {
+      case 'help': this.keysOpen.set('help'); return;
+      case 'expo': this.pickStation(this.station() === EXPO ? this.lastStation : EXPO); return;
+      case 'switchView': this.setView(this.view() === 'active' ? 'done' : 'active'); return;
+      case 'pageDown': case 'pageUp': {
+        const main = document.querySelector('.kds main');
+        main?.scrollBy({ top: (action === 'pageDown' ? 1 : -1) * main.clientHeight * 0.9, behavior: 'smooth' });
+        return;
+      }
+    }
+    if (this.station() === EXPO) { this.expo()?.key(action, digit); return; }
+    this.ticketKey(action, digit);
+  }
+
+  private ticketKey(action: BumpAction | null, digit: number | null) {
+    const list = this.shown();
+    if (action === 'recall' && this.view() === 'active') { this.recallLast(); return; }
+    if (!list.length) return;
+    let idx = Math.max(0, list.findIndex((t) => t.id === this.selectedId()));
+    const t = list[idx];
+    const select = (n: number) => { idx = Math.min(Math.max(n, 0), list.length - 1); this.sel.set(list[idx].id); this.selItem.set(0); this.reveal(); };
+    if (digit !== null) { if (digit <= list.length) select(digit - 1); return; }
+    switch (action) {
+      case 'next': select(idx + 1); break;
+      case 'prev': select(idx - 1); break;
+      case 'itemDown': this.selItem.set(Math.min(this.selItem() + 1, t.items.length - 1)); break;
+      case 'itemUp': this.selItem.set(Math.max(this.selItem() - 1, 0)); break;
+      case 'toggleItem': { const it = t.items[this.selItem()]; if (it) this.toggle(t, it); break; }
+      case 'start': if (t.status === 'new' && this.view() === 'active') this.act(t, 'start'); break;
+      case 'rush': if (this.view() === 'active') this.priority(t); break;
+      case 'reprint': this.act(t, 'reprint'); break;
+      case 'bump': case 'recall': {
+        // keep the cursor in place: the next ticket slides into the bumped one's spot
+        const after = list[idx + 1] ?? list[idx - 1];
+        this.sel.set(after?.id ?? null); this.selItem.set(0);
+        this.act(t, this.view() === 'active' ? 'bump' : 'recall');
+        break;
+      }
+    }
+  }
+
+  private async recallLast() {
+    const id = this.lastBumped.pop();
+    if (!id) { this.toasts.show('Nothing bumped on this screen yet', 'warning'); return; }
+    try {
+      const t = await this.api.post<KitchenTicket>(`/kds/tickets/${id}/recall`);
+      this.toasts.success(`#${t.order_number} is back on the screen`);
+      this.sel.set(t.id); this.selItem.set(0);
+      await this.load(); this.reveal();
+    } catch (e) { this.toasts.error(e); }
+  }
+
+  private reveal() {
+    setTimeout(() => document.querySelector(`[data-ticket-id="${this.selectedId()}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   }
 
   arm() {

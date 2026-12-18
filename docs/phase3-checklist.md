@@ -12,6 +12,7 @@ Decisions (confirmed with the product owner):
 | --- | --- | --- |
 | Incoming orders, real-time updates | Done | Server-Sent Events (`GET /events`) over PostgreSQL LISTEN/NOTIFY; `/kds` |
 | Expo screen: the whole order across stations | Done | **Expo** tab on `/kds`: one card per order with each station's ticket and status, hand-off (Picked up / Served), rush, "Handed over" list with undo (`GET /kds/expo`) |
+| Touch screens and bump bars | Done | Touch: tap items, Done, Recall, rush, reprint (44 px targets). Bump bars, keypads and keyboards (USB or Bluetooth, read as key presses): see "Bump bars" below |
 | Kitchen ticket creation | Done | `POST /orders/{id}/send` creates one ticket per station (`kitchen/service.py: fire`) |
 | Stations: Grill, Fryer, Pantry, Beverage, Dessert, General preparation | Done | station kinds; admin **Kitchen & printers → Stations** |
 | Item routing | Done | product rule → category rule → default station; "not sent to kitchen" option; admin **Routing** |
@@ -71,6 +72,25 @@ or StarPRNT for Star). The server renders the bytes; the terminal's browser only
   may need to be added. Text is encoded as Windows-1252 (accented French letters print; characters outside it
   print as `?`).
 
+## Bump bars and keyboards
+Kitchen bump bars act as USB keyboards, so the kitchen display reads their key presses directly: no driver or
+app. Numeric keypads and ordinary keyboards work the same way, also over Bluetooth (iPad included).
+
+* A highlighted ticket (Expo: order) moves with the keys; the highlight hides again when the screen is touched.
+* Default keys: ← → (and Tab / Shift+Tab) move between tickets, ↑ ↓ between items, Enter bumps, Space ticks
+  the selected item, S starts, R recalls the last bumped ticket, U rushes, P reprints, Page Up/Down scrolls,
+  V switches between Open and Recall, E switches to and from Expo, F1 or ? shows the key help. The numeric
+  keypad has Enter, . (tick), 0 (start), − (recall), × (rush), ÷ (reprint) and + (page down). 1–9 jump to the
+  Nth ticket on screen.
+* On Expo the same keys move between orders and stations; Enter hands the selected order over (only when it is
+  ready; otherwise the screen says how many stations are still cooking), Space marks the selected station
+  done, R undoes the last hand-off.
+* Every key can be changed on the screen (keyboard button in the header → **Add key**, then press the bump bar
+  button). The layout is saved in that screen's browser, so each station can match its own bump bar.
+* A held button bumps once (key repeat is ignored for bump and recall). Keys are ignored while a dialog is open.
+* Old serial-only (RS-232) bump bars are not supported. No physical bump bar was tested; the key handling is
+  covered by the browser walkthrough.
+
 ## Verification
 * `pytest`: 91 pass and 2 live Stripe tests are skipped. 23 of them are kitchen tests: routing precedence;
   the full KDS flow (start, item ready, bump, ready board, names setting, recall, pickup, re-fire); the expo
@@ -86,7 +106,8 @@ or StarPRNT for Star). The server renders the bytes; the terminal's browser only
   kitchen display through PostgreSQL NOTIFY.
 * `e2e/smoke.mjs` runs three browsers (POS, kitchen display, pickup board). It checks the Kitchen admin
   pages and printer set-up, routing on the KDS (burger to Grill, coffee to Bar, lager not sent), a rush
-  takeout order, the expo view of it (both stations, hand-off locked until ready), item ticking, bump, recall
+  takeout order, keyboard control (number key selects, Space ticks an item, Enter on Expo warns that the
+  order is not ready, reassigning and resetting a key), the expo view of it (both stations, hand-off locked until ready), item ticking, bump, recall
   and re-bump, the order appearing as ready on the board and the POS, the pickup and the expo "Handed over"
   list, a USB/Bluetooth printer attached to the kitchen display, and the Kitchen performance page.
 

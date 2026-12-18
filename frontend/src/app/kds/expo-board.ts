@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { BumpAction } from '../core/bump-bar';
 import { Api } from '../core/api';
 import { LiveEvents } from '../core/live-events';
 import { CHANNEL_LABEL, ExpoOrder, KdsConfig, KitchenTicket, minutesSeconds } from '../core/models';
@@ -20,6 +21,7 @@ import { Toasts } from '../shared/toast';
     <div class="board">
       @for (o of sorted(); track o.order_id) {
         <article class="order card" [class]="'age-' + age(o)" [class.ready]="o.fulfillment_status === 'ready'" [class.rush]="o.is_rush"
+                 [class.selected]="keyboard() && selectedId() === o.order_id" [attr.data-order-id]="o.order_id"
                  data-test="expo-order">
           <div class="card-header d-flex align-items-start gap-2 py-1 px-2">
             <div class="me-auto lh-sm">
@@ -38,7 +40,8 @@ import { Toasts } from '../shared/toast';
             </div>
           </div>
           @for (t of o.tickets; track t.id) {
-            <section class="station" [class.done]="t.status === 'done'" data-test="expo-station">
+            <section class="station" [class.done]="t.status === 'done'" data-test="expo-station"
+                     [class.selected]="keyboard() && selectedId() === o.order_id && selStation() === $index">
               <div class="d-flex align-items-center px-2 py-1 station-head">
                 <span class="fw-semibold me-auto">{{ t.station_name }}@if (t.fire_number > 1) { <span class="small fw-normal"> · send {{ t.fire_number }}</span> }</span>
                 @switch (t.status) {
@@ -89,6 +92,8 @@ import { Toasts } from '../shared/toast';
     .order.ready { border-color: #198754; } .order.ready .card-header { background: #0f4d2f; }
     .order.rush { border-color: #dc3545; border-width: 3px; }
     .station { border-top: 1px solid #33363b; }
+    .order.selected { outline: 4px solid #0dcaf0; outline-offset: 2px; }
+    .station.selected { box-shadow: inset 4px 0 0 #0dcaf0; } .station.selected .station-head { background: rgba(13, 202, 240, .25); }
     .station-head { background: #24272b; }
     .station.done { opacity: .6; }
     .item .qty { font-weight: 700; display: inline-block; min-width: 1.4rem; }
@@ -110,6 +115,15 @@ export class ExpoBoard {
   view = input<'active' | 'done'>('active');
   orders = signal<ExpoOrder[]>([]);
   busy = signal(false);
+  /** Bump bar / keyboard in use: show the selection. */
+  keyboard = input(false);
+  sel = signal<string | null>(null);
+  selStation = signal(0);
+  private lastHanded: string[] = [];
+  selectedId = computed(() => {
+    const list = this.sorted();
+    return list.some((o) => o.order_id === this.sel()) ? this.sel() : list[0]?.order_id ?? null;
+  });
 
   readyCount = computed(() => this.orders().filter((o) => o.fulfillment_status === 'ready').length);
   /** Orders waiting to go out first (oldest ready first), then the kitchen queue in the server's order. */
@@ -148,12 +162,56 @@ export class ExpoBoard {
   async rush(o: ExpoOrder) { await this.run(this.api.post(`/kds/orders/${o.order_id}/rush`, { priority: !o.is_rush })); }
   async handOver(o: ExpoOrder) {
     if (await this.run(this.api.post(`/kds/orders/${o.order_id}/picked-up`))) {
+      this.lastHanded.push(o.order_id); this.lastHanded = this.lastHanded.slice(-20);
       this.toasts.success(`#${o.order_number} ${o.channel === 'dine_in' ? 'served' : 'picked up'}`);
     }
   }
   async undo(o: ExpoOrder) {
     if (await this.run(this.api.post(`/kds/orders/${o.order_id}/undo-pickup`))) this.toasts.success(`#${o.order_number} is back on expo`);
   }
+  /** A bump bar / keyboard action from the kitchen display (digit: jump to the Nth order). */
+  key(action: BumpAction | null, digit: number | null) {
+    const list = this.sorted();
+    if (action === 'recall' && this.view() === 'active') { this.undoLast(); return; }
+    if (!list.length) return;
+    let idx = Math.max(0, list.findIndex((o) => o.order_id === this.selectedId()));
+    const o = list[idx];
+    const select = (n: number) => {
+      idx = Math.min(Math.max(n, 0), list.length - 1);
+      this.sel.set(list[idx].order_id); this.selStation.set(0);
+      setTimeout(() => document.querySelector(`[data-order-id="${list[idx].order_id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    };
+    if (digit !== null) { if (digit <= list.length) select(digit - 1); return; }
+    switch (action) {
+      case 'next': select(idx + 1); break;
+      case 'prev': select(idx - 1); break;
+      case 'itemDown': this.selStation.set(Math.min(this.selStation() + 1, o.tickets.length - 1)); break;
+      case 'itemUp': this.selStation.set(Math.max(this.selStation() - 1, 0)); break;
+      case 'toggleItem': {
+        const t = o.tickets[this.selStation()];
+        if (t && t.status !== 'done' && this.view() === 'active') this.bump(t);
+        break;
+      }
+      case 'rush': if (this.view() === 'active' && o.fulfillment_status !== 'ready') this.rush(o); break;
+      case 'bump': case 'recall': {
+        if (this.view() === 'active' && o.fulfillment_status !== 'ready') {
+          const left = o.tickets.length - this.doneCount(o);
+          this.toasts.show(`#${o.order_number} is not ready: ${left} station${left === 1 ? '' : 's'} still cooking`, 'warning');
+          break;
+        }
+        const after = list[idx + 1] ?? list[idx - 1];
+        this.sel.set(after?.order_id ?? null); this.selStation.set(0);
+        if (this.view() === 'active') this.handOver(o); else this.undo(o);
+        break;
+      }
+    }
+  }
+  private async undoLast() {
+    const id = this.lastHanded.pop();
+    if (!id) { this.toasts.show('Nothing handed over on this screen yet', 'warning'); return; }
+    if (await this.run(this.api.post(`/kds/orders/${id}/undo-pickup`))) { this.sel.set(id); this.toasts.success('Back on expo'); }
+  }
+
   private async run(p: Promise<unknown>): Promise<boolean> {
     this.busy.set(true);
     try { await p; return true; } catch (e) { this.toasts.error(e); return false; } finally { this.busy.set(false); await this.load(); }

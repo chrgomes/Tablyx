@@ -45,13 +45,20 @@ export class PrintRelay {
     this.started = true;
     destroyRef.onDestroy(() => { this.started = false; this.states().forEach((s) => s.link?.close()); this.states.set([]); });
     await this.refresh();
-    this.live.on('print', () => this.drainAll(), destroyRef, 10_000);
+    // Re-read the printer list too, so a printer added or moved in the back office appears without a reload.
+    this.live.on('print', () => this.refresh(), destroyRef, 30_000);
     const beat = setInterval(() => this.heartbeat(), 45_000);
     destroyRef.onDestroy(() => clearInterval(beat));
     this.heartbeat();
   }
 
-  async refresh() {
+  private refreshing: Promise<void> | null = null;
+  /** Load the printers attached to this terminal, reconnect remembered ones, and print what is queued. */
+  refresh(): Promise<void> {
+    this.refreshing ??= this.doRefresh().finally(() => (this.refreshing = null));
+    return this.refreshing;
+  }
+  private async doRefresh() {
     let printers: RelayPrinter[];
     try { printers = await this.api.get<RelayPrinter[]>('/device-print/printers'); } catch { return; }
     const old = new Map(this.states().map((s) => [s.printer.id, s]));

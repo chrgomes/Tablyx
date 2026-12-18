@@ -185,7 +185,7 @@ const SKIP = 'none';
             <div class="col-12"><label class="form-label" for="prd">Plugged into / paired with</label>
               <select id="prd" class="form-select" name="relay" [(ngModel)]="printerForm.relay_device_id" required>
                 <option [ngValue]="null" disabled>Choose a terminal…</option>
-                @for (d of relayDevices(); track d.id) { <option [ngValue]="d.id">{{ d.name }} ({{ d.role === 'kds' ? 'kitchen screen' : 'POS' }})</option> }</select>
+                @for (d of relayDevices(); track d.id) { <option [ngValue]="d.id" [attr.data-device-id]="d.id">{{ d.name }} ({{ d.role === 'kds' ? 'kitchen screen' : 'POS' }})</option> }</select>
               @if (!relayDevices().length) { <div class="form-text text-warning">No active POS terminal or kitchen screen at this location. Register one under Devices first.</div> }</div>
             <div class="col-12"><label class="form-label" for="pcs">Printer language</label>
               <select id="pcs" class="form-select" name="cs" [(ngModel)]="printerForm.command_set">

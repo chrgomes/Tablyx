@@ -149,7 +149,8 @@ def _queue_print(db: Session, station: KitchenStation | None, t: KitchenTicket, 
 
 
 def printer_job_queued(db: Session, printer: KitchenPrinter) -> None:
-    """Wake the terminal that relays this printer (cloud printers poll by themselves)."""
+    """Wake the terminal that relays this printer, for a new job or a set-up change (cloud printers poll
+    by themselves)."""
     if printer.protocol == PrinterProtocol.TERMINAL:
         notify(db, printer.location_id, "print")
 

@@ -499,6 +499,7 @@ def create_printer(body: PrinterIn, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE)
     audit(ctx, "kitchen.printer_created", entity_type="kitchen_printer", entity_id=p.id, location_id=p.location_id,
           data={"name": p.name, "protocol": p.protocol.value})
     out = _setup(ctx.db, p, secret)
+    ks.printer_job_queued(ctx.db, p)  # terminal printers: the terminal picks up the new printer
     ctx.db.commit()
     return out
 
@@ -525,6 +526,7 @@ def patch_printer(printer_id: uuid.UUID, body: PrinterPatch, ctx: Ctx = Depends(
     if changes:
         audit(ctx, "kitchen.printer_updated", entity_type="kitchen_printer", entity_id=p.id,
               location_id=p.location_id, data=changes)
+        ks.printer_job_queued(ctx.db, p)
     ctx.db.commit()
     return _printer_out(ctx.db, p)
 
@@ -548,6 +550,7 @@ def delete_printer(printer_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_M
     p = _printer(ctx, printer_id)
     audit(ctx, "kitchen.printer_deleted", entity_type="kitchen_printer", entity_id=p.id, location_id=p.location_id,
           data={"name": p.name})
+    ks.printer_job_queued(ctx.db, p)
     ctx.db.delete(p)
     ctx.db.commit()
 

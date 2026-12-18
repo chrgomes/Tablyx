@@ -39,7 +39,11 @@ const shotOf = async (p, name) => { if (!shots) return; await p.waitForTimeout(5
 const ticketFor = (p, num) => p.locator('[data-test=ticket]').filter({ has: p.locator('.card-header .fs-4.fw-bold', { hasText: new RegExp(`^#${num}\\b`) }) });
 process.on('uncaughtException', async (e) => {
   console.error('FAILED:', e.message.split('\n').slice(0, 3).join(' | '));
-  if (shots) await page.screenshot({ path: `${shots}/failure.png` }).catch(() => undefined);
+  if (shots) {
+    await page.screenshot({ path: `${shots}/failure.png` }).catch(() => undefined);
+    let n = 0;  // the other screens (kitchen display, board) too
+    for (const c of browser.contexts()) for (const p of c.pages()) if (p !== page) await p.screenshot({ path: `${shots}/failure-${++n}.png` }).catch(() => undefined);
+  }
   await browser.close();
   process.exit(1);
 });
@@ -106,7 +110,11 @@ await page.locator('[data-test=tab-printers]').click();
 await page.locator('[data-test=add-printer]').click();
 await page.getByLabel('Name', { exact: true }).fill('E2E USB printer');
 await page.getByLabel('Connection').selectOption('terminal');
-await page.getByLabel('Plugged into / paired with').selectOption({ label: 'Line screen (kitchen screen)' });
+// earlier runs leave other screens named "Line screen": pick this browser's own device
+const kdsDeviceId = (await (await kds.context().request.get(`${base}/api/v1/kds/config`)).json()).device_id;
+const relaySelect = page.getByLabel('Plugged into / paired with');
+await relaySelect.locator(`option[data-device-id="${kdsDeviceId}"]`).waitFor({ state: 'attached' });
+await relaySelect.selectOption({ index: await relaySelect.evaluate((el, id) => [...el.options].findIndex((o) => o.dataset.deviceId === id), kdsDeviceId) });
 await page.getByLabel('Printer language').selectOption('starprnt');
 await snap('03d-admin-terminal-printer');
 await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
@@ -260,6 +268,33 @@ await expoFor(toGo).getByText('0/2 stations', { exact: false }).waitFor();
 if (!(await expoFor(toGo).locator('[data-test=expo-handover]').isDisabled())) throw new Error('hand-over must wait until ready');
 await shotOf(kds, '10a2-kds-expo');
 await kds.getByRole('button', { name: /^All/ }).click();
+
+step('bump bar: number key selects, Space ticks an item, keys can be reassigned');
+kds.on('dialog', (d) => d.accept());
+await kds.keyboard.press('1');
+const selTicket = kds.locator('[data-test=ticket].selected');
+await selTicket.waitFor();
+if (!(await selTicket.innerText()).includes(`#${toGo}`)) throw new Error('key 1 should select the rush ticket first');
+await kds.keyboard.press('Space');
+await selTicket.locator('li.ready.selected').waitFor();
+await shotOf(kds, '10a3-kds-keyboard');
+await kds.keyboard.press('Space');
+await selTicket.locator('li.ready').waitFor({ state: 'detached' });
+await kds.keyboard.press('KeyE');  // to Expo: Enter on an order that is not ready only warns
+await kds.locator('[data-test=expo-order].selected').waitFor();
+await kds.keyboard.press('Enter');
+await kds.getByText('is not ready', { exact: false }).first().waitFor();
+await kds.keyboard.press('KeyE');
+await kds.locator('[data-test=ticket].selected').waitFor();
+await kds.locator('[data-test=bump-settings]').click();
+await kds.locator('[data-test=assign-bump]').click();
+await kds.locator('[data-test=bump-listening]').waitFor();
+await kds.keyboard.press('KeyB');
+await kds.locator('[data-test=bump-keys] tr', { hasText: 'Bump the selected ticket' }).getByText('B', { exact: true }).waitFor();
+await shotOf(kds, '10a4-kds-keys');
+await kds.getByRole('button', { name: 'Reset to default' }).click();
+await kds.locator('[data-test=bump-keys] tr', { hasText: 'Bump the selected ticket' }).getByText('B', { exact: true }).waitFor({ state: 'detached' });
+await kds.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
 
 step('cook ticks the fish, bumps both tickets; recall one and bump again');
 await ticketFor(kds, toGo).locator('li', { hasText: 'Fish & Chips' }).click();
