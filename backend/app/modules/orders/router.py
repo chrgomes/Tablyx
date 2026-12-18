@@ -256,7 +256,9 @@ def transfer_order(order_id: uuid.UUID, body: TransferIn, ctx: Ctx = Depends(POS
 @router.post("/orders/{order_id}/void", response_model=OrderOut)
 def void_order(order_id: uuid.UUID, body: VoidIn, ctx: Ctx = Depends(POS)):
     order = svc.load_editable(ctx, order_id)
-    if order.paid_cents > 0:
+    from app.modules.payments.service import in_flight_cents
+
+    if order.paid_cents > 0 or order.tip_cents > 0 or in_flight_cents(ctx.db, order.id):
         raise Conflict("Order has payments; refund them before voiding", code="order_has_payments")
     approver = svc.authorize(ctx, P.ORDERS_VOID, body.approval, order.location_id)
     ts = utcnow()
@@ -274,14 +276,19 @@ def void_order(order_id: uuid.UUID, body: VoidIn, ctx: Ctx = Depends(POS)):
 
 @router.post("/orders/{order_id}/close", response_model=OrderOut)
 def close_order(order_id: uuid.UUID, ctx: Ctx = Depends(POS)):
-    """Close a fully settled order. Payment capture arrives in Phase 2, so in Phase 1 only
-    orders with nothing to pay (e.g. fully discounted) can be closed."""
+    """Close a fully settled order. Orders close by themselves when a payment settles them and
+    nothing is waiting to be sent; this closes the rest (e.g. paid before the last items were sent,
+    or nothing to pay)."""
     order = svc.load_editable(ctx, order_id)
     if any(i.status == OrderItemStatus.PENDING for i in order.items):
         raise Conflict("Send or remove unsent items before closing", code="unsent_items")
     if order.balance_due_cents > 0:
         raise Conflict("Order has a balance due", code="balance_due",
                        details={"balance_due_cents": order.balance_due_cents})
+    from app.modules.payments.service import in_flight_cents
+
+    if in_flight_cents(ctx.db, order.id):
+        raise Conflict("A card payment is still in progress", code="payment_in_progress")
     order.status, order.closed_at = OrderStatus.CLOSED, utcnow()
     if order.total_cents == 0 or order.paid_cents >= order.total_cents:
         order.payment_status = PaymentStatus.PAID

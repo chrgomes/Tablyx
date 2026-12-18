@@ -80,6 +80,9 @@ def recalculate(ctx: Ctx, order: Order) -> None:
     order.taxes = [OrderTax(tax_rate_id=t.rate.id, name=t.rate.name, rate_percent=t.rate.rate_percent,
                             taxable_cents=t.taxable_cents, amount_cents=t.amount_cents) for t in totals.taxes]
     order.updated_at = utcnow()  # also bumps the version even when only children changed
+    if (order.paid_cents or 0) > order.total_cents:
+        raise Conflict("The order would total less than what has been paid; refund a payment first",
+                       code="total_below_paid", details={"paid_cents": order.paid_cents})
 
 
 # ---------- items ----------

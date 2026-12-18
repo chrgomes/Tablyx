@@ -102,13 +102,57 @@ step(`order total ${total}`);
 // burger 18.95 + 2.00 + 2.50 = 23.45; coffee L 3.50; lager 8.50 => 35.45; -10% = 3.55 (3.545 half-up) => 31.90; HST 13% = 4.147 => 4.15; total 36.05
 if (!total.includes('36.05')) throw new Error(`unexpected total ${total}`);
 
-step('floor shows the table occupied');
+step('card payments explain why they are unavailable; split the bill two ways');
+await page.locator('[data-test=pay]').click();
+const dlg = page.getByRole('dialog');
+await dlg.locator('[data-test=balance]').getByText('$36.05').waitFor();
+await dlg.getByRole('button', { name: 'Split 2 ways' }).click();
+await dlg.getByRole('button', { name: /1 of 2/ }).click();
+
+step('guest 1: 15% tip, pays cash with a $25 bill');
+await dlg.getByRole('button', { name: /15%/ }).click();
+await dlg.locator('[data-test=charge]').getByText('$20.73').waitFor(); // 18.03 + 15% (2.70)
+const cardBtn = dlg.getByRole('button', { name: /Card/ });
+if (!(await cardBtn.isDisabled())) throw new Error('card should be unavailable without a Stripe key');
+await snap('07-pos-pay-method');
+await dlg.getByRole('button', { name: /Cash/ }).click();
+await dlg.getByRole('button', { name: '$25.00' }).click();
+await dlg.locator('[data-test=change]').getByText('$4.27').waitFor();
+await dlg.getByRole('button', { name: 'Take cash' }).click();
+await dlg.locator('[data-test=change-due]').getByText('$4.27').waitFor();
+await snap('08-pos-paid-change');
+
+step('guest 2 pays the rest in cash, no tip');
+await dlg.getByRole('button', { name: 'Next payment' }).click();
+await dlg.locator('[data-test=balance]').getByText('$18.02').waitFor();
+await dlg.getByRole('button', { name: 'Pay in full' }).click();
+await dlg.getByRole('button', { name: 'No tip' }).click();
+await dlg.getByRole('button', { name: /Cash/ }).click();
+await dlg.getByRole('button', { name: 'Take cash' }).click();
+await dlg.getByText('Paid', { exact: true }).waitFor();
+
+step('print the receipt');
+await dlg.getByRole('button', { name: /Receipt/ }).click();
+const receipt = page.locator('[data-test=receipt]');
+await receipt.getByText('$36.05').first().waitFor();
+for (const t of ['Tip', 'Cash tendered', '1 of 2']) await receipt.getByText(t).first().waitFor();
+await snap('09-receipt');
+
+step('the paid order is closed and the table is free again');
 await page.getByRole('link', { name: /Floor/ }).click();
-await table('3', '.btn-primary').waitFor();
+await table('3', ':not(.btn-primary)').waitFor();
 
 step('lock terminal');
 await page.getByRole('button', { name: /Lock/ }).click();
 await page.getByText('Enter your PIN').waitFor();
+
+step('back office: transactions and payments setup');
+await page.goto(`${base}/admin/transactions`);
+await page.locator('tbody tr', { hasText: '1 of 2' }).first().waitFor();
+await snap('10-admin-transactions');
+await page.getByRole('link', { name: 'Payments' }).click();
+await page.locator('[data-test=not-configured]').waitFor();
+await snap('11-admin-payments');
 
 await browser.close();
 const real = errors.filter((e) => !/Failed to load resource: the server responded with a status of (401|403|409)/.test(e));

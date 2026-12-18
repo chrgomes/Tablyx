@@ -33,6 +33,8 @@ def main() -> None:
         "postal_code": "M5X 1A9"})
     c.headers["Authorization"] = f"Bearer {tok['access_token']}"
     rest = call("GET", "/restaurants")[0]["id"]
+    # Sample registration number in CRA format so receipts show where it goes; replace with the real one.
+    call("PATCH", f"/restaurants/{rest}", json={"gst_hst_number": "123456789RT0001"})
     loc = call("GET", "/locations")[0]["id"]
     cats = {x["code"]: x["id"] for x in call("GET", "/tax-categories")}
     roles = {x["name"]: x["id"] for x in call("GET", "/roles")}

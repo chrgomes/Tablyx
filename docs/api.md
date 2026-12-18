@@ -38,6 +38,20 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | | `POST /orders/{id}/discount` · `/discount/remove` | POS + `orders.discount` or approval |
 | | `POST /orders/{id}/transfer` | POS + `orders.transfer` or approval |
 | | `POST /orders/{id}/void` | POS + `orders.void` or approval |
+| Payments setup | `GET /restaurants/{id}/payments-status` | any |
+| | `POST /restaurants/{id}/merchant-account` · `/onboarding-link` · `/sync` (Stripe Connect) | `tenant.manage` |
+| | `GET/PATCH /locations/{id}/payment-settings` (cash/card on/off, tips, receipt text) | any / `payments.manage` |
+| | `GET/POST /readers` · `PATCH/DELETE /readers/{id}` · `POST /readers/{id}/sync` | any / `payments.manage` |
+| | `PUT /devices/{id}/default-reader` | `payments.manage` |
+| Taking payments | `GET /pos/payments/config` | POS |
+| | `POST /orders/{id}/payments` (cash or card; idempotent on `client_payment_id`) | POS + `payments.take` |
+| | `GET /orders/{id}/payments` · `POST /orders/{id}/split` · `GET /orders/{id}/receipt` | any (orders they can see) |
+| | `POST /payments/{id}/sync` (ask Stripe for the real state) | any |
+| | `POST /payments/{id}/cancel` · `POST /payments/{id}/simulate` (test mode, simulated reader only) | POS + `payments.take` |
+| Refunds | `POST /payments/{id}/refunds` · `POST /refunds/{id}/sync` | `payments.refund` or approval |
+| History | `GET /payments` (filters, totals) · `GET /payments/{id}` · `GET /payments/{id}/events` | `payments.view` |
+| | `POST /payments/reconcile?location_id=` | `payments.manage` |
+| Webhooks | `POST /webhooks/stripe` (Stripe-Signature verified) | Stripe |
 | Audit | `GET /audit-logs` | `audit.view` |
 | Health | `GET /health` | anon |
 

@@ -18,6 +18,10 @@ class P(StrEnum):
     ORDERS_DISCOUNT = "orders.discount"
     ORDERS_TRANSFER = "orders.transfer"
     AUDIT_VIEW = "audit.view"
+    PAYMENTS_TAKE = "payments.take"
+    PAYMENTS_REFUND = "payments.refund"
+    PAYMENTS_VIEW = "payments.view"
+    PAYMENTS_MANAGE = "payments.manage"
 
 
 PERMISSION_DESCRIPTIONS: dict[str, str] = {
@@ -36,6 +40,10 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     P.ORDERS_DISCOUNT: "Apply discounts (manager approval)",
     P.ORDERS_TRANSFER: "Transfer orders between employees and tables",
     P.AUDIT_VIEW: "View the audit log",
+    P.PAYMENTS_TAKE: "Take cash and card payments",
+    P.PAYMENTS_REFUND: "Refund payments (manager approval)",
+    P.PAYMENTS_VIEW: "View transaction history for the location",
+    P.PAYMENTS_MANAGE: "Manage card readers and location payment settings",
 }
 
 ALL_PERMISSIONS = [p.value for p in P]
@@ -47,7 +55,7 @@ SYSTEM_ROLES: dict[str, tuple[list[str], bool]] = {
         [p.value for p in P if p not in (P.TENANT_MANAGE, P.ROLES_MANAGE)],
         False,
     ),
-    "Server": ([P.POS_ACCESS, P.ORDERS_CREATE], False),
-    "Cashier": ([P.POS_ACCESS, P.ORDERS_CREATE], False),
+    "Server": ([P.POS_ACCESS, P.ORDERS_CREATE, P.PAYMENTS_TAKE], False),
+    "Cashier": ([P.POS_ACCESS, P.ORDERS_CREATE, P.PAYMENTS_TAKE], False),
     "Kitchen": ([P.POS_ACCESS], False),
 }

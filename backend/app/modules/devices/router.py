@@ -59,6 +59,7 @@ class DeviceOut(Stamped, Capabilities):
     location_id: uuid.UUID
     role: DeviceRole
     status: DeviceStatus
+    default_reader_id: uuid.UUID | None = None
     last_seen_at: datetime | None
     registered_by_employee_id: uuid.UUID | None
 

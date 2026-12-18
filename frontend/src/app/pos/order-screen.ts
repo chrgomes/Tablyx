@@ -3,11 +3,12 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Api, toApiError } from '../core/api';
 import { PosSession } from '../core/pos-session';
-import { Order, OrderChannel, OrderItem, PosProduct, TableStatus } from '../core/models';
+import { Order, OrderChannel, OrderItem, Payment, PaymentResult, PosProduct, TableStatus, paymentLabel } from '../core/models';
 import { Modal } from '../shared/modal';
 import { MoneyPipe } from '../shared/money';
 import { Toasts } from '../shared/toast';
 import { ApprovalDialog } from './approval-dialog';
+import { CheckoutDialog } from './checkout-dialog';
 import { ItemChoice, ProductDialog } from './product-dialog';
 import { OrderAction, PosStore, isApprovalError } from './pos-store';
 
@@ -15,7 +16,7 @@ const VOID_REASONS = ['Customer changed mind', 'Entered in error', 'Quality issu
 
 @Component({
   selector: 'app-order-screen',
-  imports: [FormsModule, Modal, MoneyPipe, ProductDialog, ApprovalDialog],
+  imports: [FormsModule, Modal, MoneyPipe, ProductDialog, ApprovalDialog, CheckoutDialog],
   templateUrl: './order-screen.html',
   styleUrl: './order-screen.scss',
 })
@@ -41,7 +42,13 @@ export class OrderScreen {
   customizing = signal<PosProduct | null>(null);
   selectedItem = signal<OrderItem | null>(null);
   approval = signal<{ reason: string; action: OrderAction; error: string | null } | null>(null);
-  dialog = signal<'discount' | 'transfer' | 'void' | 'details' | null>(null);
+  dialog = signal<'discount' | 'transfer' | 'void' | 'details' | 'refund' | null>(null);
+  checkout = signal(false);
+  payments = signal<Payment[]>([]);
+  settled = computed(() => this.payments().filter((p) => p.state === 'succeeded'));
+  paymentLabel = paymentLabel;
+  refund = { payment: null as Payment | null, amount: 0, reason: '' };
+  refundReasons = ['Customer complaint', 'Charged in error', 'Item not served', 'Duplicate payment'];
   voidReasons = VOID_REASONS;
   clientOrderId = this.store.newClientOrderId();
 
@@ -87,6 +94,7 @@ export class OrderScreen {
 
   private async setOrder(o: Order) {
     this.order.set(o);
+    this.loadPayments();
     if (o.table_id && !this.tableLabel()) {
       const t = (await this.api.get<TableStatus[]>('/pos/tables').catch(() => [] as TableStatus[])).find((x) => x.id === o.table_id);
       this.tableLabel.set(t?.label ?? null);
@@ -234,6 +242,53 @@ export class OrderScreen {
       if (isApprovalError(e)) this.approval.set({ ...a, error: toApiError(e).message });
       else { this.approval.set(null); this.toasts.error(e); }
     } finally { this.busy.set(false); }
+  }
+
+  // ---------- payments ----------
+  async loadPayments() {
+    const o = this.order(); if (!o) return;
+    try { this.payments.set(await this.api.get<Payment[]>(`/orders/${o.id}/payments`)); } catch { /* shown on next action */ }
+  }
+  async pay() {
+    const o = this.order(); if (!o) return;
+    if (this.pendingCount()) { await this.send(); }
+    this.checkout.set(true);
+  }
+  onPaid(o: Order) { this.order.set(o); this.loadPayments(); }
+  checkoutFinished() {
+    this.checkout.set(false);
+    const o = this.order();
+    if (o?.status === 'closed') { this.toasts.success(`Order #${o.order_number} paid and closed`); this.done(); }
+  }
+  showReceipt(id: string) { this.router.navigate(['/pos/receipt', id]); }
+  refundable(p: Payment) { return p.amount_cents + p.tip_cents - p.refunded_cents - p.refunds.filter((r) => r.state === 'pending').reduce((a, r) => a + r.amount_cents, 0); }
+  openRefund(p: Payment) {
+    this.refund = { payment: p, amount: this.refundable(p) / 100, reason: '' };
+    this.dialog.set('refund');
+  }
+  doRefund() {
+    const p = this.refund.payment; if (!p || !this.refund.reason) return;
+    const body = { client_refund_id: crypto.randomUUID(), amount_cents: Math.round(this.refund.amount * 100), reason: this.refund.reason };
+    this.dialog.set(null);
+    this.run(`Refund ${this.refund.amount.toFixed(2)} to ${paymentLabel(p)}`, async (pin) => {
+      const res = await this.api.post<PaymentResult>(`/payments/${p.id}/refunds`, { ...body, approval: pin ? { pin } : null });
+      this.afterRefund(res);
+      return res.order;
+    });
+  }
+  private afterRefund(res: PaymentResult, tries = 0) {
+    this.loadPayments();
+    const r = res.refund;
+    if (!r) return;
+    if (r.state === 'succeeded') this.toasts.success('Refund completed');
+    else if (r.state === 'failed') this.toasts.show(`Refund failed: ${r.failure_message ?? r.failure_code}`, 'danger');
+    else if (tries < 60) {
+      if (tries === 0) this.toasts.show('Ask the customer to tap the same card on the reader to receive the refund', 'info');
+      setTimeout(async () => {
+        try { const next = await this.api.post<PaymentResult>(`/refunds/${r.id}/sync`); this.order.set(next.order); this.afterRefund(next, tries + 1); }
+        catch (e) { this.toasts.error(e); }
+      }, 2000);
+    }
   }
 
   modsText(i: OrderItem) { return i.modifiers.map((m) => m.name).join(', '); }

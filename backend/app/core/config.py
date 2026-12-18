@@ -28,6 +28,19 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     cors_origins: list[str] = ["http://localhost:4200"]
 
+    # Stripe (Phase 2). Test-mode keys (sk_test_...) in development. Card payments are switched
+    # off, with a clear message, when no key is configured; nothing is simulated.
+    stripe_secret_key: str | None = None
+    stripe_webhook_secret: str | None = None  # Connect webhook endpoint signing secret (whsec_...)
+    stripe_api_version: str | None = None  # pin in production; None = the SDK's version
+    stripe_ca_bundle: str | None = None  # custom CA bundle (e.g. behind a TLS-inspecting proxy)
+    public_app_url: str = "http://localhost:4200"  # for Connect onboarding return links
+    # Default platform fee for new merchant accounts (basis points + fixed cents per card payment).
+    platform_fee_bps: int = 0
+    platform_fee_fixed_cents: int = 0
+    # How long a card payment may wait at the reader before it is cancelled.
+    card_payment_timeout_seconds: int = 180
+
     login_max_failures: int = 5
     login_lockout_minutes: int = 15
 
@@ -35,8 +48,17 @@ class Settings(BaseSettings):
         if self.environment == "production":
             if self.jwt_secret.startswith("dev-only") or self.pin_pepper.startswith("dev-only"):
                 raise RuntimeError("POS_JWT_SECRET and POS_PIN_PEPPER must be set in production")
+            if self.stripe_secret_key and self.stripe_secret_key.startswith("sk_test_"):
+                raise RuntimeError("A Stripe test-mode key cannot be used in production")
+            if self.stripe_secret_key and not self.stripe_webhook_secret:
+                raise RuntimeError("POS_STRIPE_WEBHOOK_SECRET is required when Stripe is configured")
             if not self.cookie_secure:
                 raise RuntimeError("POS_COOKIE_SECURE must be true in production")
+
+
+    @property
+    def stripe_test_mode(self) -> bool:
+        return bool(self.stripe_secret_key) and not (self.stripe_secret_key or "").startswith(("sk_live_", "rk_live_"))
 
 
 @lru_cache

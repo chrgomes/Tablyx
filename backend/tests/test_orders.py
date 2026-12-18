@@ -57,7 +57,7 @@ def test_dine_in_order_full_flow(pos):
     # add a round of drinks later
     order = term.post(f"/orders/{order['id']}/items", {"items": [{"product_id": m["beer"]["id"], "quantity": 2}]})
     assert order["subtotal_cents"] == 1825 + 1600
-    # cannot close with a balance (payments arrive in Phase 2)
+    # cannot close with a balance due
     term.post(f"/orders/{order['id']}/close", status=409)
 
 

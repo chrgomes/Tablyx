@@ -12,6 +12,7 @@ from app.modules.employees.router import router as employees_router
 from app.modules.locations.router import router as locations_router
 from app.modules.menu.router import router as menu_router
 from app.modules.orders.router import router as orders_router
+from app.modules.payments.router import router as payments_router
 from app.modules.tables.router import router as tables_router
 from app.modules.tenants.router import router as tenants_router
 
@@ -19,7 +20,7 @@ from app.modules.tenants.router import router as tenants_router
 def create_app() -> FastAPI:
     s = get_settings()
     app = FastAPI(
-        title="Restaurant POS Platform API", version="0.1.0",
+        title="Restaurant POS Platform API", version="0.2.0",
         docs_url=f"{s.api_prefix}/docs" if s.environment != "production" else None,
         openapi_url=f"{s.api_prefix}/openapi.json",
     )
@@ -39,7 +40,7 @@ def create_app() -> FastAPI:
 
     install_error_handlers(app)
     for r in (auth_router, tenants_router, locations_router, employees_router, devices_router, menu_router,
-              tables_router, orders_router, audit_router):
+              tables_router, orders_router, payments_router, audit_router):
         app.include_router(r, prefix=s.api_prefix)
 
     @app.get(f"{s.api_prefix}/health", tags=["health"])

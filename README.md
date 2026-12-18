@@ -6,7 +6,8 @@ Multi-tenant restaurant POS and hospitality management platform for the Canadian
 - **Frontend:** Angular 22 · TypeScript (strict) · Bootstrap 5, as one responsive PWA with lazy-loaded areas
 - **Payments (Phase 2):** Stripe Terminal (in person) and Stripe Payments (online), through a provider-independent layer
 
-**Status:** Phase 1 (Core POS Foundation). See [docs/phase1-checklist.md](docs/phase1-checklist.md).
+**Status:** Phase 1 (Core POS Foundation) and Phase 2 (Stripe Terminal and payments). See
+[docs/phase1-checklist.md](docs/phase1-checklist.md) and [docs/phase2-checklist.md](docs/phase2-checklist.md).
 
 | Doc | Contents |
 | --- | --- |
@@ -14,6 +15,7 @@ Multi-tenant restaurant POS and hospitality management platform for the Canadian
 | [docs/conventions.md](docs/conventions.md) | Coding, database and API conventions |
 | [docs/api.md](docs/api.md) | API contract overview (full schema in [docs/openapi.json](docs/openapi.json)) |
 | [docs/phase1-checklist.md](docs/phase1-checklist.md) | Phase 1 scope, status and known limits; roadmap |
+| [docs/phase2-checklist.md](docs/phase2-checklist.md) | Phase 2 payments: decisions, status, how to turn on Stripe test mode |
 
 ## Repository layout
 
