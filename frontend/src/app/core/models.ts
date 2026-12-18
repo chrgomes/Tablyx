@@ -39,7 +39,7 @@ export interface Employee {
   role_id: Uuid; location_ids: Uuid[]; is_active: boolean; has_pin: boolean; has_password: boolean; last_login_at: string | null;
 }
 
-export type DeviceRole = 'pos' | 'kds' | 'expo' | 'display';
+export type DeviceRole = 'pos' | 'kds' | 'expo' | 'takeout' | 'display';
 export type DeviceCategory = 'phone' | 'tablet' | 'desktop' | 'laptop' | 'unknown';
 export interface Capabilities {
   category: DeviceCategory; os_name: string | null; os_version: string | null; browser_name: string | null;
@@ -219,8 +219,20 @@ export interface ExpoOrder {
   server_name: string | null; order_notes: string | null; is_rush: boolean; fulfillment_status: FulfillmentStatus;
   first_fired_at: string; ready_at: string | null; picked_up_at: string | null; tickets: KitchenTicket[];
 }
+/** Takeout screen lanes: takeout rung in at the POS, online pickup, delivery. */
+export type TakeoutLane = 'counter' | 'online' | 'delivery';
+export interface TakeoutOrder extends ExpoOrder {
+  lane: TakeoutLane; fulfillment_type: 'pickup' | 'delivery' | 'table' | null; scheduled_for: string | null; promised_at: string | null;
+  balance_due_cents: number;
+  delivery: { provider: 'own' | 'uber_direct' | 'doordash_drive'; status: string; courier_name: string | null; pickup_eta: string | null } | null;
+}
+export interface UpcomingOrder {
+  order_id: Uuid; order_number: number; lane: TakeoutLane; customer_name: string | null; fire_at: string | null;
+  promised_at: string | null; item_count: number;
+}
+export interface TakeoutBoardData { orders: TakeoutOrder[]; upcoming: UpcomingOrder[]; }
 export interface KdsConfig {
-  device_id: Uuid; device_name: string; device_role: 'kds' | 'expo'; location_id: Uuid; location_name: string; timezone: string;
+  device_id: Uuid; device_name: string; device_role: 'kds' | 'expo' | 'takeout'; location_id: Uuid; location_name: string; timezone: string;
   stations: KitchenStation[]; settings: KitchenSettings; server_time: string;
 }
 export interface BoardEntry { order_number: number; name: string | null; ready_at: string | null; }
@@ -259,3 +271,16 @@ export function minutesSeconds(totalSeconds: number | null): string {
   const s = Math.max(0, Math.round(totalSeconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+// ---------- online ordering (Phase 4) ----------
+export interface OnlineDelivery {
+  id: Uuid; order_id: Uuid; provider: 'own' | 'uber_direct' | 'doordash_drive'; status: 'pending' | 'requested' | 'assigned' | 'picked_up' | 'delivered' | 'canceled' | 'failed';
+  provider_status: string | null; fee_cents: number | null; tracking_url: string | null; courier_name: string | null; courier_phone: string | null;
+  pickup_eta: string | null; dropoff_eta: string | null; failure_reason: string | null; updated_at: string;
+}
+export interface OnlineOrder extends OrderSummary {
+  online_state: 'awaiting_payment' | 'received' | 'accepted' | 'rejected' | 'canceled' | null; fulfillment_type: 'pickup' | 'delivery' | 'table' | null;
+  scheduled_for: string | null; promised_at: string | null; fire_at: string | null; customer_email: string | null; customer_phone: string | null;
+  payment_choice: string | null; reject_reason: string | null; delivery_address: Record<string, string> | null; delivery: OnlineDelivery | null;
+}
+export interface AssistanceRequest { id: Uuid; table_id: Uuid; table_label: string; kind: 'server' | 'bill' | 'other'; note: string | null; status: 'open' | 'done'; created_at: string; }

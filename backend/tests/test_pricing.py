@@ -55,3 +55,12 @@ def test_allocation_sums_exactly():
     a, b, c = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     parts = allocate(100, {a: 1, b: 1, c: 1})
     assert sum(parts.values()) == 100 and sorted(parts.values()) == [33, 33, 34]
+
+
+def test_delivery_fee_is_taxed_in_proportion_to_the_items():
+    # $10 food (HST 13%) + $10 alcohol in BC style (GST 5% food+alc, PST 10% alc): a $5 fee splits 50/50.
+    t = compute([Line(FOOD, 1000), Line(ALC, 1000)], [rate("GST", "5", FOOD, ALC), rate("PST", "10", ALC)],
+                fee_cents=500)
+    assert t.fee_cents == 500
+    assert [x.amount_cents for x in t.taxes] == [125, 125]  # GST on 2500, PST on 1250
+    assert t.total_cents == 2000 + 500 + 250

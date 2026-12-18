@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, HostListener, inject, input, output, signal } from '@angular/core';
 import { Api, toApiError } from '../core/api';
 import { KitchenSettings } from '../core/models';
-import { BUMP_ACTIONS, BumpAction, BumpBarKeys, digitOf, keyId, keyLabel } from '../core/bump-bar';
+import { BUMP_ACTIONS, BumpAction, BumpActionInfo, BumpBarKeys, digitOf, keyId, keyLabel } from '../core/bump-bar';
 import { Modal } from '../shared/modal';
 
 /** Bump bar / keyboard layout for this kitchen screen: what each key does, and "press a key to assign". */
@@ -39,7 +39,7 @@ import { Modal } from '../shared/modal';
         <tbody>
           @for (a of actions; track a.action) {
             <tr [class.table-warning]="listening() === a.action">
-              <td>{{ expo() ? a.expo : a.label }}</td>
+              <td>{{ text(a) }}</td>
               <td>
                 @for (k of keys.keys()[a.action]; track k) {
                   <span class="badge text-bg-light border me-1 mb-1 fs-6 fw-normal">{{ label(k) }}
@@ -76,8 +76,11 @@ export class BumpBarSettings {
   editable = input(true);
   /** On the expo screen the keys work on orders; show what each does there and hide what does not apply. */
   expo = input(false);
+  /** The takeout screen: orders like expo, plus split-screen lanes. */
+  takeout = input(false);
   closed = output<void>();
-  get actions() { return BUMP_ACTIONS.filter((a) => (this.expo() ? a.expo : a.label) !== '—'); }
+  get actions() { return BUMP_ACTIONS.filter((a) => this.text(a) !== '—'); }
+  text(a: BumpActionInfo) { return this.takeout() ? a.takeout ?? a.expo : this.expo() ? a.expo : a.label; }
   listening = signal<BumpAction | null>(null);
   note = signal('');
   label = keyLabel;

@@ -72,7 +72,7 @@ def recalculate(ctx: Ctx, order: Order) -> None:
     totals = pricing.compute(
         lines, [pricing.Rate(r.id, r.name, r.rate_percent, frozenset(c.tax_category_id for c in r.categories))
                 for r in rates],
-        order.discount_type, order.discount_value)
+        order.discount_type, order.discount_value, order.delivery_fee_cents or 0)
     order.subtotal_cents = totals.subtotal_cents
     order.discount_cents = totals.discount_cents
     order.tax_cents = totals.tax_cents

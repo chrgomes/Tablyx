@@ -27,6 +27,7 @@ class DeviceRole(StrEnum):
     KDS = "kds"  # kitchen display: device-authenticated, no PIN
     DISPLAY = "display"  # customer-facing "Now ready" board: read-only
     EXPO = "expo"  # expediter screen: whole orders and hand-off, kept apart from the line's kitchen displays
+    TAKEOUT = "takeout"  # takeout / packing screen: pickup and delivery orders only, whole orders and hand-off
 
 
 class OrderChannel(StrEnum):
@@ -38,7 +39,8 @@ class OrderChannel(StrEnum):
     CATERING = "catering"
 
 
-# Channels whose workflows are implemented; others are reserved for later phases.
+# Channels a POS terminal opens orders on. Online, QR and delivery orders come in through the customer
+# portal (Phase 4); catering is reserved for Phase 5.
 ENABLED_CHANNELS = {OrderChannel.DINE_IN, OrderChannel.TAKEOUT}
 
 
@@ -161,3 +163,74 @@ class PrintJobKind(StrEnum):
     VOID = "void"
     REPRINT = "reprint"
     TEST = "test"
+
+
+# ---------- Phase 4: online, mobile and QR ordering ----------
+class OnlineState(StrEnum):
+    """Where an order placed by a customer (web, phone, QR code) stands with the restaurant.
+    Kitchen progress stays in FulfillmentStatus; handing over / delivery in Delivery."""
+    AWAITING_PAYMENT = "awaiting_payment"  # paying online; not sent to the restaurant until the payment succeeds
+    RECEIVED = "received"  # waiting for the restaurant to accept it (manual acceptance)
+    ACCEPTED = "accepted"  # accepted: goes to the kitchen now, or at its scheduled time
+    REJECTED = "rejected"  # turned down by the restaurant (online payments are refunded)
+    CANCELED = "canceled"  # abandoned online payment, or cancelled by the customer before acceptance
+
+
+class FulfillmentType(StrEnum):
+    PICKUP = "pickup"
+    DELIVERY = "delivery"
+    TABLE = "table"  # QR-code ordering at a table
+
+
+class AcceptMode(StrEnum):
+    AUTO = "auto"  # online orders go to the kitchen without a tap on the POS
+    MANUAL = "manual"  # staff accept or reject each online order on the POS
+
+
+class QrOrderMode(StrEnum):
+    SCAN = "scan"  # scanning a table's code opens an ordering session
+    STAFF = "staff"  # staff start the table's session on the POS before guests can order
+
+
+class DeliveryProviderCode(StrEnum):
+    OWN = "own"  # the restaurant's own drivers
+    UBER_DIRECT = "uber_direct"
+    DOORDASH_DRIVE = "doordash_drive"
+
+
+class DeliveryStatus(StrEnum):
+    PENDING = "pending"  # waiting to be dispatched (order not in the kitchen yet)
+    REQUESTED = "requested"  # courier requested from the provider
+    ASSIGNED = "assigned"  # a courier accepted it / is on the way to the restaurant
+    PICKED_UP = "picked_up"  # out for delivery
+    DELIVERED = "delivered"
+    CANCELED = "canceled"
+    FAILED = "failed"  # the provider refused or gave up; staff retry or use their own driver
+
+
+class NotificationChannel(StrEnum):
+    SMS = "sms"
+    EMAIL = "email"
+
+
+class NotificationStatus(StrEnum):
+    QUEUED = "queued"
+    SENT = "sent"
+    FAILED = "failed"  # gave up after retries
+    SKIPPED = "skipped"  # the channel is not configured on this server
+
+
+class TableSessionStatus(StrEnum):
+    OPEN = "open"
+    CLOSED = "closed"
+
+
+class AssistanceKind(StrEnum):
+    SERVER = "server"
+    BILL = "bill"
+    OTHER = "other"
+
+
+class AssistanceStatus(StrEnum):
+    OPEN = "open"
+    DONE = "done"

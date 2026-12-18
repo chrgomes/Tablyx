@@ -48,7 +48,8 @@ const CELL = 52;
         <div class="d-grid gap-2" style="grid-template-columns: repeat(4, 1fr)">
           @for (n of guestOptions(t); track n) { <button class="btn btn-outline-primary btn-lg" (click)="seat(t, n)">{{ n }}</button> }
         </div>
-        <div footer><button class="btn btn-secondary" (click)="seating.set(null)">Cancel</button></div>
+        <div footer class="w-100 d-flex"><button class="btn btn-outline-primary me-auto" (click)="openQr(t)" data-test="open-qr"><i class="bi bi-qr-code me-1"></i>Guests order by QR</button>
+          <button class="btn btn-secondary" (click)="seating.set(null)">Cancel</button></div>
       </app-modal>
     }
     @if (choosing(); as t) {
@@ -60,6 +61,9 @@ const CELL = 52;
           }
         </div>
         <button class="btn btn-outline-primary w-100" (click)="choosing.set(null); seating.set(t)"><i class="bi bi-plus-lg"></i> New check at this table</button>
+        <div class="d-flex gap-2 mt-2">
+          <button class="btn btn-outline-secondary flex-fill" (click)="openQr(t)"><i class="bi bi-qr-code me-1"></i>Allow QR ordering</button>
+          <button class="btn btn-outline-secondary flex-fill" (click)="closeQr(t)">End QR ordering</button></div>
       </app-modal>
     }`,
   styles: `
@@ -111,4 +115,17 @@ export class PosFloor implements OnInit, OnDestroy {
     this.router.navigate(['/pos/new'], { queryParams: { channel: 'dine_in', table: t.id, label: t.label, guests } });
   }
   openOrder(id: string) { this.choosing.set(null); this.router.navigate(['/pos/order', id]); }
+
+  /** 'Staff opens the table' QR mode: guests can order from the table's code once a server allows it. */
+  async openQr(t: TableStatus) {
+    try { await this.api.post(`/tables/${t.id}/qr-session`); this.toasts.success(`Table ${t.label}: guests can order by QR`); }
+    catch (e) { this.toasts.error(e); }
+    this.seating.set(null); this.choosing.set(null);
+  }
+
+  async closeQr(t: TableStatus) {
+    try { await this.api.post(`/tables/${t.id}/qr-session/close`); this.toasts.success(`Table ${t.label}: QR ordering ended`); }
+    catch (e) { this.toasts.error(e); }
+    this.choosing.set(null);
+  }
 }

@@ -21,8 +21,8 @@ from app.core.errors import AppError, Conflict, Forbidden, NotFound
 from app.core.permissions import P
 from app.core.security import sha256_hex
 from app.models import (
-    Device, KitchenPrinter, KitchenRoute, KitchenStation, KitchenTicket, Location, MenuCategory, Order, PrintJob,
-    Product,
+    Delivery, Device, KitchenPrinter, KitchenRoute, KitchenStation, KitchenTicket, Location, MenuCategory, Order,
+    PrintJob, Product,
 )
 from app.models.enums import (
     DeviceRole, DeviceStatus, FulfillmentStatus, OrderChannel, OrderStatus, PrinterCommandSet, PrinterProtocol,
@@ -39,7 +39,7 @@ from app.modules.kitchen.schemas import (
     BoardEntry, BoardOut, BumpKeysIn, ExpoOrderOut, KdsConfigOut, KitchenSettingsIn, KitchenSettingsOut,
     PerformanceOut, PerfRow, PrinterIn, PrinterOut, PrinterPatch, PrinterSetupOut, PrintJobOut, PriorityIn,
     ReadyOrderOut, RelayJobOut, RelayPrinterOut, RelayResultIn, RelayStatusIn, RouteOut, RoutesIn, StationIn,
-    StationOut, StationPatch, TicketOut,
+    StationOut, StationPatch, TakeoutBoardOut, TakeoutDeliveryOut, TakeoutOrderOut, TicketOut, UpcomingOrderOut,
 )
 from app.modules.orders import service as order_svc
 
@@ -65,8 +65,8 @@ def _device_ctx(request: Request, db: Session, cookie: str | None, roles: tuple[
 
 
 def kds_ctx(request: Request, db: Session = Depends(get_db), pos_device: str | None = Cookie(default=None)) -> Ctx:
-    """Line kitchen displays and the expo screen (which may also mark a station's part done)."""
-    return _device_ctx(request, db, pos_device, (DeviceRole.KDS, DeviceRole.EXPO))
+    """Line kitchen displays, the expo screen and the takeout screen (both may also mark a station's part done)."""
+    return _device_ctx(request, db, pos_device, (DeviceRole.KDS, DeviceRole.EXPO, DeviceRole.TAKEOUT))
 
 
 def expo_ctx(request: Request, db: Session = Depends(get_db), pos_device: str | None = Cookie(default=None)) -> Ctx:
@@ -74,8 +74,19 @@ def expo_ctx(request: Request, db: Session = Depends(get_db), pos_device: str | 
     return _device_ctx(request, db, pos_device, (DeviceRole.EXPO,))
 
 
+def takeout_ctx(request: Request, db: Session = Depends(get_db), pos_device: str | None = Cookie(default=None)) -> Ctx:
+    """Takeout screen only: pickup and delivery orders."""
+    return _device_ctx(request, db, pos_device, (DeviceRole.TAKEOUT,))
+
+
+def handoff_ctx(request: Request, db: Session = Depends(get_db), pos_device: str | None = Cookie(default=None)) -> Ctx:
+    """Hand-off and rush: the expo screen (any order) or the takeout screen (its own orders)."""
+    return _device_ctx(request, db, pos_device, (DeviceRole.EXPO, DeviceRole.TAKEOUT))
+
+
 def board_ctx(request: Request, db: Session = Depends(get_db), pos_device: str | None = Cookie(default=None)) -> Ctx:
-    return _device_ctx(request, db, pos_device, (DeviceRole.DISPLAY, DeviceRole.KDS, DeviceRole.EXPO))
+    return _device_ctx(request, db, pos_device, (DeviceRole.DISPLAY, DeviceRole.KDS, DeviceRole.EXPO,
+                                                 DeviceRole.TAKEOUT))
 
 
 def _settings_out(s) -> KitchenSettingsOut:  # noqa: ANN001
@@ -219,38 +230,76 @@ def kds_expo(view: str = Query(default="active", pattern="^(active|done)$"), ctx
     return out
 
 
+# ---------- takeout screen: pickup and delivery orders only ----------
+def _takeout_out(db: Session, order: Order, tickets: list[KitchenTicket],
+                 deliveries: dict[uuid.UUID, Delivery]) -> TakeoutOrderOut:
+    d = deliveries.get(order.id)
+    return TakeoutOrderOut(
+        **_expo_out(order, tickets).model_dump(), lane=ks.takeout_lane(order), fulfillment_type=order.fulfillment_type,
+        scheduled_for=order.scheduled_for, promised_at=order.promised_at,
+        balance_due_cents=max(0, order.total_cents - order.paid_cents) if order.status != OrderStatus.VOIDED else 0,
+        delivery=TakeoutDeliveryOut(provider=d.provider, status=d.status, courier_name=d.courier_name,
+                                    pickup_eta=d.pickup_eta) if d else None)
+
+
+@router.get("/kds/takeout", response_model=TakeoutBoardOut)
+def kds_takeout(view: str = Query(default="active", pattern="^(active|done)$"), ctx: Ctx = Depends(takeout_ctx)):
+    """Takeout screen: pickup and delivery orders (counter takeout, online pickup, delivery) with all their station
+    tickets, plus scheduled orders that have not gone to the kitchen yet."""
+    loc = ctx.principal.location_id
+    rows = ks.expo_orders(ctx.db, loc, view, takeout_only=True)
+    upcoming = ks.upcoming_takeout(ctx.db, loc) if view == "active" else []
+    ids = [o.id for o, _ in rows]
+    deliveries = ({d.order_id: d for d in ctx.db.scalars(select(Delivery).where(Delivery.order_id.in_(ids)))}
+                  if ids else {})
+    out = TakeoutBoardOut(
+        orders=[_takeout_out(ctx.db, o, ts, deliveries) for o, ts in rows],
+        upcoming=[UpcomingOrderOut(order_id=o.id, order_number=o.order_number, lane=ks.takeout_lane(o),
+                                   customer_name=o.customer_name, fire_at=o.fire_at, promised_at=o.promised_at,
+                                   item_count=sum(i.quantity for i in o.items if i.voided_at is None))
+                  for o in upcoming])
+    ctx.db.commit()  # last_seen_at
+    return out
+
+
 def _expo_order(ctx: Ctx, order_id: uuid.UUID) -> Order:
     order = ctx.db.scalar(select(Order).where(Order.id == order_id).with_for_update()
                           .execution_options(populate_existing=True))
     if order is None or order.location_id != ctx.principal.location_id:
         raise NotFound("Order not found")
+    if not ks.is_takeout(order) and ctx.db.get(Device, ctx.principal.device_id).role == DeviceRole.TAKEOUT:
+        raise NotFound("Order not found")  # dine-in orders are not the takeout screen's to hand over
     if order.status == OrderStatus.VOIDED:
         raise Conflict("Order is voided", code="order_not_editable")
     return order
 
 
+def _by(ctx: Ctx) -> str:
+    return ctx.db.get(Device, ctx.principal.device_id).role.value
+
+
 @router.post("/kds/orders/{order_id}/picked-up", status_code=204)
-def kds_picked_up(order_id: uuid.UUID, ctx: Ctx = Depends(expo_ctx)):
-    """Expo hands the order over (collected, or served to the table)."""
+def kds_picked_up(order_id: uuid.UUID, ctx: Ctx = Depends(handoff_ctx)):
+    """Expo or the takeout screen hands the order over (collected, given to the driver, or served to the table)."""
     order = _expo_order(ctx, order_id)
     ks.mark_picked_up(ctx.db, order)
-    audit(ctx, "order.picked_up", entity_type="order", entity_id=order.id, data={"by": "expo"})
+    audit(ctx, "order.picked_up", entity_type="order", entity_id=order.id, data={"by": _by(ctx)})
     ctx.db.commit()
 
 
 @router.post("/kds/orders/{order_id}/undo-pickup", status_code=204)
-def kds_undo_pickup(order_id: uuid.UUID, ctx: Ctx = Depends(expo_ctx)):
+def kds_undo_pickup(order_id: uuid.UUID, ctx: Ctx = Depends(handoff_ctx)):
     order = _expo_order(ctx, order_id)
     ks.undo_pickup(ctx.db, order)
-    audit(ctx, "order.pickup_undone", entity_type="order", entity_id=order.id, data={"by": "expo"})
+    audit(ctx, "order.pickup_undone", entity_type="order", entity_id=order.id, data={"by": _by(ctx)})
     ctx.db.commit()
 
 
 @router.post("/kds/orders/{order_id}/rush", status_code=204)
-def kds_rush(order_id: uuid.UUID, body: PriorityIn, ctx: Ctx = Depends(expo_ctx)):
+def kds_rush(order_id: uuid.UUID, body: PriorityIn, ctx: Ctx = Depends(handoff_ctx)):
     order = _expo_order(ctx, order_id)
     ks.set_rush(ctx.db, order, body.priority)
-    audit(ctx, "order.rush", entity_type="order", entity_id=order.id, data={"rush": body.priority, "by": "expo"})
+    audit(ctx, "order.rush", entity_type="order", entity_id=order.id, data={"rush": body.priority, "by": _by(ctx)})
     ctx.db.commit()
 
 
@@ -520,7 +569,8 @@ def list_printers(location_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_M
 
 def _check_relay(ctx: Ctx, device_id: uuid.UUID, location_id: uuid.UUID) -> None:
     d = ctx.db.get(Device, device_id)
-    if (d is None or d.location_id != location_id or d.role not in (DeviceRole.POS, DeviceRole.KDS, DeviceRole.EXPO)
+    if (d is None or d.location_id != location_id
+            or d.role not in (DeviceRole.POS, DeviceRole.KDS, DeviceRole.EXPO, DeviceRole.TAKEOUT)
             or d.status != DeviceStatus.ACTIVE):
         raise AppError("Choose an active POS terminal or kitchen display at this location", code="invalid_device")
 
@@ -619,7 +669,7 @@ def printer_jobs(printer_id: uuid.UUID, limit: int = Query(default=20, ge=1, le=
 
 # ---------- printers attached to a terminal (USB / Bluetooth), relayed by that terminal ----------
 def relay_ctx(request: Request, db: Session = Depends(get_db), pos_device: str | None = Cookie(default=None)) -> Ctx:
-    return _device_ctx(request, db, pos_device, (DeviceRole.POS, DeviceRole.KDS, DeviceRole.EXPO))
+    return _device_ctx(request, db, pos_device, (DeviceRole.POS, DeviceRole.KDS, DeviceRole.EXPO, DeviceRole.TAKEOUT))
 
 
 def _relayed(ctx: Ctx, printer_id: uuid.UUID) -> KitchenPrinter:

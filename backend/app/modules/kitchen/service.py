@@ -5,7 +5,7 @@ import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -16,7 +16,8 @@ from app.models import (
     KitchenTicket, KitchenTicketItem, Location, Order, OrderItem, PrintJob,
 )
 from app.models.enums import (
-    FulfillmentStatus, PrinterProtocol, PrintJobKind, StationKind, TicketItemStatus, TicketStatus,
+    FulfillmentStatus, FulfillmentType, OnlineState, OrderChannel, OrderStatus, PrinterProtocol, PrintJobKind,
+    StationKind, TicketItemStatus, TicketStatus,
 )
 from app.modules.kitchen import printing
 from app.modules.kitchen.realtime import notify
@@ -221,6 +222,10 @@ def _sync_order(db: Session, order: Order) -> None:
     order.fulfillment_status, order.ready_at = status, ready_at
     if status != before:
         notify(db, order.location_id, "orders")
+        if order.online_state is not None:
+            from app.modules.online.lifecycle import kitchen_changed  # customer messages ("ready for pickup")
+
+            kitchen_changed(db, order, before)
 
 
 def mark_picked_up(db: Session, order: Order) -> None:
@@ -229,6 +234,10 @@ def mark_picked_up(db: Session, order: Order) -> None:
     order.picked_up_at = utcnow()
     order.fulfillment_status = FulfillmentStatus.PICKED_UP
     notify(db, order.location_id, "orders")
+    if order.online_state is not None:
+        from app.modules.online.lifecycle import handed_over
+
+        handed_over(db, order)
 
 
 def undo_pickup(db: Session, order: Order) -> None:
@@ -240,11 +249,32 @@ def undo_pickup(db: Session, order: Order) -> None:
     _sync_order(db, order)
 
 
-def expo_orders(db: Session, location_id: uuid.UUID, view: str) -> list[tuple[Order, list[KitchenTicket]]]:
+# Orders that leave the building: everything but dine-in (POS tables and QR-code orders at a table).
+TAKEOUT_FILTER = (Order.channel.notin_((OrderChannel.DINE_IN, OrderChannel.QR)),
+                  or_(Order.fulfillment_type.is_(None), Order.fulfillment_type != FulfillmentType.TABLE))
+
+
+def is_takeout(order: Order) -> bool:
+    return (order.channel not in (OrderChannel.DINE_IN, OrderChannel.QR)
+            and order.fulfillment_type != FulfillmentType.TABLE)
+
+
+def takeout_lane(order: Order) -> str:
+    """Which lane of the takeout screen an order belongs to."""
+    if order.fulfillment_type == FulfillmentType.DELIVERY or order.channel == OrderChannel.DELIVERY:
+        return "delivery"
+    return "online" if order.channel == OrderChannel.ONLINE else "counter"
+
+
+def expo_orders(db: Session, location_id: uuid.UUID, view: str, *,
+                takeout_only: bool = False) -> list[tuple[Order, list[KitchenTicket]]]:
     """Orders for the expo screen with all their tickets. ``active``: in the kitchen or ready and not yet
-    handed over (rush first, then oldest). ``done``: handed over in the last 12 hours, newest first."""
+    handed over (rush first, then oldest). ``done``: handed over in the last 12 hours, newest first.
+    ``takeout_only``: the takeout screen's orders (rush first, then the soonest due)."""
     since = utcnow() - timedelta(hours=12)
     q = select(Order).where(Order.location_id == location_id, Order.opened_at >= since)
+    if takeout_only:
+        q = q.where(*TAKEOUT_FILTER)
     if view == "active":
         q = q.where(Order.fulfillment_status.in_((FulfillmentStatus.IN_KITCHEN, FulfillmentStatus.READY)))
     else:
@@ -260,8 +290,21 @@ def expo_orders(db: Session, location_id: uuid.UUID, view: str) -> list[tuple[Or
         by_order[t.order_id].append(t)
     rows = [(o, by_order[o.id]) for o in orders if by_order[o.id]]
     if view == "active":
-        rows.sort(key=lambda r: (not r[0].is_rush, min(t.fired_at for t in r[1])))
+        def due(r: tuple[Order, list[KitchenTicket]]) -> datetime:
+            fired = min(t.fired_at for t in r[1])
+            return r[0].promised_at if takeout_only and r[0].promised_at else fired
+
+        rows.sort(key=lambda r: (not r[0].is_rush, due(r)))
     return rows
+
+
+def upcoming_takeout(db: Session, location_id: uuid.UUID) -> list[Order]:
+    """Accepted scheduled orders not yet in the kitchen (the next 12 hours), soonest first."""
+    return list(db.scalars(select(Order).where(
+        Order.location_id == location_id, *TAKEOUT_FILTER, Order.status == OrderStatus.OPEN,
+        Order.online_state == OnlineState.ACCEPTED, Order.fulfillment_status == FulfillmentStatus.NONE,
+        Order.fire_at.is_not(None), Order.fire_at <= utcnow() + timedelta(hours=12),
+    ).order_by(Order.fire_at).limit(30)))
 
 
 def set_rush(db: Session, order: Order, rush: bool) -> None:

@@ -118,7 +118,8 @@ class StripeProvider(PaymentProvider):
             provider_ref=pi["id"], status=IntentStatus(pi["status"]), amount_cents=pi.get("amount") or 0,
             amount_received_cents=pi.get("amount_received") or 0, currency=pi.get("currency") or "cad",
             livemode=bool(pi.get("livemode")), failure_code=err.get("decline_code") or err.get("code"),
-            failure_message=err.get("message"), card=card, application_fee_cents=pi.get("application_fee_amount"))
+            failure_message=err.get("message"), card=card, application_fee_cents=pi.get("application_fee_amount"),
+            client_secret=pi.get("client_secret"))
 
     @staticmethod
     def _refund(r: Any) -> RefundResult:
@@ -194,6 +195,22 @@ class StripeProvider(PaymentProvider):
             "payment_method_types": ["card_present", "interac_present"],
             "capture_method": "automatic", "description": description[:200], "metadata": metadata,
         }
+        if application_fee_cents > 0:
+            params["application_fee_amount"] = application_fee_cents
+        return self._intent(self._call(lambda: self.client.v1.payment_intents.create(
+            params, self._opts(account, idempotency_key))))
+
+    # ---------- online (Payment Element) ----------
+    def create_online_intent(self, account, *, amount_cents, currency, application_fee_cents, description,
+                             receipt_email, idempotency_key, metadata):
+        params: dict[str, Any] = {
+            "amount": amount_cents, "currency": currency,
+            # Cards, Apple Pay and Google Pay, as enabled in the restaurant's Stripe settings.
+            "automatic_payment_methods": {"enabled": True}, "capture_method": "automatic",
+            "description": description[:200], "metadata": metadata,
+        }
+        if receipt_email:
+            params["receipt_email"] = receipt_email
         if application_fee_cents > 0:
             params["application_fee_amount"] = application_fee_cents
         return self._intent(self._call(lambda: self.client.v1.payment_intents.create(

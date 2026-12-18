@@ -5,11 +5,13 @@ export type BumpAction =
   | 'next' | 'prev' | 'itemDown' | 'itemUp' | 'bump' | 'toggleItem' | 'start' | 'recall' | 'rush' | 'reprint'
   | 'pageDown' | 'pageUp' | 'switchView' | 'switchPane' | 'help';
 
-export interface BumpActionInfo { action: BumpAction; label: string; expo: string; }
+export interface BumpActionInfo { action: BumpAction; label: string; expo: string; takeout?: string; }
 
-/** In display order for the settings and help screens. `expo` says what the key does on the Expo view. */
+/** In display order for the settings and help screens. `expo` says what the key does on the Expo view, `takeout` on the
+ *  Takeout view where it differs from Expo. */
 export const BUMP_ACTIONS: BumpActionInfo[] = [
-  { action: 'bump', label: 'Bump the selected ticket (Done)', expo: 'Hand over the selected order (Picked up / Served)' },
+  { action: 'bump', label: 'Bump the selected ticket (Done)', expo: 'Hand over the selected order (Picked up / Served)',
+    takeout: 'Hand over the selected order (Picked up / To driver)' },
   { action: 'next', label: 'Next ticket', expo: 'Next order' },
   { action: 'prev', label: 'Previous ticket', expo: 'Previous order' },
   { action: 'itemDown', label: 'Next item on the ticket', expo: 'Next station on the order' },
@@ -22,7 +24,8 @@ export const BUMP_ACTIONS: BumpActionInfo[] = [
   { action: 'pageDown', label: 'Scroll down a page', expo: 'Scroll down a page' },
   { action: 'pageUp', label: 'Scroll up a page', expo: 'Scroll up a page' },
   { action: 'switchView', label: 'Switch between open and recall lists', expo: 'Switch between open and handed-over lists' },
-  { action: 'switchPane', label: 'Split screen: move control to the next station', expo: '—' },
+  { action: 'switchPane', label: 'Split screen: move control to the next station', expo: '—',
+    takeout: 'Split screen: move control to the next lane' },
   { action: 'help', label: 'Show the key help', expo: 'Show the key help' },
 ];
 

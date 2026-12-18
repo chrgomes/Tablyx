@@ -2,11 +2,17 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, Integer, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger, Boolean, CheckConstraint, DateTime, Index, Integer, Numeric, String, Text, UniqueConstraint, func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk, str_enum
-from app.models.enums import DiscountType, FulfillmentStatus, OrderChannel, OrderItemStatus, OrderStatus, PaymentStatus
+from app.models.enums import (
+    DiscountType, FulfillmentStatus, FulfillmentType, OnlineState, OrderChannel, OrderItemStatus, OrderStatus,
+    PaymentStatus,
+)
 
 
 class Order(UUIDPk, Timestamps, TenantScoped, Base):
@@ -17,6 +23,7 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
         UniqueConstraint("tenant_id", "client_order_id"),
         UniqueConstraint("location_id", "order_number"),
         CheckConstraint("total_cents >= 0", name="total_nonneg"),
+        Index("ix_orders_online_state_fire_at", "online_state", "fire_at"),
     )
     location_id: Mapped[uuid.UUID] = fk("locations.id", ondelete="RESTRICT")
     order_number: Mapped[int] = mapped_column(Integer)
@@ -53,6 +60,25 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
     is_rush: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     picked_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Customer orders (Phase 4: online, phone and QR). Null on orders taken on the POS.
+    online_state: Mapped[OnlineState | None] = mapped_column(str_enum(OnlineState))
+    fulfillment_type: Mapped[FulfillmentType | None] = mapped_column(str_enum(FulfillmentType))
+    customer_id: Mapped[uuid.UUID | None] = fk("customers.id", nullable=True, ondelete="SET NULL")
+    customer_email: Mapped[str | None] = mapped_column(String(254))
+    sms_updates: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # customer opted in
+    payment_choice: Mapped[str | None] = mapped_column(String(20))  # online | in_store
+    scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # None = as soon as possible
+    promised_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # ready / delivered by
+    fire_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # when it goes to the kitchen
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reject_reason: Mapped[str | None] = mapped_column(String(200))
+    payment_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivery_address: Mapped[dict | None] = mapped_column(JSONB)
+    delivery_fee_cents: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    promo_code_id: Mapped[uuid.UUID | None] = fk("promo_codes.id", nullable=True, ondelete="SET NULL")
+    # SHA-256 of the customer's tracking link token (the token itself is only in the link).
+    tracking_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
 
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

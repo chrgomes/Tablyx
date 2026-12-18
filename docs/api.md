@@ -30,6 +30,18 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | Floor | `GET/POST /locations/{id}/floor-areas` · `PATCH/DELETE /floor-areas/{id}` | any / `tables.manage` |
 | | `GET/POST /locations/{id}/tables` · `PUT /locations/{id}/tables/layout` · `PATCH/DELETE /tables/{id}` | any / `tables.manage` |
 | POS | `GET /pos/menu` · `GET /pos/tables` · `GET /pos/floor-areas` · `GET /pos/staff` | POS |
+| Online (back office) | `GET/PUT /locations/{id}/storefront` · `GET /locations/{id}/table-qr` · `POST /tables/{id}/qr/rotate` · `GET /tables/{id}/qr.svg` | `online.manage` |
+| | `GET/POST /promo-codes` · `PUT/DELETE /promo-codes/{id}` · `GET /customers` · `GET /locations/{id}/notifications` | `online.manage` |
+| | `GET /locations/{id}/delivery-integrations` · `PUT/DELETE …/delivery-integrations/{provider}` · `POST …/{provider}/test` | `online.manage` |
+| Online (POS) | `GET /online-orders?view=active\|scheduled\|done` · `POST /online-orders/{id}/accept` · `/reject` · `/fire-now` | POS |
+| | `POST /online-orders/{id}/delivery/retry` · `/cancel` · `/own` · `/sync` · `/status` | POS |
+| | `GET /assistance` · `POST /assistance/{id}/done` · `POST /tables/{id}/qr-session` · `/qr-session/close` · `POST /locations/{id}/storefront/pause` | POS |
+| Customer portal | `GET /public/stores/{slug}` · `/menu` · `/slots` · `POST /public/stores/{slug}/quote` · `/checkout` (idempotent on `client_order_id`) | anon |
+| | `GET /public/track/{token}` · `POST /public/track/{token}/pay` · `/cancel` | tracking token |
+| | `POST /public/stores/{slug}/account/register` · `/login` · `GET/PATCH /public/stores/{slug}/account` · `GET …/account/orders` | anon / customer token |
+| QR tables | `GET /public/tables/{code}` · `/menu` · `POST /public/tables/{code}/session` | anon |
+| | `GET /public/tables/{code}/order` · `POST …/items` · `/assist` · `/pay` · `GET …/payments/{id}` | `X-Table-Session` |
+| Webhooks | `POST /webhooks/delivery/{integration_id}` (Uber / DoorDash, verified) | signature |
 | Orders | `GET /orders` (filters, paginated) · `GET /orders/{id}` | any (own orders unless `orders.view_all`) |
 | | `POST /orders` (idempotent on `client_order_id`) · `PATCH /orders/{id}` | POS + `orders.create` |
 | | `POST /orders/{id}/items` · `PATCH/DELETE /orders/{id}/items/{item}` (pending items only) | POS |
@@ -52,9 +64,11 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | History | `GET /payments` (filters, totals) · `GET /payments/{id}` · `GET /payments/{id}/events` | `payments.view` |
 | | `POST /payments/reconcile?location_id=` | `payments.manage` |
 | Webhooks | `POST /webhooks/stripe` (Stripe-Signature verified) | Stripe |
-| Kitchen screens | `GET /kds/config` (includes `device_role`) · `GET /kds/tickets?view=active\|done&station_id=` | kitchen or expo display (device cookie) |
+| Kitchen screens | `GET /kds/config` (includes `device_role`) · `GET /kds/tickets?view=active\|done&station_id=` | kitchen, expo or takeout display (device cookie) |
 | | `PUT /kds/keys` (bump bar layout for all kitchen screens at the location) | kitchen or expo display |
-| | `GET /kds/expo?view=active\|done` · `POST /kds/orders/{id}/picked-up` · `/undo-pickup` · `/rush` | expo display only |
+| | `GET /kds/expo?view=active\|done` | expo display only |
+| | `GET /kds/takeout?view=active\|done` (pickup and delivery orders by lane, plus upcoming scheduled orders) | takeout display only |
+| | `POST /kds/orders/{id}/picked-up` · `/undo-pickup` · `/rush` | expo display, or takeout display for its own orders |
 | | `POST /kds/tickets/{id}/start` · `/bump` · `/recall` · `/priority` · `/reprint` · `/items/{item}/toggle` | kitchen display |
 | | `GET /board` (pickup board: preparing and ready order numbers) | pickup board or kitchen display |
 | | `GET /events` (Server-Sent Events: `kitchen`, `orders`) | any registered device |

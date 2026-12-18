@@ -155,11 +155,14 @@ per send, with snapshots of the order details) and `kitchen_ticket_items`, `kitc
 thresholds and board options per location), `kitchen_printers` and `print_jobs`. Orders gain
 `fulfillment_status`, `is_rush`, `ready_at` and `picked_up_at`. All tables are tenant-scoped under RLS.
 
-**Device-only screens.** Kitchen displays (`kds`), expo displays (`expo`) and pickup boards (`display`)
+**Device-only screens.** Kitchen displays (`kds`), expo displays (`expo`), takeout displays (`takeout`) and pickup boards (`display`)
 authenticate with the device cookie alone (scope `device`, no employee). Their actions are audited against the device. They cannot use
 PIN login, and the board endpoints are read-only. Expo is kept apart from the line: only an `expo` device may
 hand orders over, undo a hand-off or rush a whole order; both kinds of kitchen screen run the same `/kds` app,
-which shows the expo board or the station tickets by the role `GET /kds/config` reports.
+which shows the expo board or the station tickets by the role `GET /kds/config` reports. A `takeout` device runs
+the same app and shows only orders that leave the building (`channel` not `dine_in`/`qr`): `GET /kds/takeout`
+returns them with a lane (`counter`, `online`, `delivery`), due time, balance to collect and delivery status, plus
+accepted scheduled orders not yet fired. It may hand over, undo and rush those orders only (dine-in orders answer 404).
 
 **Real time.** `kitchen/realtime.py` sends `pg_notify('tablyx_events', {loc, topic})` inside the writing
 transaction. One LISTEN connection per API process fans out to open `GET /events` streams for that location.
@@ -181,6 +184,43 @@ kitchen device (`relay_device_id`). The server renders ESC/POS or StarPRNT bytes
 browser claims and relays them (`/device-print/*`, `frontend/src/app/core/print-relay.ts`) over WebUSB, Web
 Serial or Web Bluetooth. These requests use the device cookie and normal RLS; a device can only claim jobs of
 printers attached to it. A `print` topic on the event stream wakes the terminal when a job is queued.
+
+## Online ordering (Phase 4)
+
+**Model.** `storefronts` (one per location: slug, branding, hours, ordering, payment, delivery, QR and message
+options), `customers` (per tenant, Argon2id passwords), `promo_codes` and `promo_redemptions`, `table_sessions`
+(at most one open per table) and `assistance_requests`, `delivery_integrations` (credentials Fernet-encrypted
+with `POS_DATA_ENCRYPTION_KEY`, never returned) and `deliveries`, and `notifications` (outbox; no deletes).
+Orders gain `online_state` (awaiting_payment → received → accepted, or rejected / canceled),
+`fulfillment_type`, customer contact, `scheduled_for` / `promised_at` / `fire_at`, delivery address and fee,
+promo code and `tracking_hash`. Tables gain `qr_token`. All under RLS.
+
+**Public requests.** The portal and QR pages have no staff session. A public identifier is mapped to its
+tenant by a narrow SECURITY DEFINER function (`storefront_resolve`, `table_qr_resolve`,
+`order_track_resolve`, `delivery_integration_tenant`), then the request runs under that tenant's RLS like
+any other. Tracking links carry an HMAC of the order id; only its SHA-256 is stored. QR guests get a
+short-lived signed token naming the table and session, re-checked against the open session on every call.
+Customer tokens name their tenant and a version (sign out everywhere). Checkout, joining a table and sign-up
+are rate-limited.
+
+**Same order, same rules.** Customer orders are built with the POS code (`orders.service.build_item`,
+`recalculate`), so prices, modifiers, taxes and discounts match the POS exactly; a promo code becomes the
+order's discount. The delivery fee is added to the taxable base in proportion to the items' tax categories.
+Quotes are priced the same way and rolled back. Accepting an order sends it to the kitchen through
+`kitchen.fire`, now or at `fire_at`.
+
+**Payments.** An online order is saved as `awaiting_payment`, then a `card_online` payment and a Stripe
+PaymentIntent are created on the restaurant's connected account (idempotent per order). The browser confirms
+it with Stripe's Payment Element; the webhook (or the tracking page's read-back) moves the payment to
+succeeded, which submits the order. Unpaid orders are cancelled after `POS_ONLINE_PAYMENT_MINUTES`.
+Rejecting a paid order refunds it in full.
+
+**Couriers.** `online/couriers.py` implements Uber Direct (OAuth client credentials) and DoorDash Drive (JWT
+signed with the developer's secret) behind one interface. A courier is booked when the order reaches the
+kitchen; status comes from webhooks (verified, then read back from the provider) and polling.
+
+**Background jobs.** `online/jobs.py` runs in the API process: `online_due_tenants()` lists tenants with due
+work, and each is handled in its own RLS-scoped session; rows are claimed with `SKIP LOCKED`.
 
 ## Audit
 

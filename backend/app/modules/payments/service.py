@@ -189,6 +189,10 @@ def transition(actor: Actor, payment: Payment, to: PaymentState, *, failure_code
     if to in (PaymentState.SUCCEEDED, PaymentState.FAILED, PaymentState.CANCELED):
         order = lock_order(actor.db, payment.order_id)
         recompute_order(actor.db, order)
+        if to == PaymentState.SUCCEEDED and order.online_state is not None:
+            from app.modules.online import lifecycle  # customer orders: paid online -> on to the restaurant
+
+            lifecycle.payment_succeeded(actor.db, order)
         maybe_close(actor, order)
     return True
 
@@ -320,7 +324,14 @@ def _cancel_intent_quietly(provider: PaymentProvider, acct: str, payment: Paymen
 # ---------- following card payments ----------
 def sync_payment(actor: Actor, payment: Payment, provider: PaymentProvider) -> Payment:
     """Ask the provider where an in-flight card payment stands and apply it."""
-    if payment.method != PaymentMethod.CARD_PRESENT or payment.state not in IN_FLIGHT:
+    if payment.state not in IN_FLIGHT or payment.method == PaymentMethod.CASH:
+        return payment
+    if payment.method == PaymentMethod.CARD_ONLINE:
+        # The customer may retry a declined card on the same intent; it stays pending until it succeeds,
+        # is cancelled, or the online order expires.
+        if payment.provider_ref:
+            acct = actor.db.get(MerchantAccount, payment.merchant_account_id).provider_account_id
+            apply_intent(actor, payment, provider.retrieve_intent(acct, payment.provider_ref))
         return payment
     merchant = actor.db.get(MerchantAccount, payment.merchant_account_id)
     acct = merchant.provider_account_id
@@ -535,6 +546,125 @@ def sync_refund(actor: Actor, refund: Refund, provider: PaymentProvider) -> Refu
     elif utcnow() - refund.created_at > READER_PICKUP_GRACE:
         refund_failed(actor, refund, "reader_released", "The reader is no longer waiting for this refund")
     return refund
+
+
+# ---------- online payments (customer portal) ----------
+def online_payment_config(db: Session, location_id: uuid.UUID) -> dict | None:
+    """What the customer's browser needs to show Stripe's Payment Element, or None when online card
+    payments are not possible here (no Stripe key on the server, or the restaurant's account cannot
+    take payments yet)."""
+    s = get_settings()
+    from app.modules.payments.gateway import get_provider
+
+    if get_provider() is None or not s.stripe_publishable_key:
+        return None
+    merchant = merchant_for_location(db, location_id)
+    if merchant is None or not merchant.charges_enabled:
+        return None
+    return {"publishable_key": s.stripe_publishable_key, "account": merchant.provider_account_id}
+
+
+def create_online_payment(db: Session, order: Order, *, amount_cents: int, tip_cents: int, key: str,
+                          receipt_email: str | None, label: str | None = None) -> tuple[Payment, str | None]:
+    """Start a card payment the customer completes in their own browser. Returns the payment and the
+    client secret for the Payment Element. Retrying with the same key returns the same payment."""
+    existing = _existing(db, key)
+    provider = require_provider()
+    if existing is not None:
+        if existing.order_id != order.id:
+            raise Conflict("Payment id already used", code="duplicate")
+        if existing.state not in IN_FLIGHT or not existing.provider_ref:
+            raise Conflict(f"Payment is {existing.state.value}", code="payment_final")
+        merchant = db.get(MerchantAccount, existing.merchant_account_id)
+        return existing, provider.retrieve_intent(merchant.provider_account_id, existing.provider_ref).client_secret
+    merchant = merchant_for_location(db, order.location_id)
+    if merchant is None or not merchant.charges_enabled:
+        raise AppError("This restaurant cannot take online payments yet", code="online_payments_unavailable")
+    if amount_cents <= 0:
+        raise AppError("Nothing to pay", code="nothing_to_pay")
+    if amount_cents > order.balance_due_cents - in_flight_cents(db, order.id):
+        raise AppError("Amount is more than the balance due", code="amount_exceeds_balance")
+    actor = Actor(db, source="customer")
+    payment = Payment(order_id=order.id, location_id=order.location_id, method=PaymentMethod.CARD_ONLINE,
+                      state=PaymentState.PENDING, currency="cad", amount_cents=amount_cents, tip_cents=tip_cents,
+                      idempotency_key=key, split_label=label, provider=provider.code, merchant_account_id=merchant.id,
+                      application_fee_cents=platform_fee(merchant, amount_cents + tip_cents))
+    db.add(payment)
+    db.flush()
+    event(actor, payment, "payment.created", state_to=PaymentState.PENDING, amount_cents=payment.charged_cents,
+          data={"channel": "online"})
+    db.commit()  # on record before any money moves
+    try:
+        intent = provider.create_online_intent(
+            merchant.provider_account_id, amount_cents=payment.charged_cents, currency=payment.currency,
+            application_fee_cents=payment.application_fee_cents or 0, description=f"Order #{order.order_number}",
+            receipt_email=receipt_email, idempotency_key=f"pay-{payment.id}-intent",
+            metadata={"tenant_id": str(payment.tenant_id), "order_id": str(order.id), "payment_id": str(payment.id),
+                      "location_id": str(order.location_id), "channel": "online"})
+    except ProviderError as e:
+        transition(actor, payment, PaymentState.FAILED, failure_code=e.code or "provider_error",
+                   failure_message=e.message)
+        db.commit()
+        raise AppError(e.message, code=e.code or "provider_error") from e
+    payment.provider_ref, payment.livemode = intent.provider_ref, intent.livemode
+    db.commit()
+    return payment, intent.client_secret
+
+
+def cancel_online_payments(db: Session, order: Order, *, code: str) -> None:
+    """Cancel unfinished online card payments on an order (abandoned checkout, rejected order)."""
+    from app.modules.payments.gateway import get_provider
+
+    provider = get_provider()
+    actor = Actor(db, source="system")
+    for p in db.scalars(select(Payment).where(Payment.order_id == order.id, Payment.state.in_(IN_FLIGHT),
+                                              Payment.method == PaymentMethod.CARD_ONLINE)).all():
+        if provider is not None and p.provider_ref:
+            acct = db.get(MerchantAccount, p.merchant_account_id).provider_account_id
+            intent = _cancel_intent_quietly(provider, acct, p)
+            if intent is None:  # could not cancel: it may have just succeeded; the provider decides
+                try:
+                    apply_intent(actor, p, provider.retrieve_intent(acct, p.provider_ref))
+                except ProviderError:
+                    pass
+                if p.state not in IN_FLIGHT:
+                    continue
+        p.failure_code = code
+        transition(actor, p, PaymentState.CANCELED, failure_code=code)
+
+
+def refund_order_in_full(db: Session, order: Order, *, reason: str) -> list[Refund]:
+    """Refund every online card payment on an order (the restaurant rejected or cancelled it).
+    In-person payments are refunded at the POS as usual."""
+    from app.modules.payments.gateway import get_provider
+
+    provider = get_provider()
+    actor = Actor(db, source="system")
+    out = []
+    for p in db.scalars(select(Payment).where(Payment.order_id == order.id, Payment.state == PaymentState.SUCCEEDED,
+                                              Payment.method == PaymentMethod.CARD_ONLINE)).all():
+        amount = refundable_cents(db, p)
+        if amount <= 0:
+            continue
+        refund = Refund(payment_id=p.id, order_id=order.id, amount_cents=amount, state=RefundState.PENDING,
+                        reason=reason[:200], idempotency_key=f"online-reject:{p.id}")
+        db.add(refund)
+        db.flush()
+        event(actor, p, "refund.created", refund=refund, amount_cents=amount, data={"reason": reason})
+        out.append(refund)
+        if provider is None:
+            refund_failed(actor, refund, "card_payments_unavailable", "Card payments are not configured")
+            continue
+        acct = db.get(MerchantAccount, p.merchant_account_id).provider_account_id
+        try:
+            r = provider.refund(acct, intent=p.provider_ref, amount_cents=amount, idempotency_key=f"ref-{refund.id}",
+                                metadata={"tenant_id": str(p.tenant_id), "refund_id": str(refund.id),
+                                          "payment_id": str(p.id)})
+            refund.provider_ref = r.provider_ref
+            apply_refund_result(actor, refund, r.status, r.failure_reason)
+        except ProviderError as e:
+            refund_failed(actor, refund, e.code or "provider_error", e.message)
+    return out
 
 
 # ---------- split bills ----------

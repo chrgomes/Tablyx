@@ -35,3 +35,5 @@ class DiningTable(UUIDPk, Timestamps, TenantScoped, Base):
     height: Mapped[int] = mapped_column(Integer, default=1)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     out_of_service: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Printed in the table's QR code (/t/<token>). Unique across the platform; rotate to retire printed codes.
+    qr_token: Mapped[str | None] = mapped_column(String(32), unique=True)

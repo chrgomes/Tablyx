@@ -6,6 +6,7 @@ export const POS_ROUTES: Routes = [{
     { path: '', pathMatch: 'full', redirectTo: 'floor' },
     { path: 'floor', loadComponent: () => import('./floor').then((m) => m.PosFloor) },
     { path: 'orders', loadComponent: () => import('./orders-list').then((m) => m.PosOrders) },
+    { path: 'online', loadComponent: () => import('./online-orders').then((m) => m.PosOnlineOrders) },
     { path: 'new', loadComponent: () => import('./order-screen').then((m) => m.OrderScreen) },
     { path: 'receipt/:id', loadComponent: () => import('./receipt-page').then((m) => m.ReceiptPage) },
     { path: 'order/:id', loadComponent: () => import('./order-screen').then((m) => m.OrderScreen) },

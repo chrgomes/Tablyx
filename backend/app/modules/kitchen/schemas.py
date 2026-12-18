@@ -5,8 +5,8 @@ from pydantic import Field, model_validator
 
 from app.core.schemas import Schema, Stamped
 from app.models.enums import (
-    DeviceRole, FulfillmentStatus, OrderChannel, PrinterCommandSet, PrinterProtocol, PrintJobKind, PrintJobStatus,
-    StationKind, TicketItemStatus, TicketStatus,
+    DeliveryProviderCode, DeliveryStatus, DeviceRole, FulfillmentStatus, FulfillmentType, OrderChannel,
+    PrinterCommandSet, PrinterProtocol, PrintJobKind, PrintJobStatus, StationKind, TicketItemStatus, TicketStatus,
 )
 
 HexColor = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
@@ -174,10 +174,44 @@ class ExpoOrderOut(Schema):
     tickets: list[TicketOut]
 
 
+class TakeoutDeliveryOut(Schema):
+    provider: DeliveryProviderCode
+    status: DeliveryStatus
+    courier_name: str | None
+    pickup_eta: datetime | None
+
+
+class TakeoutOrderOut(ExpoOrderOut):
+    """One order on the takeout screen: the expo card plus what the packer needs (when it is due, how it leaves,
+    whether money is still owed)."""
+    lane: str  # counter (takeout rung in at the POS), online (online pickup) or delivery
+    fulfillment_type: FulfillmentType | None
+    scheduled_for: datetime | None
+    promised_at: datetime | None
+    balance_due_cents: int
+    delivery: TakeoutDeliveryOut | None
+
+
+class UpcomingOrderOut(Schema):
+    """An accepted scheduled order that has not gone to the kitchen yet."""
+    order_id: uuid.UUID
+    order_number: int
+    lane: str
+    customer_name: str | None
+    fire_at: datetime | None
+    promised_at: datetime | None
+    item_count: int
+
+
+class TakeoutBoardOut(Schema):
+    orders: list[TakeoutOrderOut]
+    upcoming: list[UpcomingOrderOut]
+
+
 class KdsConfigOut(Schema):
     device_id: uuid.UUID
     device_name: str
-    device_role: DeviceRole  # kds (a line screen) or expo
+    device_role: DeviceRole  # kds (a line screen), expo or takeout
     location_id: uuid.UUID
     location_name: str
     timezone: str

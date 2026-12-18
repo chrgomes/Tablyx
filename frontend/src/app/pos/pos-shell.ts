@@ -2,7 +2,7 @@ import { Component, DestroyRef, HostListener, OnInit, inject, signal } from '@an
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Api, toApiError } from '../core/api';
 import { LiveEvents } from '../core/live-events';
-import { CHANNEL_LABEL, ReadyOrder } from '../core/models';
+import { AssistanceRequest, CHANNEL_LABEL, OnlineOrder, ReadyOrder } from '../core/models';
 import { PosSession } from '../core/pos-session';
 import { PinPad } from '../shared/pin-pad';
 import { PrinterRelayButton } from '../shared/printer-relay';
@@ -58,7 +58,25 @@ import { PosStore } from './pos-store';
             <a class="btn btn-dark" routerLink="floor" routerLinkActive="active"><i class="bi bi-grid-3x3-gap"></i><span class="d-none d-md-inline ms-1">Floor</span></a>
             <a class="btn btn-dark" routerLink="new" [queryParams]="{ channel: 'takeout' }"><i class="bi bi-bag"></i><span class="d-none d-md-inline ms-1">Takeout</span></a>
             <a class="btn btn-dark" routerLink="orders" routerLinkActive="active"><i class="bi bi-receipt"></i><span class="d-none d-md-inline ms-1">Orders</span></a>
+            <a class="btn btn-dark" routerLink="online" routerLinkActive="active" data-test="nav-online"><i class="bi bi-globe"></i><span class="d-none d-md-inline ms-1">Online</span>
+              @if (newOnline()) { <span class="badge text-bg-danger ms-1" data-test="online-count">{{ newOnline() }}</span> }</a>
           </div>
+          @if (assist().length) {
+            <div class="position-relative me-2">
+              <button class="btn btn-warning" (click)="assistOpen.set(!assistOpen())" data-test="assist-button">
+                <i class="bi bi-hand-index-thumb me-1"></i>Tables <span class="badge text-bg-dark">{{ assist().length }}</span></button>
+              @if (assistOpen()) {
+                <div class="ready-menu list-group shadow">
+                  @for (a of assist(); track a.id) {
+                    <div class="list-group-item d-flex align-items-center">
+                      <span class="fw-bold me-2">{{ a.table_label }}</span>
+                      <span class="me-auto">{{ a.kind === 'bill' ? 'Wants the bill' : 'Needs a server' }}<span class="small text-secondary"> · {{ ago(a.created_at) }}</span></span>
+                      <button class="btn btn-sm btn-success" (click)="assistDone(a.id)" data-test="assist-done">Done</button></div>
+                  }
+                </div>
+              }
+            </div>
+          }
           @if (ready().length) {
             <div class="position-relative me-2">
               <button class="btn btn-success" (click)="readyOpen.set(!readyOpen())" data-test="ready-button">
@@ -93,6 +111,9 @@ export class PosShell implements OnInit {
   private printRelay = inject(PrintRelay);
   ready = signal<ReadyOrder[]>([]);
   readyOpen = signal(false);
+  newOnline = signal(0);
+  assist = signal<AssistanceRequest[]>([]);
+  assistOpen = signal(false);
   channelLabel = CHANNEL_LABEL;
   private store = inject(PosStore);
   private router = inject(Router);
@@ -106,7 +127,8 @@ export class PosShell implements OnInit {
     setInterval(() => this.clock.set(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })), 15000);
     try { await this.session.checkDevice(); } catch { this.offline.set(true); this.session.deviceChecked.set(true); }
     if (this.session.device()?.device.role === 'pos') {
-      this.live.on('orders', () => this.loadReady(), this.destroyRef, 30_000);
+      this.live.on('orders', () => { this.loadReady(); this.loadOnline(); }, this.destroyRef, 30_000);
+      this.live.on('assist', () => this.loadAssist(), this.destroyRef, 30_000);
       this.printRelay.start(this.destroyRef);  // USB / Bluetooth printers attached to this terminal
     }
   }
@@ -115,6 +137,34 @@ export class PosShell implements OnInit {
     if (!this.session.unlocked()) { this.ready.set([]); return; }
     try { this.ready.set(await this.api.get<ReadyOrder[]>('/pos/kitchen/ready')); } catch { /* keep showing the last list */ }
   }
+
+  async loadOnline() {
+    if (!this.session.unlocked()) { this.newOnline.set(0); return; }
+    try {
+      const before = this.newOnline();
+      const n = (await this.api.get<OnlineOrder[]>('/online-orders', { view: 'active' })).filter((o) => o.online_state === 'received').length;
+      this.newOnline.set(n);
+      if (n > before) this.toasts.show(`New online order${n - before > 1 ? 's' : ''} to accept`, 'danger', 6000);
+    } catch { /* keep the last count */ }
+  }
+
+  async loadAssist() {
+    if (!this.session.unlocked()) { this.assist.set([]); return; }
+    try {
+      const before = this.assist().length;
+      const rows = await this.api.get<AssistanceRequest[]>('/assistance');
+      this.assist.set(rows);
+      if (rows.length > before) this.toasts.show(`Table ${rows[rows.length - 1].table_label} is asking for a server`, 'warning', 6000);
+    } catch { /* keep the last list */ }
+  }
+
+  async assistDone(id: string) {
+    try { await this.api.post(`/assistance/${id}/done`); } catch (e) { this.toasts.error(e); }
+    this.loadAssist();
+    if (this.assist().length <= 1) this.assistOpen.set(false);
+  }
+
+  ago(iso: string) { const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 1 ? 'just now' : `${m} min ago`; }
 
   openReady(r: ReadyOrder) {
     this.readyOpen.set(false);
@@ -127,6 +177,8 @@ export class PosShell implements OnInit {
     try {
       await this.session.pinLogin(pin);
       this.loadReady();
+      this.loadOnline();
+      this.loadAssist();
       await this.store.refreshMenu().catch((e) => this.toasts.error(e));
       if (this.router.url === '/pos' || this.router.url === '/pos/') this.router.navigateByUrl('/pos/floor');
     } catch (e) {
