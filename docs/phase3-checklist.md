@@ -109,6 +109,12 @@ app. Numeric keypads and ordinary keyboards work the same way, also over Bluetoo
 * Old serial-only (RS-232) bump bars are not supported. No physical bump bar was tested; the key handling is
   covered by the browser walkthrough.
 
+## Popups on kitchen screens
+* Line kitchen displays show no popup notifications. A reprint turns the ticket's printer button green (sent) or
+  red ("No printer"); a recalled ticket comes back marked RECALLED; after a failed action the board reloads to
+  the server's state. Errors in the bump bar dialog show inside the dialog.
+* The Expo display keeps its popups: order handed over, back on expo, "not ready: N stations still cooking".
+
 ## Verification
 * `pytest`: 93 pass and 2 live Stripe tests are skipped. 25 of them are kitchen tests: routing precedence;
   the full KDS flow (start, item ready, bump, ready board, names setting, recall, pickup, re-fire); the expo

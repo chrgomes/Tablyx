@@ -9,7 +9,6 @@ import { ExpoBoard } from './expo-board';
 import { BumpBarSettings } from './bump-bar-settings';
 import { BumpAction, BumpBarKeys, digitOf, keyId, keyLabel } from '../core/bump-bar';
 import { Modal } from '../shared/modal';
-import { Toasts } from '../shared/toast';
 import { PrintRelay } from '../core/print-relay';
 
 type View = 'active' | 'done';
@@ -155,7 +154,11 @@ const SPLIT_STORE = 'kds.split';
             <button class="btn btn-success flex-grow-1 fw-semibold" (click)="act(t, 'bump')" data-test="bump"><i class="bi bi-check2-all me-1"></i>Done</button>
             <button class="btn btn-outline-light" (click)="priority(t)" [attr.aria-label]="t.priority ? 'Clear rush' : 'Mark rush'"
                     [title]="t.priority ? 'Clear rush' : 'Mark rush'"><i class="bi" [class]="t.priority ? 'bi-lightning-fill text-danger' : 'bi-lightning'"></i></button>
-            <button class="btn btn-outline-light" (click)="act(t, 'reprint')" aria-label="Reprint" title="Reprint"><i class="bi bi-printer"></i></button>
+            @let pr = printed()?.id === t.id ? printed() : null;
+            <button class="btn" [class]="pr ? (pr.ok ? 'btn-success' : 'btn-danger') : 'btn-outline-light'" (click)="act(t, 'reprint')"
+                    aria-label="Reprint" [title]="pr?.text ?? 'Reprint'" data-test="reprint">
+              <i class="bi" [class]="pr ? (pr.ok ? 'bi-check-lg' : 'bi-printer-fill') : 'bi-printer'"></i>
+              @if (pr && !pr.ok) { <span class="small ms-1">{{ pr.text }}</span> }</button>
           } @else {
             <span class="small text-secondary align-self-center me-auto ms-1">Done {{ t.done_at | date: 'HH:mm' }}</span>
             <button class="btn btn-warning" (click)="act(t, 'recall')" data-test="recall"><i class="bi bi-arrow-counterclockwise me-1"></i>Recall</button>
@@ -224,7 +227,6 @@ export class KdsPage implements OnInit, OnDestroy {
   private api = inject(Api).anon;
   private live = inject(LiveEvents);
   private printRelay = inject(PrintRelay);
-  private toasts = inject(Toasts);
   private destroyRef = inject(DestroyRef);
   state = signal<'loading' | 'ready' | 'unregistered' | 'wrong_role' | 'offline'>('loading');
   cfg = signal<KdsConfig | null>(null);
@@ -267,6 +269,9 @@ export class KdsPage implements OnInit, OnDestroy {
   selItem = signal(0);
   keysOpen = signal<'edit' | 'help' | null>(null);
   private lastBumped: string[] = [];
+  /** Result of the last reprint: the ticket's printer button turns green (sent) or red (no printer). Line screens show no popups:
+   *  the ticket itself shows what happened, and after a failed action the board reloads to the server's state. */
+  printed = signal<{ id: string; ok: boolean; text: string } | null>(null);
   /** The selected ticket, falling back to the first one when it left the screen. */
   selectedId = computed(() => {
     const list = this.navList();
@@ -403,18 +408,24 @@ export class KdsPage implements OnInit, OnDestroy {
     await this.update(t, this.api.post<KitchenTicket>(`/kds/tickets/${t.id}/priority`, { priority: !t.priority }));
   }
   async act(t: KitchenTicket, action: 'start' | 'bump' | 'recall' | 'reprint') {
+    if (action === 'reprint') { await this.reprint(t); return; }
     try {
       const r = await this.api.post<KitchenTicket | null>(`/kds/tickets/${t.id}/${action}`);
-      if (action === 'reprint') { this.toasts.success('Sent to the printer'); return; }
       if (action === 'bump') { this.lastBumped.push(t.id); this.lastBumped = this.lastBumped.slice(-20); }
       if (action === 'bump' || action === 'recall') this.tickets.update((ts) => ts.filter((x) => x.id !== t.id));
       else if (r) this.tickets.update((ts) => ts.map((x) => (x.id === t.id ? r : x)));
-      if (action === 'recall') this.toasts.success(`#${t.order_number} is back on the screen`);
-    } catch (e) { this.toasts.error(e); this.load(); }
+    } catch { this.load(); }
+  }
+  private async reprint(t: KitchenTicket) {
+    let r: { id: string; ok: boolean; text: string };
+    try { await this.api.post(`/kds/tickets/${t.id}/reprint`); r = { id: t.id, ok: true, text: 'Sent to the printer' }; }
+    catch (e) { const err = toApiError(e); r = { id: t.id, ok: false, text: err.code === 'no_printer' ? 'No printer' : 'Not printed' }; }
+    this.printed.set(r);
+    setTimeout(() => { if (this.printed() === r) this.printed.set(null); }, r.ok ? 2000 : 4000);
   }
   private async update(t: KitchenTicket, p: Promise<KitchenTicket>) {
     try { const r = await p; this.tickets.update((ts) => ts.map((x) => (x.id === t.id ? r : x))); }
-    catch (e) { this.toasts.error(e); this.load(); }
+    catch { this.load(); }
   }
 
   // ---------- bump bar / keyboard ----------
@@ -480,13 +491,12 @@ export class KdsPage implements OnInit, OnDestroy {
 
   private async recallLast() {
     const id = this.lastBumped.pop();
-    if (!id) { this.toasts.show('Nothing bumped on this screen yet', 'warning'); return; }
+    if (!id) return;
     try {
       const t = await this.api.post<KitchenTicket>(`/kds/tickets/${id}/recall`);
-      this.toasts.success(`#${t.order_number} is back on the screen`);
       this.sel.set(t.id); this.selItem.set(0);
       await this.load(); this.reveal();
-    } catch (e) { this.toasts.error(e); }
+    } catch { this.load(); }
   }
 
   private reveal() {

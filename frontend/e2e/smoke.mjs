@@ -330,6 +330,9 @@ await kds.locator('[data-test=recall-view]').click();
 await ticketFor(kds, toGo).filter({ hasText: 'Butter Tart' }).locator('[data-test=recall]').click();
 await kds.getByRole('button', { name: /^Open/ }).click();
 await ticketFor(kds, toGo).getByText('RECALLED').waitFor();
+await ticketFor(kds, toGo).locator('[data-test=reprint]').click();  // line screens answer on the ticket, never with a popup
+await ticketFor(kds, toGo).locator('[data-test=reprint].btn-success, [data-test=reprint].btn-danger').waitFor();
+if (await kds.locator('.toast').count()) throw new Error('line kitchen screens must not show popups');
 await ticketFor(kds, toGo).locator('[data-test=bump]').click();
 await ticketFor(kds, toGo).waitFor({ state: 'detached' });
 

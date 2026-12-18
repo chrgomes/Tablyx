@@ -1,8 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, HostListener, inject, input, output, signal } from '@angular/core';
-import { Api } from '../core/api';
+import { Api, toApiError } from '../core/api';
 import { KitchenSettings } from '../core/models';
-import { Toasts } from '../shared/toast';
 import { BUMP_ACTIONS, BumpAction, BumpBarKeys, digitOf, keyId, keyLabel } from '../core/bump-bar';
 import { Modal } from '../shared/modal';
 
@@ -84,7 +83,6 @@ export class BumpBarSettings {
   label = keyLabel;
   sharing = signal(false);
   private api = inject(Api).anon;
-  private toasts = inject(Toasts);
 
   /** Make this layout the one every kitchen screen at the location uses (screens with their own
    *  layout switch to it too). */
@@ -95,8 +93,8 @@ export class BumpBarSettings {
       const s = await this.api.put<KitchenSettings>('/kds/keys', { keys: this.keys.keys() });
       this.keys.useShared();
       this.keys.setShared({ keys: s.bump_keys ?? null, updatedAt: s.bump_keys_updated_at ?? null, updatedBy: s.bump_keys_updated_by ?? null });
-      this.toasts.success('All kitchen screens now use this layout');
-    } catch (e) { this.toasts.error(e); } finally { this.sharing.set(false); }
+      this.note.set('');  // the source line above now says the layout is shared; no popup on kitchen screens
+    } catch (e) { this.note.set(toApiError(e).message); } finally { this.sharing.set(false); }
   }
 
   listen(a: BumpAction) { this.note.set(''); this.listening.set(a); }
