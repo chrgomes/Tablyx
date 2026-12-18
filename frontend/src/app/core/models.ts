@@ -216,12 +216,18 @@ export interface KdsConfig {
 export interface BoardEntry { order_number: number; name: string | null; ready_at: string | null; }
 export interface ReadyOrder { order_id: Uuid; order_number: number; channel: OrderChannel; customer_name: string | null; table_id: Uuid | null; ready_at: string | null; }
 export interface Board { location_name: string; preparing: BoardEntry[]; ready: BoardEntry[]; server_time: string; }
-export type PrinterProtocol = 'star_cloudprnt' | 'epson_sdp';
+export type PrinterProtocol = 'star_cloudprnt' | 'epson_sdp' | 'terminal';
+export type PrinterCommandSet = 'escpos' | 'starprnt';
 export interface KitchenPrinter {
   id: Uuid; location_id: Uuid; name: string; protocol: PrinterProtocol; paper_width_mm: number; is_active: boolean;
   last_poll_at: string | null; last_status: string | null; device_mac: string | null; online: boolean; queued_jobs: number; created_at: string;
+  /** Terminal printers only: the POS or kitchen screen the printer is plugged into or paired with. */
+  relay_device_id: Uuid | null; command_set: PrinterCommandSet;
 }
-export interface PrinterSetup { printer: KitchenPrinter; server_url: string; username: string; password: string; poll_interval_seconds: number; }
+/** Connection details; the credential fields are null for terminal printers, which have none. */
+export interface PrinterSetup {
+  printer: KitchenPrinter; server_url: string | null; username: string | null; password: string | null; poll_interval_seconds: number | null;
+}
 export interface PrintJob { id: Uuid; printer_id: Uuid; ticket_id: Uuid | null; kind: 'ticket' | 'void' | 'reprint' | 'test'; status: 'queued' | 'printing' | 'done' | 'failed'; attempts: number; created_at: string; claimed_at: string | null; finished_at: string | null; result: string | null; }
 export interface PerfRow { key: string; label: string; tickets: number; items: number; avg_seconds: number | null; p90_seconds: number | null; late: number; }
 export interface KitchenPerformance {

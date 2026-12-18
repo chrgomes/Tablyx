@@ -62,6 +62,7 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | | `GET/POST /kitchen-stations` · `PATCH/DELETE /kitchen-stations/{id}` | `kitchen.manage` |
 | | `GET/POST /kitchen-printers` · `PATCH/DELETE /kitchen-printers/{id}` · `POST /kitchen-printers/{id}/rotate-secret` · `/test` · `GET /kitchen-printers/{id}/jobs` | `kitchen.manage` |
 | | `GET /kitchen/performance?location_id=&since=&until=` | `kitchen.manage` |
+| Printers through a terminal | `GET /device-print/printers` · `POST /device-print/printers/{id}/status` · `POST /device-print/printers/{id}/next` (204 when empty) · `POST /device-print/jobs/{id}/result` | POS or kitchen device the printer is attached to |
 | Cloud printers | `POST/GET/DELETE /print/star` (Star CloudPRNT) · `POST /print/epson` (Epson Server Direct Print) | printer (HTTP Basic) |
 | Audit | `GET /audit-logs` | `audit.view` |
 | Health | `GET /health` | anon |

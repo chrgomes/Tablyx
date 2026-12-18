@@ -100,6 +100,35 @@ await kds.getByRole('button', { name: /Tap to start/ }).click();
 const board = await screen('Pickup board', 'Front window', '/board');
 await board.getByText('Ready for pickup').waitFor();
 
+step('admin: a USB / Bluetooth printer attached to the kitchen display');
+await page.getByRole('link', { name: 'Kitchen & printers' }).click();
+await page.locator('[data-test=tab-printers]').click();
+await page.locator('[data-test=add-printer]').click();
+await page.getByLabel('Name', { exact: true }).fill('E2E USB printer');
+await page.getByLabel('Connection').selectOption('terminal');
+await page.getByLabel('Plugged into / paired with').selectOption({ label: 'Line screen (kitchen screen)' });
+await page.getByLabel('Printer language').selectOption('starprnt');
+await snap('03d-admin-terminal-printer');
+await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
+await page.locator('[data-test=printer-setup]').getByText('Line screen').waitFor();
+await page.getByRole('button', { name: 'Done' }).click();
+const usbRow = page.locator('tr', { hasText: 'E2E USB printer' });
+await usbRow.getByText('via Line screen · StarPRNT').waitFor();
+await usbRow.getByRole('button', { name: 'Test print' }).click();
+await usbRow.locator('td', { hasText: /^1$/ }).waitFor(); // one job queued for the terminal
+await kds.reload();
+await kds.locator('[data-test=printer-relay]').click();
+const relayDlg = kds.getByRole('dialog');
+await relayDlg.getByText('E2E USB printer').waitFor();
+await relayDlg.getByText('Not connected').waitFor();
+await relayDlg.getByRole('button', { name: 'USB' }).waitFor(); // WebUSB is offered in Chromium
+await shotOf(kds, '03e-kds-printer-relay');
+await relayDlg.getByRole('button', { name: 'Close', exact: true }).last().click();
+await usbRow.getByRole('button', { name: 'Delete' }).click();
+await usbRow.waitFor({ state: 'detached' });
+await kds.reload();
+await kds.getByRole('button', { name: /Tap to start/ }).click();
+
 step('server unlocks POS with PIN');
 await page.goto(`${base}/pos`);
 await page.getByText('Enter your PIN').waitFor();

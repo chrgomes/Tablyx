@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../../core/api';
 import {
-  KitchenPrinter, KitchenRoute, KitchenSettings, KitchenStation, Menu, PrinterProtocol, PrinterSetup, PrintJob, Product,
+  Device, KitchenPrinter, KitchenRoute, KitchenSettings, KitchenStation, Menu, PrinterCommandSet, PrinterProtocol, PrinterSetup, PrintJob, Product,
   STATION_KINDS, StationKind,
 } from '../../core/models';
 import { Modal } from '../../shared/modal';
@@ -89,9 +89,10 @@ const SKIP = 'none';
       }
 
       @case ('printers') {
-        <div class="d-flex mb-2"><p class="text-secondary small me-auto mb-0">Cloud printers connect out to Tablyx over HTTPS, so nothing needs to be
-          opened on the restaurant's network. Supported: <strong>Star CloudPRNT</strong> (mC-Print, TSP100IV…) and
-          <strong>Epson Server Direct Print</strong> (TM-m30, TM-T88 with ePOS…).</p>
+        <div class="d-flex mb-2"><p class="text-secondary small me-auto mb-0"><strong>Network printers</strong> (wired or Wi-Fi) connect out to
+          Tablyx over HTTPS, so nothing needs to be opened on the restaurant's network: <strong>Star CloudPRNT</strong> (mC-Print, TSP100IV…) and
+          <strong>Epson Server Direct Print</strong> (TM-m30, TM-T88 with ePOS…). <strong>USB and Bluetooth printers</strong> print through a POS
+          terminal or kitchen screen they are plugged into or paired with (Chrome or Edge; see the printer button on that screen).</p>
           <button class="btn btn-primary text-nowrap align-self-start" (click)="newPrinter()" data-test="add-printer"><i class="bi bi-plus-lg me-1"></i>Add printer</button></div>
         <div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
           <thead><tr><th>Printer</th><th>Type</th><th>Connection</th><th>Queue</th><th></th></tr></thead>
@@ -100,16 +101,18 @@ const SKIP = 'none';
               <tr [class.text-secondary]="!p.is_active">
                 <td class="fw-semibold">{{ p.name }} <span class="small text-secondary">· {{ p.paper_width_mm }} mm</span>
                   <div class="small text-secondary">Stations: {{ stationsFor(p.id) || 'none' }}</div></td>
-                <td>{{ protocolLabel(p.protocol) }}</td>
+                <td>{{ protocolLabel(p.protocol) }}
+                  @if (p.protocol === 'terminal') { <div class="small text-secondary">via {{ deviceName(p.relay_device_id) }} · {{ p.command_set === 'starprnt' ? 'StarPRNT' : 'ESC/POS' }}</div> }</td>
                 <td>@if (!p.is_active) { <span class="badge text-bg-secondary">Off</span> }
                   @else if (p.online) { <span class="badge text-bg-success">Online</span> }
                   @else { <span class="badge text-bg-warning">{{ p.last_poll_at ? 'Offline' : 'Never connected' }}</span> }
-                  @if (p.last_poll_at) { <div class="small text-secondary">Last poll {{ p.last_poll_at | date: 'short' }}@if (p.last_status) { · {{ p.last_status }} }</div> }</td>
+                  @if (p.last_poll_at) { <div class="small text-secondary">{{ p.protocol === 'terminal' ? 'Last seen' : 'Last poll' }} {{ p.last_poll_at | date: 'short' }}@if (p.last_status) { · {{ p.last_status }} }</div> }</td>
                 <td>{{ p.queued_jobs }}</td>
                 <td class="text-end text-nowrap">
                   <button class="btn btn-sm btn-outline-secondary me-1" (click)="showJobs(p)">Jobs</button>
                   <button class="btn btn-sm btn-outline-secondary me-1" (click)="testPrint(p)" [disabled]="!p.is_active">Test print</button>
-                  <button class="btn btn-sm btn-outline-secondary me-1" (click)="rotate(p)">New password</button>
+                  @if (p.protocol !== 'terminal') { <button class="btn btn-sm btn-outline-secondary me-1" (click)="rotate(p)">New password</button> }
+                  @else { <button class="btn btn-sm btn-outline-secondary me-1" (click)="editRelay(p)">Change terminal</button> }
                   <button class="btn btn-sm btn-outline-secondary me-1" (click)="togglePrinter(p)">{{ p.is_active ? 'Turn off' : 'Turn on' }}</button>
                   <button class="btn btn-sm btn-outline-danger" (click)="deletePrinter(p)" aria-label="Delete"><i class="bi bi-trash"></i></button>
                 </td>
@@ -167,22 +170,60 @@ const SKIP = 'none';
     }
 
     @if (printerForm) {
-      <app-modal title="Add a cloud printer" (closed)="printerForm = null">
+      <app-modal title="Add a printer" (closed)="printerForm = null">
         <form id="pf" class="row g-3" (ngSubmit)="createPrinter()">
           <div class="col-12"><label class="form-label" for="pn">Name</label>
             <input id="pn" class="form-control" name="name" [(ngModel)]="printerForm.name" required placeholder="e.g. Grill printer"></div>
-          <div class="col-8"><label class="form-label" for="pp">Type</label>
+          <div class="col-8"><label class="form-label" for="pp">Connection</label>
             <select id="pp" class="form-select" name="protocol" [(ngModel)]="printerForm.protocol">
-              <option value="star_cloudprnt">Star CloudPRNT</option><option value="epson_sdp">Epson Server Direct Print</option></select></div>
+              <optgroup label="Network (wired or Wi-Fi)"><option value="star_cloudprnt">Star CloudPRNT</option><option value="epson_sdp">Epson Server Direct Print</option></optgroup>
+              <optgroup label="USB or Bluetooth"><option value="terminal">Via a POS or kitchen screen</option></optgroup></select></div>
           <div class="col-4"><label class="form-label" for="pw">Paper</label>
             <select id="pw" class="form-select" name="width" [(ngModel)]="printerForm.paper_width_mm">
               <option [ngValue]="80">80 mm</option><option [ngValue]="58">58 mm</option></select></div>
+          @if (printerForm.protocol === 'terminal') {
+            <div class="col-12"><label class="form-label" for="prd">Plugged into / paired with</label>
+              <select id="prd" class="form-select" name="relay" [(ngModel)]="printerForm.relay_device_id" required>
+                <option [ngValue]="null" disabled>Choose a terminal…</option>
+                @for (d of relayDevices(); track d.id) { <option [ngValue]="d.id">{{ d.name }} ({{ d.role === 'kds' ? 'kitchen screen' : 'POS' }})</option> }</select>
+              @if (!relayDevices().length) { <div class="form-text text-warning">No active POS terminal or kitchen screen at this location. Register one under Devices first.</div> }</div>
+            <div class="col-12"><label class="form-label" for="pcs">Printer language</label>
+              <select id="pcs" class="form-select" name="cs" [(ngModel)]="printerForm.command_set">
+                <option value="escpos">ESC/POS (Epson and most other brands)</option><option value="starprnt">StarPRNT (Star printers)</option></select></div>
+          }
         </form>
         <div footer><button class="btn btn-secondary" (click)="printerForm = null">Cancel</button><button class="btn btn-primary" form="pf" [disabled]="busy()">Add</button></div>
       </app-modal>
     }
 
+    @if (relayEdit) {
+      <app-modal [title]="'Change terminal · ' + relayEdit.printer.name" (closed)="relayEdit = null">
+        <form id="rf" class="row g-3" (ngSubmit)="saveRelay()">
+          <div class="col-12"><label class="form-label" for="rd">Plugged into / paired with</label>
+            <select id="rd" class="form-select" name="relay" [(ngModel)]="relayEdit.relay_device_id">
+              @for (d of relayDevices(); track d.id) { <option [ngValue]="d.id">{{ d.name }} ({{ d.role === 'kds' ? 'kitchen screen' : 'POS' }})</option> }</select></div>
+          <div class="col-12"><label class="form-label" for="rcs">Printer language</label>
+            <select id="rcs" class="form-select" name="cs" [(ngModel)]="relayEdit.command_set">
+              <option value="escpos">ESC/POS (Epson and most other brands)</option><option value="starprnt">StarPRNT (Star printers)</option></select></div>
+        </form>
+        <div footer><button class="btn btn-secondary" (click)="relayEdit = null">Cancel</button><button class="btn btn-primary" form="rf" [disabled]="busy()">Save</button></div>
+      </app-modal>
+    }
+
     @if (setup(); as su) {
+      @if (su.printer.protocol === 'terminal') {
+      <app-modal title="Connect the printer" (closed)="setup.set(null)">
+        <ol class="small mb-2" data-test="printer-setup">
+          <li>Plug the printer into <strong>{{ deviceName(su.printer.relay_device_id) }}</strong> with USB, or pair it over Bluetooth.</li>
+          <li>On that terminal, open Tablyx in <strong>Chrome or Edge</strong> and tap the <i class="bi bi-printer"></i> printer button in the top bar.</li>
+          <li>Choose <strong>{{ su.printer.name }}</strong> and how it is connected, then pick the printer in the browser's list and print a test page.</li>
+        </ol>
+        <p class="small text-secondary mb-0">The terminal remembers the printer and reconnects on its own. Tickets queue while that terminal is off or
+          the Tablyx page is closed, and print when it comes back. iPad and iPhone browsers cannot reach USB or Bluetooth printers; use a network
+          printer there. Then assign the printer to a station.</p>
+        <div footer><button class="btn btn-primary" (click)="setup.set(null)">Done</button></div>
+      </app-modal>
+      } @else {
       <app-modal title="Printer connection details" (closed)="setup.set(null)">
         <div class="alert alert-warning small"><i class="bi bi-shield-lock me-1"></i>Copy the password now. It is shown only once;
           use "New password" if it is lost.</div>
@@ -199,6 +240,7 @@ const SKIP = 'none';
           The server URL must be HTTPS in production. Then assign the printer to a station.</p>
         <div footer><button class="btn btn-primary" (click)="setup.set(null)">Done</button></div>
       </app-modal>
+      }
     }
 
     @if (jobs(); as j) {
@@ -240,7 +282,13 @@ export class KitchenPage {
   setup = signal<PrinterSetup | null>(null);
   jobs = signal<{ printer: KitchenPrinter; rows: PrintJob[] } | null>(null);
   station: (Partial<KitchenStation> & { name: string; kind: StationKind; color: string; sort_order: number }) | null = null;
-  printerForm: { name: string; protocol: PrinterProtocol; paper_width_mm: number } | null = null;
+  printerForm: {
+    name: string; protocol: PrinterProtocol; paper_width_mm: number; relay_device_id: string | null; command_set: PrinterCommandSet;
+  } | null = null;
+  relayEdit: { printer: KitchenPrinter; relay_device_id: string | null; command_set: PrinterCommandSet } | null = null;
+  devices = signal<Device[]>([]);
+  /** Terminals that can drive a USB / Bluetooth printer: active POS terminals and kitchen screens at this location. */
+  relayDevices = computed(() => this.devices().filter((d) => d.status === 'active' && (d.role === 'pos' || d.role === 'kds')));
 
   activeStations = computed(() => this.stations().filter((s) => s.is_active));
   defaultName = computed(() => this.stations().find((s) => s.is_default)?.name ?? 'Kitchen');
@@ -264,6 +312,8 @@ export class KitchenPage {
         this.api.get<KitchenRoute[]>(`/locations/${locationId}/kitchen-routes`),
         this.api.get<Menu[]>('/menus', { restaurant_id: rid }), this.api.get<Product[]>('/products', { restaurant_id: rid }),
       ]);
+      // Device names are only needed for USB / Bluetooth printers; roles without devices.manage just see fewer names.
+      this.api.get<Device[]>('/devices', { location_id: locationId }).then((d) => this.devices.set(d), () => this.devices.set([]));
       this.stations.set(st); this.printers.set(pr); this.settings.set(se); this.menus.set(me); this.products.set(pd);
       const cats: Record<string, string> = {}, prods: Record<string, string> = {};
       for (const r of ro) {
@@ -280,7 +330,10 @@ export class KitchenPage {
   printerName(id: string | null) { return id ? this.printers().find((p) => p.id === id)?.name ?? '—' : '—'; }
   stationsFor(printerId: string) { return this.stations().filter((s) => s.printer_id === printerId).map((s) => s.name).join(', '); }
   productName(id: string) { return this.products().find((p) => p.id === id)?.name ?? '…'; }
-  protocolLabel(p: PrinterProtocol) { return p === 'star_cloudprnt' ? 'Star CloudPRNT' : 'Epson Server Direct Print'; }
+  protocolLabel(p: PrinterProtocol) {
+    return p === 'star_cloudprnt' ? 'Star CloudPRNT' : p === 'epson_sdp' ? 'Epson Server Direct Print' : 'USB / Bluetooth';
+  }
+  deviceName(id: string | null) { return (id && this.devices().find((d) => d.id === id)?.name) || 'a terminal'; }
   jobClass(s: string) { return { queued: 'text-bg-secondary', printing: 'text-bg-info', done: 'text-bg-success', failed: 'text-bg-danger' }[s] ?? ''; }
 
   // ---------- stations ----------
@@ -327,13 +380,18 @@ export class KitchenPage {
   }
 
   // ---------- printers ----------
-  newPrinter() { this.printerForm = { name: '', protocol: 'star_cloudprnt', paper_width_mm: 80 }; }
+  newPrinter() {
+    this.printerForm = { name: '', protocol: 'star_cloudprnt', paper_width_mm: 80, relay_device_id: null, command_set: 'escpos' };
+  }
   async createPrinter() {
     const loc = this.ctx.location();
     if (!this.printerForm || !loc) return;
     this.busy.set(true);
     try {
-      this.setup.set(await this.api.post<PrinterSetup>('/kitchen-printers', { ...this.printerForm, location_id: loc.id }));
+      const f = this.printerForm;
+      const body = f.protocol === 'terminal' ? { ...f, location_id: loc.id }
+        : { name: f.name, protocol: f.protocol, paper_width_mm: f.paper_width_mm, location_id: loc.id };
+      this.setup.set(await this.api.post<PrinterSetup>('/kitchen-printers', body));
       this.printerForm = null;
       await this.reload();
     } catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
@@ -341,6 +399,16 @@ export class KitchenPage {
   async rotate(p: KitchenPrinter) {
     if (!confirm(`Create a new password for "${p.name}"? The printer stops printing until it is updated with the new one.`)) return;
     try { this.setup.set(await this.api.post<PrinterSetup>(`/kitchen-printers/${p.id}/rotate-secret`)); } catch (e) { this.toasts.error(e); }
+  }
+  editRelay(p: KitchenPrinter) { this.relayEdit = { printer: p, relay_device_id: p.relay_device_id, command_set: p.command_set }; }
+  async saveRelay() {
+    const r = this.relayEdit;
+    if (!r) return;
+    this.busy.set(true);
+    try {
+      await this.api.patch(`/kitchen-printers/${r.printer.id}`, { relay_device_id: r.relay_device_id, command_set: r.command_set });
+      this.relayEdit = null; await this.reload();
+    } catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
   }
   async testPrint(p: KitchenPrinter) {
     try { await this.api.post(`/kitchen-printers/${p.id}/test`); this.toasts.success(p.online ? 'Test page queued' : 'Test page queued; it prints when the printer connects'); await this.reload(); }

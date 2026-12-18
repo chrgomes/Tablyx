@@ -8,7 +8,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk, pk_fk, str_enum
 from app.models.enums import (
-    OrderChannel, PrinterProtocol, PrintJobKind, PrintJobStatus, StationKind, TicketItemStatus, TicketStatus,
+    OrderChannel, PrinterCommandSet, PrinterProtocol, PrintJobKind, PrintJobStatus, StationKind, TicketItemStatus,
+    TicketStatus,
 )
 
 
@@ -111,8 +112,10 @@ class KitchenTicketItem(UUIDPk, TenantScoped, Base):
 
 
 class KitchenPrinter(UUIDPk, Timestamps, TenantScoped, Base):
-    """A cloud printer that polls Tablyx over HTTPS (Star CloudPRNT or Epson Server Direct Print).
-    The printer authenticates with HTTP Basic auth: user = printer id, password = its secret."""
+    """A kitchen printer. Cloud printers poll Tablyx over HTTPS (Star CloudPRNT or Epson Server Direct
+    Print) and authenticate with HTTP Basic auth: user = printer id, password = its secret.
+    Terminal printers are plugged into (USB) or paired with (Bluetooth) a registered POS or kitchen
+    screen, which collects their jobs and sends the bytes to the printer."""
 
     __tablename__ = "kitchen_printers"
     location_id: Mapped[uuid.UUID] = fk("locations.id", ondelete="CASCADE")
@@ -124,6 +127,10 @@ class KitchenPrinter(UUIDPk, Timestamps, TenantScoped, Base):
     last_poll_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_status: Mapped[str | None] = mapped_column(String(200))  # what the printer last reported
     device_mac: Mapped[str | None] = mapped_column(String(40))
+    # Terminal printers only: the screen that relays jobs, and the printer's command language.
+    relay_device_id: Mapped[uuid.UUID | None] = fk("devices.id", nullable=True, ondelete="SET NULL")
+    command_set: Mapped[PrinterCommandSet] = mapped_column(
+        str_enum(PrinterCommandSet), default=PrinterCommandSet.ESCPOS, server_default="escpos")
 
 
 class PrintJob(UUIDPk, Timestamps, TenantScoped, Base):

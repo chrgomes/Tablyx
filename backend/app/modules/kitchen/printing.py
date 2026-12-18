@@ -136,3 +136,50 @@ def epson_request(job_id: str, doc: list[dict], paper_width_mm: int) -> str:
         f'<printjobid>{escape(job_id)}</printjobid>'
         f'</Parameter><PrintData>{to_epos_xml(doc, paper_width_mm)}</PrintData></ePOSPrint></PrintRequestInfo>'
     )
+
+
+# ---------- raw printer commands (printers driven through a terminal over USB / Bluetooth) ----------
+ESC, GS = b"\x1b", b"\x1d"
+
+
+def _encode(text: str) -> bytes:
+    """Windows-1252 covers English and French (é, è, à, ç, œ...); anything else becomes '?'."""
+    return text.encode("cp1252", errors="replace")
+
+
+def to_escpos(doc: list[dict], paper_width_mm: int) -> bytes:
+    """ESC/POS: Epson TM series and most generic thermal printers."""
+    width = columns(paper_width_mm)
+    out = bytearray(ESC + b"@" + ESC + b"t\x10")  # initialise; code page 16 = WPC1252
+    for ln in doc:
+        big = ln["size"] == "large"
+        if ln["text"] == "-":
+            out += ESC + b"a\x00" + GS + b"!\x00" + ESC + b"E\x00" + b"-" * width + b"\n"
+            continue
+        out += ESC + b"a" + (b"\x01" if ln["align"] == "center" else b"\x00")
+        out += GS + b"!" + (b"\x11" if big else b"\x00")  # double width + height
+        out += ESC + b"E" + (b"\x01" if big else b"\x00")  # bold
+        for part in _wrap(ln["text"], width // 2 if big else width):
+            out += _encode(part) + b"\n"
+    out += GS + b"!\x00" + ESC + b"E\x00" + ESC + b"a\x00"
+    out += ESC + b"d\x04" + GS + b"V\x42\x00"  # feed 4 lines, then feed and partial cut
+    return bytes(out)
+
+
+def to_starprnt(doc: list[dict], paper_width_mm: int) -> bytes:
+    """StarPRNT / Star Line Mode: Star mC-Print, TSP100/TSP650, SM-S/SM-L Bluetooth printers."""
+    width = columns(paper_width_mm)
+    out = bytearray(ESC + b"@" + ESC + GS + b"t\x20")  # initialise; code page 32 = Windows-1252
+    for ln in doc:
+        big = ln["size"] == "large"
+        if ln["text"] == "-":
+            out += ESC + GS + b"a\x00" + ESC + b"i\x00\x00" + ESC + b"F" + b"-" * width + b"\n"
+            continue
+        out += ESC + GS + b"a" + (b"\x01" if ln["align"] == "center" else b"\x00")
+        out += ESC + b"i" + (b"\x01\x01" if big else b"\x00\x00")  # double height + width
+        out += ESC + (b"E" if big else b"F")  # bold on / off
+        for part in _wrap(ln["text"], width // 2 if big else width):
+            out += _encode(part) + b"\n"
+    out += ESC + b"i\x00\x00" + ESC + b"F" + ESC + GS + b"a\x00"
+    out += ESC + b"d\x03"  # feed to the cutter and partial cut
+    return bytes(out)

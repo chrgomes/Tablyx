@@ -168,6 +168,12 @@ fallback.
 maps a printer id to its tenant only, then the secret is checked (constant-time compare) and the request
 runs under RLS. Job claims use `FOR UPDATE SKIP LOCKED`.
 
+**Printers through a terminal.** USB and Bluetooth printers (`protocol = terminal`) are attached to a POS or
+kitchen device (`relay_device_id`). The server renders ESC/POS or StarPRNT bytes (`printing.py`) and that device's
+browser claims and relays them (`/device-print/*`, `frontend/src/app/core/print-relay.ts`) over WebUSB, Web
+Serial or Web Bluetooth. These requests use the device cookie and normal RLS; a device can only claim jobs of
+printers attached to it. A `print` topic on the event stream wakes the terminal when a job is queued.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

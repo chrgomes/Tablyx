@@ -139,6 +139,13 @@ class FulfillmentStatus(StrEnum):
 class PrinterProtocol(StrEnum):
     STAR_CLOUDPRNT = "star_cloudprnt"
     EPSON_SDP = "epson_sdp"  # Epson Server Direct Print
+    TERMINAL = "terminal"  # USB / Bluetooth printer attached to a registered POS or kitchen screen
+
+
+class PrinterCommandSet(StrEnum):
+    """Byte-level language of a printer driven through a terminal."""
+    ESCPOS = "escpos"  # Epson ESC/POS and the many printers that copy it
+    STARPRNT = "starprnt"  # Star StarPRNT / Line Mode
 
 
 class PrintJobStatus(StrEnum):

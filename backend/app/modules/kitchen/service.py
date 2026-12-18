@@ -16,7 +16,7 @@ from app.models import (
     KitchenTicket, KitchenTicketItem, Location, Order, OrderItem, PrintJob,
 )
 from app.models.enums import (
-    FulfillmentStatus, PrintJobKind, StationKind, TicketItemStatus, TicketStatus,
+    FulfillmentStatus, PrinterProtocol, PrintJobKind, StationKind, TicketItemStatus, TicketStatus,
 )
 from app.modules.kitchen import printing
 from app.modules.kitchen.realtime import notify
@@ -144,7 +144,14 @@ def _queue_print(db: Session, station: KitchenStation | None, t: KitchenTicket, 
     job = PrintJob(printer_id=printer.id, ticket_id=t.id, kind=kind,
                    document=printing.ticket_document(t, kind, tz, items))
     db.add(job)
+    printer_job_queued(db, printer)
     return job
+
+
+def printer_job_queued(db: Session, printer: KitchenPrinter) -> None:
+    """Wake the terminal that relays this printer (cloud printers poll by themselves)."""
+    if printer.protocol == PrinterProtocol.TERMINAL:
+        notify(db, printer.location_id, "print")
 
 
 # ---------- order hooks ----------

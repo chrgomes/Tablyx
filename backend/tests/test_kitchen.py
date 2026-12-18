@@ -435,3 +435,87 @@ def test_hub_dispatches_by_location():
 
 def test_events_stream_requires_a_registered_device(client):
     assert client.get(f"{API}/events").status_code == 401
+
+
+# ---------------- printers attached to a terminal (USB / Bluetooth) ----------------
+def device_id(t: Tenant, name: str) -> str:
+    return next(d["id"] for d in t.get("/devices") if d["name"] == name)
+
+
+def test_terminal_printer_relay(kitchen):
+    k, m, t = kitchen, kitchen["m"], kitchen["t"]
+    kds_id = device_id(t, "Line 1")
+    # the board cannot relay; a terminal is required; cloud printers cannot name one
+    t.post("/kitchen-printers", {"location_id": t.location_id, "name": "USB", "protocol": "terminal",
+                                 "relay_device_id": device_id(t, "Pickup board")}, 400)
+    t.post("/kitchen-printers", {"location_id": t.location_id, "name": "USB", "protocol": "terminal"}, 422)
+    t.post("/kitchen-printers", {"location_id": t.location_id, "name": "X", "protocol": "star_cloudprnt",
+                                 "relay_device_id": kds_id}, 422)
+    setup = t.post("/kitchen-printers", {"location_id": t.location_id, "name": "Grill USB", "protocol": "terminal",
+                                         "relay_device_id": kds_id, "command_set": "escpos"}, 201)
+    assert setup["password"] is None and setup["server_url"] is None
+    pid = setup["printer"]["id"]
+    t.post(f"/kitchen-printers/{pid}/rotate-secret", status=409)
+    t.patch(f"/kitchen-stations/{k['grill']['id']}", {"printer_id": pid})
+
+    relay = k["kds"]
+    assert [p["name"] for p in relay.get("/device-print/printers")] == ["Grill USB"]
+    assert k["term"].client.get(f"{API}/device-print/printers").json() == []  # the POS relays nothing
+    assert k["board"].client.get(f"{API}/device-print/printers").status_code == 403
+    assert relay.client.post(f"{API}/device-print/printers/{pid}/next").status_code == 204
+
+    relay.post(f"/device-print/printers/{pid}/status", {"connected": True, "connection": "USB"}, status=204)
+    printer = t.get(f"/kitchen-printers?location_id={t.location_id}")[0]
+    assert printer["online"] and printer["last_status"] == "Connected (USB)"
+
+    order = fire(k["term"], m, burger(m, "sans oignons, bien cuit"))
+    job = relay.post(f"/device-print/printers/{pid}/next")
+    data = base64.b64decode(job["data_base64"])
+    assert data.startswith(b"\x1b@") and data.endswith(b"\x1dV\x42\x00")  # init ... cut
+    assert f"#{order['order_number']}".encode() in data and b"1 x Burger" in data
+    assert "bien cuit".encode("cp1252") in data
+    assert relay.client.post(f"{API}/device-print/printers/{pid}/next").status_code == 204  # claimed
+    # another terminal cannot see or answer for it
+    assert k["term"].client.post(f"{API}/device-print/jobs/{job['job_id']}/result",
+                                 json={"ok": True}).status_code == 404
+    relay.post(f"/device-print/jobs/{job['job_id']}/result", {"ok": False, "message": "Port closed"}, status=204)
+    retry = relay.post(f"/device-print/printers/{pid}/next")  # failed: offered again
+    assert retry["job_id"] == job["job_id"]
+    relay.post(f"/device-print/jobs/{job['job_id']}/result", {"ok": True}, status=204)
+    jobs = t.get(f"/kitchen-printers/{pid}/jobs")
+    assert jobs[0]["status"] == "done" and jobs[0]["attempts"] == 2 and jobs[0]["result"] == "Sent to printer"
+
+    # Star printers get StarPRNT commands; test pages work too
+    t.patch(f"/kitchen-printers/{pid}", {"command_set": "starprnt", "paper_width_mm": 58})
+    t.post(f"/kitchen-printers/{pid}/test", status=201)
+    data = base64.b64decode(relay.post(f"/device-print/printers/{pid}/next")["data_base64"])
+    assert data.startswith(b"\x1b@\x1b\x1dt\x20") and data.endswith(b"\x1bd\x03") and b"TEST PRINT" in data
+
+    # moving it to another terminal: the POS now relays it, the KDS no longer does
+    t.patch(f"/kitchen-printers/{pid}", {"relay_device_id": device_id(t, "Till 1")})
+    assert relay.get("/device-print/printers") == []
+    assert [p["id"] for p in k["term"].client.get(f"{API}/device-print/printers").json()] == [pid]
+    t.patch(f"/kitchen-printers/{pid}", {"relay_device_id": None}, 400)
+
+
+def test_terminal_printer_relay_is_tenant_isolated(kitchen):
+    t = kitchen["t"]
+    pid = t.post("/kitchen-printers", {"location_id": t.location_id, "name": "USB", "protocol": "terminal",
+                                       "relay_device_id": device_id(t, "Line 1")}, 201)["printer"]["id"]
+    other = Tenant(new_client())
+    other_kds = Screen(other, "kds")
+    assert other_kds.get("/device-print/printers") == []
+    assert other_kds.client.post(f"{API}/device-print/printers/{pid}/next").status_code == 404
+    # nor can another tenant point its printer at this tenant's screen
+    other.post("/kitchen-printers", {"location_id": other.location_id, "name": "USB", "protocol": "terminal",
+                                     "relay_device_id": device_id(t, "Line 1")}, 400)
+
+
+def test_escpos_rendering():
+    doc = [{"text": "GRILL", "size": "large", "align": "center"}, {"text": "-", "size": "normal", "align": "left"},
+           {"text": "Crème brûlée", "size": "normal", "align": "left"}]
+    esc = printing.to_escpos(doc, 80)
+    assert b"\x1ba\x01\x1d!\x11\x1bE\x01GRILL\n" in esc and b"-" * 48 + b"\n" in esc
+    assert "Crème brûlée".encode("cp1252") in esc
+    star = printing.to_starprnt(doc, 58)
+    assert b"\x1b\x1da\x01\x1bi\x01\x01\x1bEGRILL\n" in star and b"-" * 32 + b"\n" in star

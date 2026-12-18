@@ -2,7 +2,9 @@
 
 Decisions (confirmed with the product owner):
 * **Printers:** cloud printers that poll Tablyx over HTTPS: **Star CloudPRNT** and **Epson Server Direct
-  Print**. Nothing has to be opened on the restaurant's network, and no print bridge app is needed.
+  Print**, wired or Wi-Fi. Nothing has to be opened on the restaurant's network, and no print bridge app is needed.
+  **USB and Bluetooth printers** (added on request) print through a POS terminal or kitchen screen running
+  Chrome or Edge: see "Printing through a terminal" below.
 * **Pickup alerts:** in-store only. A customer-facing "Now ready" board and a ready status on the POS.
   SMS and email notifications come with online ordering (Phase 4).
 
@@ -40,13 +42,43 @@ Decisions (confirmed with the product owner):
   never confirmed is offered again after 90 seconds, up to 3 attempts. The printer's XML reports are parsed
   with `defusedxml`.
 
+## Printing through a terminal (USB and Bluetooth)
+A printer of type **USB / Bluetooth** (`protocol: terminal`) is attached to one POS terminal or kitchen screen
+(`relay_device_id`) and set to a printer language (`command_set`: ESC/POS, used by Epson and most other brands,
+or StarPRNT for Star). The server renders the bytes; the terminal's browser only passes them on.
+
+* **Flow.** A job is queued exactly as for cloud printers, and a `print` event goes out on `GET /events`. The
+  terminal claims the job with `POST /device-print/printers/{id}/next`, writes the bytes to the printer and
+  reports `POST /device-print/jobs/{id}/result`. Unconfirmed jobs are re-offered after 90 seconds, up to 3
+  attempts, as for cloud printers. Every 45 seconds the terminal reports whether the printer is connected, so
+  the admin page shows it online or offline. Only the device the printer is attached to can claim its jobs.
+* **On the terminal.** A printer button appears in the POS top bar and the kitchen display header. Staff pick
+  the printer, choose how it is connected and select it in the browser's device list once; the browser remembers
+  the permission and the terminal reconnects on its own after a reload. Printing continues on the POS lock screen.
+* **Connections and browser support** (the browser decides this, not Tablyx):
+
+  | Connection | Chrome / Edge on Windows, macOS, Linux, ChromeOS | Chrome on Android | iPad / iPhone (any browser) | Firefox / Safari desktop |
+  | --- | --- | --- | --- | --- |
+  | USB (WebUSB) | Yes (on Windows the printer must not be claimed by an installed printer driver) | Yes | No | No |
+  | Serial: USB-serial adapters and paired Bluetooth "classic" printers (Web Serial) | Yes | Newer versions only (not tested) | No | No |
+  | Bluetooth Low Energy (Web Bluetooth) | Yes | Yes | No | No |
+
+  iPad and iPhone cannot drive USB or Bluetooth printers from a web page; use a network printer there, or wait
+  for the native app.
+* **Limits.** The terminal must be on with the Tablyx page open; tickets queue until it comes back. Bluetooth LE
+  printers use vendor-specific services: the common ones are built in (`core/print-relay.ts: BLE_SERVICES`), others
+  may need to be added. Text is encoded as Windows-1252 (accented French letters print; characters outside it
+  print as `?`).
+
 ## Verification
-* `pytest`: 86 pass and 2 live Stripe tests are skipped. 18 of them are kitchen tests: routing precedence;
+* `pytest`: 89 pass and 2 live Stripe tests are skipped. 21 of them are kitchen tests: routing precedence;
   the full KDS flow (start, item ready, bump, ready board, names setting, recall, pickup, re-fire); rush
   ordering; voids; device roles; tenant isolation for tickets and printers; station admin rules; Star
   CloudPRNT (poll, fetch, confirm, failure retry, reprint, secret rotation, 58 mm width, old firmware
   without tokens, stale claims); Epson Server Direct Print (GetRequest, SetResponse, and an XML entity bomb
-  that is refused); void slips and test prints; the performance report; and the notification hub.
+  that is refused); void slips and test prints; the performance report; the notification hub; terminal
+  printers (set-up rules, relay claim/print/confirm, failure retry, status reporting, only the attached device
+  may claim, tenant isolation); and the ESC/POS and StarPRNT byte output.
 * The SSE stream was checked against a running server: a kitchen settings change reached a registered
   kitchen display through PostgreSQL NOTIFY.
 * `e2e/smoke.mjs` runs three browsers (POS, kitchen display, pickup board). It checks the Kitchen admin
@@ -55,9 +87,10 @@ Decisions (confirmed with the product owner):
   POS, the pickup, and the Kitchen performance page.
 
 ## Known limits and next steps
-* **No physical printer was tested.** The two protocols follow Star's and Epson's published specifications
-  and are covered by tests, but a run on a real Star mC-Print/TSP100IV and an Epson TM-m30 should be done
-  before go-live. Printers need the API on public **HTTPS** (`POS_PUBLIC_API_URL`).
+* **No physical printer was tested.** The protocols follow Star's and Epson's published specifications
+  and are covered by tests, but a run on a real Star mC-Print/TSP100IV and an Epson TM-m30, and on a USB and a
+  Bluetooth printer through a terminal, should be done before go-live. The browser side of the terminal relay
+  (WebUSB, Web Serial, Web Bluetooth) cannot be exercised by automated tests; only its server side is. Printers need the API on public **HTTPS** (`POS_PUBLIC_API_URL`).
 * Plain text on Star printers has no bold or large type (large lines are upper-cased). Star's markup
   format could be added later.
 * Course firing ("hold mains until starters are done") is not built: everything pending is sent at once.

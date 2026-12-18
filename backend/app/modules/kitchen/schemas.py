@@ -5,7 +5,8 @@ from pydantic import Field, model_validator
 
 from app.core.schemas import Schema, Stamped
 from app.models.enums import (
-    OrderChannel, PrinterProtocol, PrintJobKind, PrintJobStatus, StationKind, TicketItemStatus, TicketStatus,
+    OrderChannel, PrinterCommandSet, PrinterProtocol, PrintJobKind, PrintJobStatus, StationKind, TicketItemStatus,
+    TicketStatus,
 )
 
 HexColor = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
@@ -160,11 +161,18 @@ class PrinterIn(Schema):
     name: str = Field(min_length=1, max_length=80)
     protocol: PrinterProtocol
     paper_width_mm: int = Field(default=80)
+    # Terminal printers: the POS or kitchen screen it is plugged into / paired with, and its language.
+    relay_device_id: uuid.UUID | None = None
+    command_set: PrinterCommandSet = PrinterCommandSet.ESCPOS
 
     @model_validator(mode="after")
-    def _width(self):  # noqa: ANN202
+    def _check(self):  # noqa: ANN202
         if self.paper_width_mm not in (58, 80):
             raise ValueError("paper_width_mm must be 58 or 80")
+        if self.protocol == PrinterProtocol.TERMINAL and self.relay_device_id is None:
+            raise ValueError("relay_device_id is required for a printer attached to a terminal")
+        if self.protocol != PrinterProtocol.TERMINAL and self.relay_device_id is not None:
+            raise ValueError("relay_device_id applies only to printers attached to a terminal")
         return self
 
 
@@ -172,6 +180,8 @@ class PrinterPatch(Schema):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     paper_width_mm: int | None = None
     is_active: bool | None = None
+    relay_device_id: uuid.UUID | None = None
+    command_set: PrinterCommandSet | None = None
 
 
 class PrinterOut(Stamped):
@@ -183,17 +193,46 @@ class PrinterOut(Stamped):
     last_poll_at: datetime | None
     last_status: str | None
     device_mac: str | None
+    relay_device_id: uuid.UUID | None = None
+    command_set: PrinterCommandSet = PrinterCommandSet.ESCPOS
     online: bool = False
     queued_jobs: int = 0
 
 
 class PrinterSetupOut(Schema):
-    """Shown once: what to type into the printer's web configuration page."""
+    """Cloud printers: shown once, what to type into the printer's web configuration page.
+    Terminal printers have no credentials: they are connected on the terminal itself."""
     printer: PrinterOut
-    server_url: str
-    username: str
-    password: str
-    poll_interval_seconds: int
+    server_url: str | None = None
+    username: str | None = None
+    password: str | None = None
+    poll_interval_seconds: int | None = None
+
+
+class RelayPrinterOut(Schema):
+    id: uuid.UUID
+    name: str
+    command_set: PrinterCommandSet
+    paper_width_mm: int
+    is_active: bool
+    queued_jobs: int = 0
+
+
+class RelayJobOut(Schema):
+    job_id: uuid.UUID
+    kind: PrintJobKind
+    data_base64: str  # the printer's own command bytes, ready to write to the USB / Bluetooth connection
+
+
+class RelayStatusIn(Schema):
+    connected: bool
+    connection: str | None = Field(default=None, max_length=40)  # "USB", "Bluetooth", "Serial"
+    message: str | None = Field(default=None, max_length=160)
+
+
+class RelayResultIn(Schema):
+    ok: bool
+    message: str | None = Field(default=None, max_length=160)
 
 
 class PrintJobOut(Stamped):

@@ -5,12 +5,14 @@ import { LiveEvents } from '../core/live-events';
 import { CHANNEL_LABEL, ReadyOrder } from '../core/models';
 import { PosSession } from '../core/pos-session';
 import { PinPad } from '../shared/pin-pad';
+import { PrinterRelayButton } from '../shared/printer-relay';
+import { PrintRelay } from '../core/print-relay';
 import { Toasts } from '../shared/toast';
 import { PosStore } from './pos-store';
 
 @Component({
   selector: 'app-pos-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton],
   template: `
     @if (!session.deviceChecked()) {
       <div class="vh-100 d-flex align-items-center justify-content-center"><span class="spinner-border"></span></div>
@@ -73,6 +75,7 @@ import { PosStore } from './pos-store';
               }
             </div>
           }
+          <app-printer-relay class="me-2" [dark]="true" />
           <span class="text-light small me-2 text-truncate"><i class="bi bi-person-circle me-1"></i>{{ session.me()!.display_name || session.me()!.first_name }}</span>
           <button class="btn btn-outline-light" (click)="lock()" aria-label="Lock"><i class="bi bi-lock"></i><span class="d-none d-md-inline ms-1">Lock</span></button>
         </nav>
@@ -87,6 +90,7 @@ export class PosShell implements OnInit {
   private api = inject(Api).pos;
   private live = inject(LiveEvents);
   private destroyRef = inject(DestroyRef);
+  private printRelay = inject(PrintRelay);
   ready = signal<ReadyOrder[]>([]);
   readyOpen = signal(false);
   channelLabel = CHANNEL_LABEL;
@@ -101,7 +105,10 @@ export class PosShell implements OnInit {
   async ngOnInit() {
     setInterval(() => this.clock.set(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })), 15000);
     try { await this.session.checkDevice(); } catch { this.offline.set(true); this.session.deviceChecked.set(true); }
-    if (this.session.device()?.device.role === 'pos') this.live.on('orders', () => this.loadReady(), this.destroyRef, 30_000);
+    if (this.session.device()?.device.role === 'pos') {
+      this.live.on('orders', () => this.loadReady(), this.destroyRef, 30_000);
+      this.printRelay.start(this.destroyRef);  // USB / Bluetooth printers attached to this terminal
+    }
   }
 
   async loadReady() {

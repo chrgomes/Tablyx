@@ -4,7 +4,9 @@ import { RouterLink } from '@angular/router';
 import { Api, ApiError, toApiError } from '../core/api';
 import { LiveEvents } from '../core/live-events';
 import { CHANNEL_LABEL, KdsConfig, KitchenTicket, TicketItem, minutesSeconds } from '../core/models';
+import { PrinterRelayButton } from '../shared/printer-relay';
 import { Toasts } from '../shared/toast';
+import { PrintRelay } from '../core/print-relay';
 
 type View = 'active' | 'done';
 
@@ -12,7 +14,7 @@ type View = 'active' | 'done';
  *  cookie is its credential, no staff PIN. Updates arrive over Server-Sent Events. */
 @Component({
   selector: 'app-kds',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, PrinterRelayButton],
   template: `
     @if (state() === 'loading') {
       <div class="vh-100 d-flex align-items-center justify-content-center bg-dark"><span class="spinner-border text-light"></span></div>
@@ -53,6 +55,7 @@ type View = 'active' | 'done';
           </div>
           @if (late() > 0) { <span class="badge text-bg-danger fs-6" data-test="late-count"><i class="bi bi-alarm me-1"></i>{{ late() }} late</span> }
           <span class="fs-5 font-monospace ms-1">{{ now() | date: 'HH:mm' }}</span>
+          <app-printer-relay [dark]="true" />
           <button class="btn btn-sm btn-outline-light" (click)="fullscreen()" aria-label="Full screen"><i class="bi bi-arrows-fullscreen"></i></button>
         </header>
 
@@ -137,6 +140,7 @@ type View = 'active' | 'done';
 export class KdsPage implements OnInit, OnDestroy {
   private api = inject(Api).anon;
   private live = inject(LiveEvents);
+  private printRelay = inject(PrintRelay);
   private toasts = inject(Toasts);
   private destroyRef = inject(DestroyRef);
   state = signal<'loading' | 'ready' | 'unregistered' | 'wrong_role' | 'offline'>('loading');
@@ -176,6 +180,7 @@ export class KdsPage implements OnInit, OnDestroy {
       if (this.state() !== 'ready') {
         this.state.set('ready');
         this.live.on('kitchen', () => this.load(), this.destroyRef, 15_000);
+        this.printRelay.start(this.destroyRef);  // USB / Bluetooth printers attached to this screen
         this.cfgTimer = setInterval(() => this.refreshConfig(), 120_000);  // station/threshold changes
       }
     } catch (e) {

@@ -1,12 +1,13 @@
 """Kitchen API: kitchen screens (KDS), the "Now ready" board, POS fulfillment actions,
 admin set-up (stations, routing, printers) and kitchen performance reporting."""
 import asyncio
+import base64
 import secrets
 import uuid
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Cookie, Depends, Query, Request
+from fastapi import APIRouter, Cookie, Depends, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select, text
@@ -16,24 +17,28 @@ from app.core.audit import audit
 from app.core.config import get_settings
 from app.core.db import SessionLocal, get_db
 from app.core.deps import Ctx, Principal, require, require_pos, utcnow
-from app.core.errors import AppError, Conflict, Forbidden
+from app.core.errors import AppError, Conflict, Forbidden, NotFound
 from app.core.permissions import P
 from app.core.security import sha256_hex
 from app.models import (
-    Device, KitchenPrinter, KitchenRoute, KitchenStation, KitchenTicket, Location, MenuCategory,
-    Order, PrintJob, Product,
+    Device, KitchenPrinter, KitchenRoute, KitchenStation, KitchenTicket, Location, MenuCategory, Order, PrintJob,
+    Product,
 )
-from app.models.enums import DeviceRole, FulfillmentStatus, OrderChannel, OrderStatus, PrintJobKind, PrintJobStatus
+from app.models.enums import (
+    DeviceRole, DeviceStatus, FulfillmentStatus, OrderChannel, OrderStatus, PrinterCommandSet, PrinterProtocol,
+    PrintJobKind, PrintJobStatus,
+)
 from app.modules.auth.router import device_from_cookie
 from app.modules.auth.service import now
 from app.modules.common import apply_patch, get_or_404
 from app.modules.kitchen import printing
 from app.modules.kitchen import service as ks
+from app.modules.kitchen.cloudprint import finish, next_job
 from app.modules.kitchen.realtime import TOPICS, hub, notify
 from app.modules.kitchen.schemas import (
     BoardEntry, BoardOut, KdsConfigOut, KitchenSettingsIn, KitchenSettingsOut, PerformanceOut, PerfRow, PrinterIn,
-    PrinterOut, PrinterPatch, PrinterSetupOut, PrintJobOut, PriorityIn, ReadyOrderOut, RouteOut, RoutesIn, StationIn,
-    StationOut, StationPatch, TicketOut,
+    PrinterOut, PrinterPatch, PrinterSetupOut, PrintJobOut, PriorityIn, ReadyOrderOut, RelayJobOut, RelayPrinterOut,
+    RelayResultIn, RelayStatusIn, RouteOut, RoutesIn, StationIn, StationOut, StationPatch, TicketOut,
 )
 from app.modules.orders import service as order_svc
 
@@ -401,7 +406,9 @@ def _printer_out(db: Session, p: KitchenPrinter) -> PrinterOut:
     return out
 
 
-def _setup(db: Session, p: KitchenPrinter, secret: str) -> PrinterSetupOut:
+def _setup(db: Session, p: KitchenPrinter, secret: str | None) -> PrinterSetupOut:
+    if p.protocol == PrinterProtocol.TERMINAL:
+        return PrinterSetupOut(printer=_printer_out(db, p))
     s = get_settings()
     path = "/print/star" if p.protocol.value == "star_cloudprnt" else "/print/epson"
     return PrinterSetupOut(printer=_printer_out(db, p), server_url=f"{s.public_api_base}{path}",
@@ -416,12 +423,23 @@ def list_printers(location_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_M
     return [_printer_out(ctx.db, p) for p in rows]
 
 
+def _check_relay(ctx: Ctx, device_id: uuid.UUID, location_id: uuid.UUID) -> None:
+    d = ctx.db.get(Device, device_id)
+    if (d is None or d.location_id != location_id or d.role not in (DeviceRole.POS, DeviceRole.KDS)
+            or d.status != DeviceStatus.ACTIVE):
+        raise AppError("Choose an active POS terminal or kitchen display at this location", code="invalid_device")
+
+
 @router.post("/kitchen-printers", response_model=PrinterSetupOut, status_code=201)
 def create_printer(body: PrinterIn, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
-    """Add a cloud printer. The returned password is shown only once; rotate it if it is lost."""
+    """Add a printer. Cloud printers get a password, shown only once (rotate it if it is lost).
+    Terminal printers are then connected on the chosen terminal (USB or Bluetooth)."""
     _loc(ctx, body.location_id)
-    secret = secrets.token_urlsafe(24)
-    p = KitchenPrinter(**body.model_dump(), secret_hash=sha256_hex(secret), is_active=True)
+    if body.relay_device_id:
+        _check_relay(ctx, body.relay_device_id, body.location_id)
+    terminal = body.protocol == PrinterProtocol.TERMINAL
+    secret = None if terminal else secrets.token_urlsafe(24)
+    p = KitchenPrinter(**body.model_dump(), secret_hash=sha256_hex(secret or secrets.token_hex(32)), is_active=True)
     ctx.db.add(p)
     ctx.db.flush()
     audit(ctx, "kitchen.printer_created", entity_type="kitchen_printer", entity_id=p.id, location_id=p.location_id,
@@ -443,6 +461,12 @@ def patch_printer(printer_id: uuid.UUID, body: PrinterPatch, ctx: Ctx = Depends(
     data = body.model_dump(exclude_unset=True)
     if data.get("paper_width_mm") not in (None, 58, 80):
         raise AppError("paper_width_mm must be 58 or 80", code="validation_error")
+    if p.protocol != PrinterProtocol.TERMINAL and data.get("relay_device_id"):
+        raise AppError("Only printers attached to a terminal have a terminal", code="validation_error")
+    if "relay_device_id" in data:
+        if data["relay_device_id"] is None:
+            raise AppError("Choose the terminal this printer is attached to", code="validation_error")
+        _check_relay(ctx, data["relay_device_id"], p.location_id)
     changes = apply_patch(p, data)
     if changes:
         audit(ctx, "kitchen.printer_updated", entity_type="kitchen_printer", entity_id=p.id,
@@ -454,6 +478,8 @@ def patch_printer(printer_id: uuid.UUID, body: PrinterPatch, ctx: Ctx = Depends(
 @router.post("/kitchen-printers/{printer_id}/rotate-secret", response_model=PrinterSetupOut)
 def rotate_printer_secret(printer_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE))):
     p = _printer(ctx, printer_id)
+    if p.protocol == PrinterProtocol.TERMINAL:
+        raise Conflict("Printers attached to a terminal have no password", code="no_secret")
     secret = secrets.token_urlsafe(24)
     p.secret_hash = sha256_hex(secret)
     audit(ctx, "kitchen.printer_secret_rotated", entity_type="kitchen_printer", entity_id=p.id,
@@ -480,6 +506,7 @@ def test_printer(printer_id: uuid.UUID, ctx: Ctx = Depends(require(P.KITCHEN_MAN
     loc = ctx.db.get(Location, p.location_id)
     job = PrintJob(printer_id=p.id, kind=PrintJobKind.TEST, document=printing.test_document(p.name, loc.name))
     ctx.db.add(job)
+    ks.printer_job_queued(ctx.db, p)
     ctx.db.commit()
     return job
 
@@ -490,6 +517,73 @@ def printer_jobs(printer_id: uuid.UUID, limit: int = Query(default=20, ge=1, le=
     p = _printer(ctx, printer_id)
     return ctx.db.scalars(select(PrintJob).where(PrintJob.printer_id == p.id)
                           .order_by(PrintJob.created_at.desc()).limit(limit)).all()
+
+
+# ---------- printers attached to a terminal (USB / Bluetooth), relayed by that terminal ----------
+def relay_ctx(request: Request, db: Session = Depends(get_db), pos_device: str | None = Cookie(default=None)) -> Ctx:
+    return _device_ctx(request, db, pos_device, (DeviceRole.POS, DeviceRole.KDS))
+
+
+def _relayed(ctx: Ctx, printer_id: uuid.UUID) -> KitchenPrinter:
+    p = ctx.db.get(KitchenPrinter, printer_id)
+    if p is None or p.protocol != PrinterProtocol.TERMINAL or p.relay_device_id != ctx.principal.device_id:
+        raise NotFound("Printer not found")
+    return p
+
+
+@router.get("/device-print/printers", response_model=list[RelayPrinterOut])
+def relay_printers(ctx: Ctx = Depends(relay_ctx)):
+    """Printers this terminal is responsible for."""
+    rows = ctx.db.scalars(select(KitchenPrinter).where(KitchenPrinter.protocol == PrinterProtocol.TERMINAL,
+                                                       KitchenPrinter.relay_device_id == ctx.principal.device_id)
+                          .order_by(KitchenPrinter.name)).all()
+    out = [RelayPrinterOut(**RelayPrinterOut.model_validate(p).model_dump(exclude={"queued_jobs"}),
+                           queued_jobs=_printer_out(ctx.db, p).queued_jobs) for p in rows]
+    ctx.db.commit()
+    return out
+
+
+@router.post("/device-print/printers/{printer_id}/status", status_code=204)
+def relay_status(printer_id: uuid.UUID, body: RelayStatusIn, ctx: Ctx = Depends(relay_ctx)):
+    """Heartbeat from the terminal: whether it has a live connection to the printer."""
+    p = _relayed(ctx, printer_id)
+    if body.connected:
+        p.last_poll_at = utcnow()
+        p.last_status = f"Connected ({body.connection})" if body.connection else "Connected"
+    else:
+        p.last_status = (body.message or "Not connected on the terminal")[:200]
+    ctx.db.commit()
+
+
+@router.post("/device-print/printers/{printer_id}/next", response_model=RelayJobOut,
+             responses={204: {"description": "No job waiting"}})
+def relay_next(printer_id: uuid.UUID, ctx: Ctx = Depends(relay_ctx)):
+    """Claim the next job, rendered in the printer's command language. 204 when there is none."""
+    p = _relayed(ctx, printer_id)
+    if not p.is_active:
+        raise Conflict("Printer is turned off", code="printer_disabled")
+    p.last_poll_at = utcnow()
+    job = next_job(ctx.db, p, claim=True)
+    if job is None:
+        ctx.db.commit()
+        return Response(status_code=204)
+    render = printing.to_starprnt if p.command_set == PrinterCommandSet.STARPRNT else printing.to_escpos
+    out = RelayJobOut(job_id=job.id, kind=job.kind,
+                      data_base64=base64.b64encode(render(job.document, p.paper_width_mm)).decode())
+    ctx.db.commit()
+    return out
+
+
+@router.post("/device-print/jobs/{job_id}/result", status_code=204)
+def relay_result(job_id: uuid.UUID, body: RelayResultIn, ctx: Ctx = Depends(relay_ctx)):
+    """The terminal reports whether the bytes reached the printer. Failures are retried (3 tries)."""
+    job = ctx.db.get(PrintJob, job_id)
+    if job is None:
+        raise NotFound("Print job not found")
+    _relayed(ctx, job.printer_id)
+    if job.status == PrintJobStatus.PRINTING:
+        finish(job, body.ok, "Sent to printer" if body.ok else (body.message or "Could not reach the printer"))
+    ctx.db.commit()
 
 
 # ---------- reporting ----------
