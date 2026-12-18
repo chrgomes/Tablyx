@@ -7,13 +7,21 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 const [base = 'http://localhost:4200', email = 'owner@example.com', password = 'demo-password-123', shots = ''] = process.argv.slice(2);
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1, hasTouch: true });
+const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: Number(process.env.SHOT_SCALE ?? 1), hasTouch: true });
 const page = await ctx.newPage();
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));
-const snap = async (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
+const snap = async (name) => { if (!shots) return; await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/${name}.png` }); };
 const step = (s) => console.log('•', s);
+// A floor-plan table button, matched on its label element (the button's full text runs label and details together).
+const table = (label, cls = '') => page.locator(`button.tbl${cls}`).filter({ has: page.locator('div.fw-bold', { hasText: new RegExp(`^${label}$`) }) });
+process.on('uncaughtException', async (e) => {
+  console.error('FAILED:', e.message.split('\n')[0]);
+  if (shots) await page.screenshot({ path: `${shots}/failure.png` }).catch(() => undefined);
+  await browser.close();
+  process.exit(1);
+});
 
 step('owner signs in');
 await page.goto(`${base}/admin/login`);
@@ -24,7 +32,7 @@ await page.getByText('Set up King Street').waitFor();
 await snap('01-admin-overview');
 
 for (const [link, marker] of [['Products', 'Ember Burger'], ['Menus', 'All Day'], ['Modifiers', 'Doneness'],
-  ['Floor & tables', 'Dining room'], ['Employees', 'Sophie'], ['Roles', 'Manager'], ['Locations & taxes', 'HST'], ['Audit log', 'tenant.registered']]) {
+  ['Floor & tables', 'Dining room'], ['Employees', 'Sophie'], ['Roles', 'Manager'], ['Locations & taxes', 'HST'], ['Audit log', 'auth.login']]) {
   step(`admin page: ${link}`);
   await page.getByRole('link', { name: link }).click();
   await page.getByText(marker, { exact: false }).first().waitFor();
@@ -51,7 +59,7 @@ await page.getByText('Dining room').waitFor();
 await snap('04-pos-floor');
 
 step('seat table 3 with 2 guests');
-await page.locator('button.tbl', { hasText: /^\s*3\b/ }).first().click();
+await table('3').click();
 await page.getByRole('dialog').getByRole('button', { name: '2', exact: true }).click();
 await page.getByText('Table 3').first().waitFor();
 
@@ -96,7 +104,7 @@ if (!total.includes('36.05')) throw new Error(`unexpected total ${total}`);
 
 step('floor shows the table occupied');
 await page.getByRole('link', { name: /Floor/ }).click();
-await page.locator('button.tbl.btn-primary', { hasText: /^\s*3\b/ }).waitFor();
+await table('3', '.btn-primary').waitFor();
 
 step('lock terminal');
 await page.getByRole('button', { name: /Lock/ }).click();
