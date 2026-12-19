@@ -14,8 +14,10 @@ Phase 7a (the KPI engine, the live Today dashboard, reports with comparisons and
 Phase 7b (kitchen, menu engineering, inventory, front-of-house and labour reports, order accuracy with void reasons
 and remakes, a server's own shift summary) and Phase 7c (KPI targets, alerts that fire once per breach in the app and
 by email, saved views, scheduled report emails and the daily summary, the locations comparison, marketing spend and
-customer acquisition cost).
-See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase7c-checklist.md`).
+customer acquisition cost) and Phase 7d (sales, staffing and inventory demand forecasts back-tested against a simple
+baseline, business insights and day-close anomalies that explain their data and change nothing, and customer
+analytics).
+See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase7d-checklist.md`).
 
 | Doc | Contents |
 | --- | --- |
@@ -31,6 +33,7 @@ See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase7c-checklis
 | [docs/phase7a-checklist.md](docs/phase7a-checklist.md) | Phase 7a KPI dashboard: business days, KPI definitions, Today, reports, exports, access |
 | [docs/phase7b-checklist.md](docs/phase7b-checklist.md) | Phase 7b operations analytics: order accuracy, remakes, kitchen, menu engineering, inventory, front of house, labour, my shift |
 | [docs/phase7c-checklist.md](docs/phase7c-checklist.md) | Phase 7c targets, alerts, saved views, scheduled reports, daily summary, locations comparison, marketing spend |
+| [docs/phase7d-checklist.md](docs/phase7d-checklist.md) | Phase 7d forecasts, insights, customer analytics, and the 15 acceptance criteria of the KPI dashboard addendum |
 
 ## Repository layout
 

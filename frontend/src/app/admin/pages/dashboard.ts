@@ -65,8 +65,9 @@ const REFRESH_MS = 30_000;
                 @for (a of d.attention; track $index) {
                   <li class="list-group-item d-flex gap-2 small">
                     <i class="bi" [class]="a.severity === 'critical' ? 'bi-exclamation-octagon-fill text-danger' : a.severity === 'warning' ? 'bi-exclamation-triangle-fill text-warning' : 'bi-info-circle text-primary'"></i>
-                    <span class="me-auto">{{ a.text }}</span>
+                    <span class="me-auto">{{ a.text }}@if (a.detail) { <span class="d-block text-secondary">{{ a.detail }}</span> }</span>
                     @if (a.alert_id) { <button class="btn btn-link btn-sm p-0 text-nowrap" (click)="acknowledge(a.alert_id)" data-ack>Acknowledge</button> }
+                    @else if (a.insight_id) { <button class="btn btn-link btn-sm p-0 text-nowrap" (click)="acknowledgeInsight(a.insight_id)" data-ack-insight>Acknowledge</button> }
                     @else { <a [routerLink]="a.link" class="text-nowrap">Open</a> }
                   </li>
                 }
@@ -220,6 +221,13 @@ export class DashboardPage implements OnDestroy {
     try {
       await this.api.post(`/analytics/alerts/${id}/acknowledge`);
       this.data.update((d) => d ? { ...d, attention: d.attention.filter((a) => a.alert_id !== id) } : d);
+    } catch (e) { this.toasts.error(e); }
+  }
+
+  async acknowledgeInsight(id: string) {
+    try {
+      await this.api.post(`/analytics/insights/${id}/acknowledge`);
+      this.data.update((d) => d ? { ...d, attention: d.attention.filter((a) => a.insight_id !== id) } : d);
     } catch (e) { this.toasts.error(e); }
   }
 

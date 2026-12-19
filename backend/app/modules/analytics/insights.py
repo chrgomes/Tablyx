@@ -70,7 +70,7 @@ MIN_BASELINE = 7
 MIN_SAME_WEEKDAY = 4
 REPORT = "/admin/reports?tab="
 DRILL = {"net_sales": REPORT + "sales", "food_cost_percent": REPORT + "financial",
-         "labour_cost_percent": REPORT + "labour", "void_percent": REPORT + "front_of_house",
+         "labour_cost_percent": REPORT + "labour", "void_percent": REPORT + "foh",
          "discount_percent": REPORT + "sales", "refund_percent": REPORT + "sales",
          "average_ticket_minutes": REPORT + "kitchen", "order_accuracy": REPORT + "kitchen",
          "waste": REPORT + "inventory"}

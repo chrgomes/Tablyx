@@ -138,7 +138,7 @@ class Backtest:
     def beats_naive(self) -> bool | None:
         if self.error is None or self.naive_error is None:
             return None
-        return self.error <= self.naive_error
+        return self.error < self.naive_error
 
     def range(self) -> tuple[float, float, bool]:
         """(low factor, high factor, rough?)"""
@@ -290,8 +290,8 @@ def sales(ctx: Ctx, location_id: uuid.UUID, days: int = HORIZON) -> dict:
                 col("day", "Business day", "date"), col("weekday", "Weekday"),
                 col("forecast_cents", "Forecast", "cents"), col("low_cents", "Low", "cents"),
                 col("high_cents", "High", "cents"), col("same_day_last_week_cents", "Same day last week", "cents"),
-                col("basis", "Based on")], rows, f"{METHOD}. Net sales, as on the KPI dashboard. Estimates, "
-                                                  "not results.")]}
+                col("basis", "Based on")], rows, f"{METHOD}. Net sales, as on the KPI dashboard. Holidays and "
+                                                  "local events are not known to the forecast. Estimates, not results.")]}
 
 
 def _pct(v: float | None) -> float | None:
@@ -385,7 +385,7 @@ def staffing(ctx: Ctx, location_id: uuid.UUID, day: date | None = None) -> dict:
                      "forecast_cents": _c(x.value), "suggested_hours": round(need, 1) if need is not None else None,
                      "scheduled_hours": round(sched, 1),
                      "difference_hours": round(sched - need, 1) if need is not None else None,
-                     "advice": _staff_advice(x.open, need, sched)})
+                     "advice": _staff_advice(x.open, need, sched, x.value is not None)})
     pick = day if day and today <= day < today + timedelta(days=7) else today
     hourly = []
     fx = next(x for x in fc if x.day == pick)
@@ -423,11 +423,13 @@ def staffing(ctx: Ctx, location_id: uuid.UUID, day: date | None = None) -> dict:
                     col("scheduled_staff", "Scheduled staff", "count")], hourly)]}
 
 
-def _staff_advice(open_: bool, need: float | None, sched: float) -> str:
+def _staff_advice(open_: bool, need: float | None, sched: float, forecast: bool = True) -> str:
     if not open_:
         return "Closed"
-    if need is None:
+    if not forecast:
         return "No forecast yet"
+    if need is None:
+        return "Set a sales-per-labour-hour target under Analytics settings"
     if sched == 0:
         return "Nothing scheduled yet"
     diff = sched - need
