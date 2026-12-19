@@ -7,7 +7,7 @@ from pydantic import Field, model_validator
 from app.core.schemas import Pin, Schema
 from app.models.enums import (
     DiscountType, FulfillmentStatus, FulfillmentType, OnlineState, OrderChannel, OrderItemStatus, OrderStatus,
-    PaymentStatus,
+    PaymentStatus, VoidCode,
 )
 
 
@@ -62,6 +62,13 @@ class ItemPatch(Schema):
 
 class VoidIn(Schema):
     reason: str = Field(min_length=2, max_length=200)
+    code: VoidCode | None = None  # Phase 7b: why, for order accuracy (the POS asks for it on sent items)
+    approval: Approval | None = None
+
+
+class RemakeIn(Schema):
+    code: VoidCode
+    note: str | None = Field(default=None, max_length=200)
     approval: Approval | None = None
 
 
@@ -116,6 +123,7 @@ class ItemOut(Schema):
     sent_at: datetime | None
     voided_at: datetime | None
     void_reason: str | None
+    void_code: VoidCode | None = None
     created_at: datetime
     modifiers: list[ItemModifierOut]
 

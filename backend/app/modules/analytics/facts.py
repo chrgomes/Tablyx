@@ -13,6 +13,8 @@ Rules (documented in docs/phase7a-checklist.md):
 * An item's net sales spreads its order's discount over its lines in proportion to their totals.
 * Labour = time entries that clocked in during the window × the employee's hourly rate.
 * Cost of goods (actual) = recipe usage + waste − count gains − manual additions, from the stock ledger.
+* Order accuracy (7b): closed orders with no error — no item voided for an error reason (wrong item entered, made
+  incorrectly, quality, long wait) and no remake — over closed orders.
 """
 import uuid
 from collections import defaultdict
@@ -26,6 +28,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     CategoryProduct,
     Employee,
+    ItemRemake,
     KitchenSettings,
     KitchenTicket,
     Location,
@@ -42,6 +45,7 @@ from app.models import (
     TimeEntry,
 )
 from app.models.enums import (
+    ERROR_CODES,
     MovementKind,
     OrderChannel,
     OrderItemStatus,
@@ -145,6 +149,14 @@ class Facts:
     ticket_seconds: float = 0.0
     tickets_late: int = 0
     # context
+    # accuracy (7b)
+    items_sold: int = 0  # quantity on closed orders, not voided
+    orders_with_errors: int = 0  # closed orders with an error void or a remake
+    remakes: int = 0  # remake events in the period
+    remade_quantity: int = 0
+    sent_voids: int = 0  # items voided after they were sent
+    sent_voids_coded: int = 0  # ... with a reason code
+
     business_days: int = 0  # open days in the period (up to now)
     filtered: bool = False
 
@@ -352,6 +364,30 @@ def _kitchen(db: Session, w: Window, f: Filters, out: Facts) -> None:
     out.tickets_late += late
 
 
+def _accuracy(db: Session, w: Window, f: Filters, out: Facts) -> None:
+    closed = _order_filters(select(Order.id).where(
+        Order.status == OrderStatus.CLOSED, Order.closed_at >= w.start, Order.closed_at < w.end), w, f)
+    out.items_sold += int(db.scalar(select(func.coalesce(func.sum(OrderItem.quantity), 0)).where(
+        OrderItem.order_id.in_(closed), OrderItem.status != OrderItemStatus.VOIDED)) or 0)
+    error_void = select(OrderItem.order_id).where(OrderItem.void_code.in_(list(ERROR_CODES)))
+    remade = select(ItemRemake.order_id)
+    out.orders_with_errors += db.scalar(select(func.count()).select_from(Order).where(
+        Order.id.in_(closed), (Order.id.in_(error_void)) | (Order.id.in_(remade)))) or 0
+    rq = _order_filters(select(func.count(), func.coalesce(func.sum(ItemRemake.quantity), 0)).join(
+        Order, Order.id == ItemRemake.order_id).where(
+        ItemRemake.created_at >= w.start, ItemRemake.created_at < w.end), w, f)
+    n, qty = db.execute(rq).one()
+    out.remakes += n
+    out.remade_quantity += int(qty)
+    vq = _order_filters(select(func.count(), func.count(OrderItem.void_code)).join(
+        Order, Order.id == OrderItem.order_id).where(
+        OrderItem.status == OrderItemStatus.VOIDED, OrderItem.sent_at.is_not(None),
+        OrderItem.voided_at >= w.start, OrderItem.voided_at < w.end), w, f)
+    a, b = db.execute(vq).one()
+    out.sent_voids += a
+    out.sent_voids_coded += b
+
+
 def collect(db: Session, windows: list[Window], f: Filters = Filters(), *, catalog: Catalog | None = None,
             business_days: int = 0) -> Facts:
     cat = catalog or Catalog.load(db)
@@ -364,6 +400,7 @@ def collect(db: Session, windows: list[Window], f: Filters = Filters(), *, catal
         _voids(db, w, f, out)
         _payments(db, w, f, out)
         _kitchen(db, w, f, out)
+        _accuracy(db, w, f, out)
         _labour(db, w, f, out)
         if not f.any:  # the stock ledger is not split by channel or server
             _stock(db, w, cat, out)

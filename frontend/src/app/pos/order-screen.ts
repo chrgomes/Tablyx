@@ -6,6 +6,7 @@ import { LiveEvents } from '../core/live-events';
 import { PosSession } from '../core/pos-session';
 import { KitchenTicket, Order, OrderChannel, fulfillmentBadge, OrderItem, Payment, PaymentResult, PosProduct, TableStatus, paymentLabel } from '../core/models';
 import { PosCustomer, customerName } from '../core/phase6';
+import { VOID_CODES } from '../core/analytics';
 import { Modal } from '../shared/modal';
 import { MoneyPipe } from '../shared/money';
 import { Toasts } from '../shared/toast';
@@ -14,7 +15,13 @@ import { CheckoutDialog } from './checkout-dialog';
 import { ItemChoice, ProductDialog } from './product-dialog';
 import { OrderAction, PosStore, isApprovalError } from './pos-store';
 
-const VOID_REASONS = ['Customer changed mind', 'Entered in error', 'Quality issue', 'Spilled / dropped', 'Walked out'];
+/** Void reasons with their codes (7b: error codes count against order accuracy). */
+const VOID_REASONS: { label: string; code: string }[] = [
+  { label: 'Customer changed mind', code: 'customer_changed_mind' }, { label: 'Entered in error', code: 'wrong_item_entered' },
+  { label: 'Made incorrectly', code: 'made_incorrectly' }, { label: 'Quality issue', code: 'quality' },
+  { label: 'Took too long', code: 'long_wait' }, { label: 'Out of stock', code: 'out_of_stock' },
+  { label: 'Spilled / dropped', code: 'other' }, { label: 'Walked out', code: 'other' },
+];
 
 @Component({
   selector: 'app-order-screen',
@@ -57,11 +64,12 @@ export class OrderScreen {
   refund = { payment: null as Payment | null, amount: 0, reason: '' };
   refundReasons = ['Customer complaint', 'Charged in error', 'Item not served', 'Duplicate payment'];
   voidReasons = VOID_REASONS;
+  remakeReasons = VOID_CODES.filter((c) => c.remake);
   clientOrderId = this.store.newClientOrderId();
 
   // dialog models
   discount = { type: 'percent' as 'percent' | 'amount', value: 10, reason: '' };
-  voidReason = '';
+  voidReason: { label: string; code: string } | null = null;
   details = { customer_name: '', guest_count: null as number | null, notes: '' };
   staff = signal<{ id: string; name: string }[]>([]);
   freeTables = signal<TableStatus[]>([]);
@@ -259,11 +267,21 @@ export class OrderScreen {
     try { this.order.set(await this.api.patch<Order>(`/orders/${o.id}/items/${item.id}`, { notes: notes.trim() || null })); this.selectedItem.set(null); }
     catch (e) { this.toasts.error(e); }
   }
-  voidItem(item: OrderItem, reason: string) {
-    const o = this.order(); if (!o || !reason) return;
+  voidItem(item: OrderItem, r: { label: string; code: string }) {
+    const o = this.order(); if (!o) return;
     this.selectedItem.set(null);
     this.run(`Void ${item.quantity}× ${item.name}`, (pin) =>
-      this.api.post<Order>(`/orders/${o.id}/items/${item.id}/void`, { reason, approval: pin ? { pin } : null }));
+      this.api.post<Order>(`/orders/${o.id}/items/${item.id}/void`, { reason: r.label, code: r.code, approval: pin ? { pin } : null }));
+  }
+  /** Make a sent item again: a rush ticket to the kitchen, the extra portion recorded as waste, the bill unchanged. */
+  remakeItem(item: OrderItem, code: string) {
+    const o = this.order(); if (!o) return;
+    this.selectedItem.set(null);
+    this.run(`Remake ${item.quantity}× ${item.name}`, async (pin) => {
+      const res = await this.api.post<Order>(`/orders/${o.id}/items/${item.id}/remake`, { code, approval: pin ? { pin } : null });
+      this.toasts.success(`${item.name} sent to the kitchen again as a rush`);
+      return res;
+    });
   }
 
   // ---------- order actions ----------
@@ -295,7 +313,7 @@ export class OrderScreen {
     const o = this.order();
     if (d === 'details') this.details = { customer_name: o?.customer_name ?? this.details.customer_name, guest_count: o?.guest_count ?? this.details.guest_count, notes: o?.notes ?? '' };
     if (d === 'discount') this.discount = { type: 'percent', value: 10, reason: '' };
-    if (d === 'void') this.voidReason = '';
+    if (d === 'void') this.voidReason = null;
     if (d === 'transfer') {
       this.api.get<{ id: string; name: string }[]>('/pos/staff').then((s) => this.staff.set(s)).catch((e) => this.toasts.error(e));
       this.api.get<TableStatus[]>('/pos/tables').then((t) => this.freeTables.set(t.filter((x) => x.status === 'available'))).catch(() => undefined);
@@ -336,10 +354,10 @@ export class OrderScreen {
     });
   }
   voidOrder() {
-    const o = this.order(); if (!o || !this.voidReason) return;
+    const o = this.order(); const r = this.voidReason; if (!o || !r) return;
     this.dialog.set(null);
     this.run(`Void order #${o.order_number}`, async (pin) => {
-      const res = await this.api.post<Order>(`/orders/${o.id}/void`, { reason: this.voidReason, approval: pin ? { pin } : null });
+      const res = await this.api.post<Order>(`/orders/${o.id}/void`, { reason: r.label, code: r.code, approval: pin ? { pin } : null });
       this.toasts.success(`Order #${o.order_number} voided`);
       setTimeout(() => this.done());
       return res;

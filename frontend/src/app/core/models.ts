@@ -43,7 +43,7 @@ export interface RoleTemplate { name: string; description: string; permissions: 
 export interface Employee {
   id: Uuid; first_name: string; last_name: string; display_name: string | null; email: string | null; phone: string | null;
   role_id: Uuid; location_ids: Uuid[]; is_active: boolean; has_pin: boolean; has_password: boolean; last_login_at: string | null;
-  hourly_rate_cents: number | null;
+  hourly_rate_cents: number | null; hired_on?: string | null; ended_on?: string | null;
 }
 
 export type DeviceRole = 'pos' | 'kds' | 'expo' | 'takeout' | 'display';
@@ -101,7 +101,7 @@ export type ItemStatus = 'pending' | 'sent' | 'voided';
 export interface OrderItem {
   id: Uuid; product_id: Uuid | null; variant_id: Uuid | null; name: string; variant_name: string | null; unit_price_cents: number;
   modifiers_cents: number; quantity: number; line_total_cents: number; notes: string | null; seat: number | null; course: number | null;
-  status: ItemStatus; sent_at: string | null; voided_at: string | null; void_reason: string | null; created_at: string;
+  status: ItemStatus; sent_at: string | null; voided_at: string | null; void_reason: string | null; void_code?: string | null; created_at: string;
   modifiers: { id: Uuid; modifier_id: Uuid | null; group_name: string; name: string; price_delta_cents: number }[];
 }
 export type FulfillmentStatus = 'none' | 'in_kitchen' | 'ready' | 'picked_up';

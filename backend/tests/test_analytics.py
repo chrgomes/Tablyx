@@ -184,7 +184,9 @@ def test_formulas_match_the_orders(shop):
     assert c["guests"]["value"] == 2 and "2 of 3 orders have no guest count" in c["guests"]["note"]
     assert c["average_transaction"]["value"] == round(net / 3)
     assert c["average_per_guest"]["value"] == 250  # 500 / 2: orders without a count are left out
-    assert c["order_accuracy"]["tracked"] is False and c["order_accuracy"]["value"] is None
+    # 7b: tracked; the spilled beer was voided without a reason code, so it is not counted as an error but noted
+    assert c["order_accuracy"]["tracked"] is True and c["order_accuracy"]["value"] == 100.0
+    assert c["order_accuracy"]["note"] == "1 voided item has no reason code"
     # no time-clock hours: labour and prime cost are unknown, not 0%
     assert c["labour_cost_percent"]["value"] is None and c["prime_cost_percent"]["value"] is None
     assert c["labour_cost_percent"]["note"] == "No time-clock hours in this period"

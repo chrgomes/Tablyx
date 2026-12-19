@@ -175,9 +175,14 @@
       <div class="input-group"><input id="inote" #note class="form-control form-control-lg" [value]="i.notes ?? ''" maxlength="300">
         <button class="btn btn-primary" (click)="saveItemNote(i, note.value)">Save</button></div>
     } @else {
-      <p class="text-secondary">This item was sent to the kitchen. Voiding it needs a reason and may need manager approval.</p>
-      <div class="d-grid gap-2">
-        @for (r of voidReasons; track r) { <button class="btn btn-outline-danger" (click)="voidItem(i, r)">{{ r }}</button> }
+      <p class="text-secondary">This item was sent to the kitchen. Voiding or remaking it needs a reason and may need manager approval.</p>
+      <h6>Void (take it off the bill)</h6>
+      <div class="d-grid gap-2 mb-3" style="grid-template-columns: 1fr 1fr">
+        @for (r of voidReasons; track $index) { <button class="btn btn-outline-danger" (click)="voidItem(i, r)" [attr.data-void]="r.code">{{ r.label }}</button> }
+      </div>
+      <h6>Remake (make it again, the bill stays the same)</h6>
+      <div class="d-grid gap-2" style="grid-template-columns: 1fr 1fr">
+        @for (r of remakeReasons; track r.value) { <button class="btn btn-outline-warning" (click)="remakeItem(i, r.value)" [attr.data-remake]="r.value"><i class="bi bi-arrow-repeat me-1"></i>{{ r.label }}</button> }
       </div>
     }
     <div footer><button class="btn btn-secondary" (click)="selectedItem.set(null)">Close</button></div>
@@ -259,8 +264,8 @@
   @case ('void') {
     <app-modal title="Void entire order" (closed)="dialog.set(null)">
       <p>All items will be voided and the order cancelled. Choose a reason:</p>
-      <div class="d-grid gap-2">@for (r of voidReasons; track r) {
-        <button class="btn" [class]="voidReason === r ? 'btn-danger' : 'btn-outline-danger'" (click)="voidReason = r">{{ r }}</button> }</div>
+      <div class="d-grid gap-2">@for (r of voidReasons; track $index) {
+        <button class="btn" [class]="voidReason === r ? 'btn-danger' : 'btn-outline-danger'" (click)="voidReason = r">{{ r.label }}</button> }</div>
       <div footer><button class="btn btn-secondary" (click)="dialog.set(null)">Cancel</button>
         <button class="btn btn-danger" [disabled]="!voidReason" (click)="voidOrder()">Void order</button></div>
     </app-modal>

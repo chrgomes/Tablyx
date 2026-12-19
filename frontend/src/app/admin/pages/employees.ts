@@ -10,7 +10,7 @@ import { AdminContext } from '../admin-context';
 
 interface EmpForm {
   id?: string; first_name: string; last_name: string; display_name: string; email: string; phone: string;
-  password: string; pin: string; role_id: string; location_ids: string[]; is_active: boolean; has_pin?: boolean; rate: number | null;
+  password: string; pin: string; role_id: string; location_ids: string[]; is_active: boolean; has_pin?: boolean; rate: number | null; hired_on: string; ended_on: string;
 }
 
 @Component({
@@ -51,6 +51,11 @@ interface EmpForm {
             <select id="ef4" class="form-select" name="role" [(ngModel)]="form.role_id" (ngModelChange)="roleId.set($event)" required>
               @for (r of ctx.roles(); track r.id) { <option [value]="r.id">{{ r.name }}</option> }</select></div>
           <div class="col-md-6"><label class="form-label" for="ef5">Phone</label><input id="ef5" class="form-control" name="ph" [(ngModel)]="form.phone"></div>
+          <div class="col-md-3"><label class="form-label" for="efh">Start date</label>
+            <input id="efh" class="form-control" type="date" name="hired" [(ngModel)]="form.hired_on"></div>
+          <div class="col-md-3"><label class="form-label" for="efe">End date</label>
+            <input id="efe" class="form-control" type="date" name="ended" [(ngModel)]="form.ended_on" [min]="form.hired_on">
+            <div class="form-text">Set when deactivated; used for staff turnover.</div></div>
           @if (canPay) {
             <div class="col-md-6"><label class="form-label" for="efr">Hourly rate ($)</label>
               <input id="efr" class="form-control" type="number" min="0" step="0.01" name="rate" [(ngModel)]="form.rate">
@@ -113,9 +118,11 @@ export class EmployeesPage implements OnInit {
     this.form = e
       ? { id: e.id, first_name: e.first_name, last_name: e.last_name, display_name: e.display_name ?? '', email: e.email ?? '',
           phone: e.phone ?? '', password: '', pin: '', role_id: e.role_id, location_ids: [...e.location_ids], is_active: e.is_active, has_pin: e.has_pin,
-          rate: e.hourly_rate_cents === null || e.hourly_rate_cents === undefined ? null : e.hourly_rate_cents / 100 }
+          rate: e.hourly_rate_cents === null || e.hourly_rate_cents === undefined ? null : e.hourly_rate_cents / 100,
+          hired_on: e.hired_on ?? '', ended_on: e.ended_on ?? '' }
       : { first_name: '', last_name: '', display_name: '', email: '', phone: '', password: '', pin: '', role_id: serverRole,
-          location_ids: this.ctx.location() ? [this.ctx.location()!.id] : [], is_active: true, rate: null };
+          location_ids: this.ctx.location() ? [this.ctx.location()!.id] : [], is_active: true, rate: null,
+          hired_on: new Date().toLocaleDateString('en-CA'), ended_on: '' };
     this.roleId.set(this.form.role_id);
   }
 
@@ -132,6 +139,7 @@ export class EmployeesPage implements OnInit {
     const nul = (v: string) => (v.trim() === '' ? null : v.trim());
     const body: Record<string, unknown> = {
       first_name: f.first_name, last_name: f.last_name, display_name: nul(f.display_name), email: nul(f.email), phone: nul(f.phone),
+      hired_on: f.hired_on || null, ended_on: f.is_active ? null : (f.ended_on || null),
       role_id: f.role_id, location_ids: this.selectedRole()?.all_locations ? [] : f.location_ids,
     };
     if (f.password) body['password'] = f.password;

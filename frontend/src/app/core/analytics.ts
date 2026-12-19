@@ -1,4 +1,4 @@
-/** Types for Phase 7a analytics: KPI cards, the Today dashboard and the reports (mirror of backend/app/modules/analytics). */
+/** Types for Phase 7 analytics (7a and 7b): KPI cards, the Today dashboard and the reports (mirror of backend/app/modules/analytics). */
 type Uuid = string;
 
 export type KpiUnit = 'cents' | 'count' | 'percent' | 'minutes' | 'hours';
@@ -40,6 +40,43 @@ export interface SalesReport extends ReportMeta {
 }
 export interface FinancialReport extends ReportMeta {
   totals: KpiCard[]; notes: string[]; labour_by_department?: { department: string; label: string; hours: number; cost_cents: number }[];
+}
+
+/** Operations reports (7b): kitchen, menu engineering, inventory, front of house, labour. Tables describe their columns. */
+export type CellUnit = KpiUnit | 'text' | 'date';
+export interface Figure { key: string; label: string; value: number | null; unit: CellUnit; note: string | null; }
+export interface ReportTable {
+  key: string; title: string; columns: { key: string; label: string; unit: CellUnit }[];
+  rows: Record<string, string | number | null>[]; note: string | null;
+}
+export interface OpsReport extends ReportMeta { totals: KpiCard[]; summary: Figure[]; tables: ReportTable[]; }
+
+/** The signed-in employee's own shift (POS). */
+export interface MyShift {
+  business_day: string; location: string; generated_at: string; checks: number; net_sales_cents: number; guests: number;
+  average_check_cents: number | null; tips_cents: number; items_sold: number; discounts_cents: number; voided_items: number;
+  remakes: number; hours: number; on_clock: boolean; open_checks: number; open_balance_cents: number;
+  top_items: { name: string; quantity: number }[];
+}
+
+/** Reason codes for voids and remakes (the backend's VoidCode). Error codes count against order accuracy. */
+export const VOID_CODES: { value: string; label: string; error: boolean; remake: boolean }[] = [
+  { value: 'customer_changed_mind', label: 'Customer changed their mind', error: false, remake: false },
+  { value: 'wrong_item_entered', label: 'Wrong item entered', error: true, remake: true },
+  { value: 'made_incorrectly', label: 'Made incorrectly', error: true, remake: true },
+  { value: 'quality', label: 'Quality', error: true, remake: true },
+  { value: 'long_wait', label: 'Long wait', error: true, remake: true },
+  { value: 'out_of_stock', label: 'Out of stock', error: false, remake: false },
+  { value: 'other', label: 'Other', error: false, remake: true },
+];
+
+/** A table cell as text, in its unit. */
+export function cellText(v: string | number | null | undefined, unit: CellUnit): string {
+  if (unit === 'text') return v === null || v === undefined ? '' : String(v);
+  if (unit === 'date') return v ? String(v) : '—';
+  if (unit === 'hours' && typeof v === 'number') return `${v.toFixed(2)} h`;
+  if (unit === 'count' && typeof v === 'number' && !Number.isInteger(v)) return v.toLocaleString('en-CA', { maximumFractionDigits: 2 });
+  return kpiText(v as number | null, unit);
 }
 
 export interface Attention { kind: string; severity: 'critical' | 'warning' | 'info'; text: string; link: string; }

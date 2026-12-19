@@ -3,21 +3,30 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { ChartConfiguration } from 'chart.js';
-import { CHANNELS, COMPARES, Dashboard, FinancialReport, KpiCard, PERIODS, SalesReport, kpiText } from '../../core/analytics';
+import { CHANNELS, COMPARES, Dashboard, FinancialReport, KpiCard, OpsReport, PERIODS, SalesReport, kpiText } from '../../core/analytics';
 import { Api, openBlob, saveBlob } from '../../core/api';
 import { AdminSession } from '../../core/admin-session';
-import { ChartView, KpiCardView, PALETTE, SERIES, moneyTick } from '../../shared/kpi';
+import { ChartView, KpiCardView, PALETTE, QUADRANT_COLOURS, ReportTablesView, SERIES, moneyTick } from '../../shared/kpi';
 import { MoneyPipe } from '../../shared/money';
 import { Toasts } from '../../shared/toast';
 import { AdminContext } from '../admin-context';
 
-type Tab = 'overview' | 'sales' | 'financial';
+type Tab = 'overview' | 'sales' | 'financial' | Ops;
+type Ops = 'kitchen' | 'menu' | 'inventory' | 'foh' | 'labour';
+const OPS: Record<Ops, { path: string; report: string; label: string; perm: string }> = {
+  kitchen: { path: '/analytics/kitchen', report: 'kitchen', label: 'Kitchen', perm: 'analytics.view' },
+  menu: { path: '/analytics/menu', report: 'menu', label: 'Menu engineering', perm: 'analytics.financial' },
+  inventory: { path: '/analytics/inventory', report: 'inventory', label: 'Inventory', perm: 'analytics.financial' },
+  foh: { path: '/analytics/front-of-house', report: 'front_of_house', label: 'Front of house', perm: 'analytics.view' },
+  labour: { path: '/analytics/labour', report: 'labour', label: 'Labour', perm: 'analytics.labour' },
+};
 
 /** Reports (Phase 7a): KPI cards with comparisons, sales trends, channel/category/item breakdowns and the financial
- * summary, for one location or several combined, with CSV, Excel and PDF exports of exactly what is on screen. */
+ * summary, for one location or several combined, with CSV, Excel and PDF exports of exactly what is on screen.
+ * Phase 7b adds the operations reports: kitchen, menu engineering, inventory, front of house and labour. */
 @Component({
   selector: 'app-reports',
-  imports: [FormsModule, DatePipe, DecimalPipe, MoneyPipe, KpiCardView, ChartView],
+  imports: [FormsModule, DatePipe, DecimalPipe, MoneyPipe, KpiCardView, ChartView, ReportTablesView],
   template: `
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <h1 class="h3 mb-0 me-auto">Reports</h1>
@@ -81,6 +90,9 @@ type Tab = 'overview' | 'sales' | 'financial';
       <li class="nav-item"><button class="nav-link" [class.active]="tab() === 'overview'" (click)="set('tab', 'overview')">Overview</button></li>
       <li class="nav-item"><button class="nav-link" [class.active]="tab() === 'sales'" (click)="set('tab', 'sales')">Sales</button></li>
       @if (canFinancial) { <li class="nav-item"><button class="nav-link" [class.active]="tab() === 'financial'" (click)="set('tab', 'financial')">Financial</button></li> }
+      @for (o of opsTabs; track o.key) {
+        <li class="nav-item"><button class="nav-link" [class.active]="tab() === o.key" (click)="set('tab', o.key)" [attr.data-tab]="o.key">{{ o.label }}</button></li>
+      }
     </ul>
 
     @if (error()) { <div class="alert alert-warning">{{ error() }}</div> }
@@ -206,6 +218,18 @@ type Tab = 'overview' | 'sales' | 'financial';
           }
         }
       }
+      @default {
+        @if (ops(); as o) {
+          <div class="row g-2 mb-3">
+            @for (c of o.totals; track c.key) { <div class="col-6 col-md-4 col-xl-3 col-xxl-2"><app-kpi-card [card]="c" /></div> }
+          </div>
+          @if (opsChart(); as ch) {
+            <div class="card mb-3"><div class="card-header py-2"><strong>{{ ch.title }}</strong></div>
+              <div class="card-body"><app-chart [config]="ch.config" [height]="ch.height" [label]="ch.title" /></div></div>
+          }
+          <app-report-tables [summary]="o.summary" [tables]="o.tables" />
+        }
+      }
     }`,
 })
 export class ReportsPage {
@@ -221,6 +245,7 @@ export class ReportsPage {
   canCompare = this.session.has('analytics.compare');
   canFinancial = this.session.has('analytics.financial');
   canExport = this.session.has('analytics.export');
+  opsTabs = (Object.keys(OPS) as Ops[]).filter((k) => this.session.has(OPS[k].perm)).map((k) => ({ key: k, label: OPS[k].label }));
 
   // filters live in the URL so a report can be bookmarked or shared with a colleague
   private qp = signal(this.route.snapshot.queryParamMap);
@@ -234,15 +259,22 @@ export class ReportsPage {
   channels = computed(() => this.qp().getAll('channel'));
   tab = computed<Tab>(() => {
     const t = (this.qp().get('tab') ?? 'overview') as Tab;
-    return t === 'financial' && !this.canFinancial ? 'overview' : t;
+    if (t === 'financial' && !this.canFinancial) return 'overview';
+    if (t in OPS && !this.opsTabs.some((o) => o.key === t)) return 'overview';
+    return t;
   });
 
   dash = signal<Dashboard | null>(null);
   sales = signal<SalesReport | null>(null);
   fin = signal<FinancialReport | null>(null);
+  opsData = signal<Partial<Record<Ops, OpsReport>>>({});
+  ops = computed(() => this.opsData()[this.tab() as Ops] ?? null);
   busy = signal(false);
   error = signal<string | null>(null);
-  meta = computed(() => ({ overview: this.dash(), sales: this.sales(), financial: this.fin() })[this.tab()]);
+  meta = computed(() => {
+    const t = this.tab();
+    return t === 'overview' ? this.dash() : t === 'sales' ? this.sales() : t === 'financial' ? this.fin() : this.ops();
+  });
   private seq = 0;
 
   constructor() {
@@ -287,11 +319,13 @@ export class ReportsPage {
     const n = ++this.seq;
     this.busy.set(true);
     try {
-      const path = { overview: '/analytics/dashboard', sales: '/analytics/sales', financial: '/analytics/financial' }[tab];
-      const data = await this.api.get<Dashboard & SalesReport & FinancialReport>(path, params);
+      const path = tab in OPS ? OPS[tab as Ops].path
+        : { overview: '/analytics/dashboard', sales: '/analytics/sales', financial: '/analytics/financial' }[tab as 'overview'];
+      const data = await this.api.get<Dashboard & SalesReport & FinancialReport & OpsReport>(path, params);
       if (n !== this.seq) return;
       this.error.set(null);
-      if (tab === 'overview') this.dash.set(data); else if (tab === 'sales') this.sales.set(data); else this.fin.set(data);
+      if (tab === 'overview') this.dash.set(data); else if (tab === 'sales') this.sales.set(data);
+      else if (tab === 'financial') this.fin.set(data); else this.opsData.update((d) => ({ ...d, [tab]: data }));
     } catch (e) {
       if (n === this.seq) this.error.set((e as { message?: string }).message ?? 'Could not load the report');
     } finally { if (n === this.seq) this.busy.set(false); }
@@ -300,7 +334,8 @@ export class ReportsPage {
   async export(format: 'csv' | 'xlsx' | 'pdf') {
     const params = this.params();
     if (!params) return;
-    const report = { overview: 'dashboard', sales: 'sales', financial: 'financial' }[this.tab()];
+    const t = this.tab();
+    const report = t in OPS ? OPS[t as Ops].report : { overview: 'dashboard', sales: 'sales', financial: 'financial' }[t as 'overview'];
     this.busy.set(true);
     try {
       const b = await this.api.blob('/analytics/export', { ...params, report, format });
@@ -363,4 +398,46 @@ export class ReportsPage {
         callbacks: { label: (c) => `${c.label}: ${moneyTick(c.parsed as unknown as number)}` } } } },
     };
   }
+
+  /** One chart per operations report: kitchen times by station, the menu engineering map, scheduled vs actual hours. */
+  opsChart = computed<{ title: string; config: ChartConfiguration; height: number } | null>(() => {
+    const o = this.ops();
+    if (!o) return null;
+    const table = (k: string) => o.tables.find((t) => t.key === k)?.rows ?? [];
+    const num = (v: unknown) => (typeof v === 'number' ? v : 0);
+    switch (this.tab()) {
+      case 'kitchen': {
+        const rows = table('stations');
+        if (!rows.length) return null;
+        return { title: 'Ticket times by station (minutes)', height: 220, config: { type: 'bar',
+          data: { labels: rows.map((r) => String(r['station'])), datasets: [
+            { label: 'Average', data: rows.map((r) => num(r['average_minutes'])), backgroundColor: SERIES.current },
+            { label: '9 in 10 within', data: rows.map((r) => num(r['p90_minutes'])), backgroundColor: SERIES.compare }] } } };
+      }
+      case 'menu': {
+        const rows = table('engineering');
+        if (!rows.length) return null;
+        const quads = ['Star', 'Plowhorse', 'Puzzle', 'Dog'];
+        return { title: 'Menu engineering: popularity (mix % of its category) against margin per item', height: 320, config: { type: 'scatter',
+          data: { datasets: quads.map((q) => ({ label: q, backgroundColor: QUADRANT_COLOURS[q], pointRadius: 6,
+            data: rows.filter((r) => r['quadrant'] === q).map((r) => ({ x: num(r['mix_percent']), y: num(r['unit_margin_cents']), item: r['item'] })) })) },
+          options: { scales: { x: { title: { display: true, text: 'Mix % of category' }, min: 0, max: 100 },
+            y: { title: { display: true, text: 'Margin per item' }, ticks: { callback: moneyTick } } },
+            plugins: { tooltip: { callbacks: { label: (c) => {
+              const p = c.raw as { x: number; y: number; item: string };
+              return `${p.item}: ${p.x}% of category, ${moneyTick(p.y)} margin`;
+            } } } } } } as ChartConfiguration };
+      }
+      case 'labour': {
+        const rows = table('employees').filter((r) => num(r['scheduled_hours']) || num(r['actual_hours']));
+        if (!rows.length) return null;
+        return { title: 'Scheduled and actual hours', height: Math.max(180, rows.length * 28), config: { type: 'bar',
+          data: { labels: rows.map((r) => String(r['employee'])), datasets: [
+            { label: 'Scheduled', data: rows.map((r) => num(r['scheduled_hours'])), backgroundColor: SERIES.compare },
+            { label: 'Actual', data: rows.map((r) => num(r['actual_hours'])), backgroundColor: SERIES.current }] },
+          options: { indexAxis: 'y' } } };
+      }
+      default: return null;
+    }
+  });
 }

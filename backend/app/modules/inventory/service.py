@@ -190,6 +190,24 @@ def deduct_for_fire(db: Session, order: Order, items: list[OrderItem]) -> None:
         _notify_low(db, order.location_id)
 
 
+def waste_for_remake(db: Session, order: Order, item: OrderItem, reason: str,
+                     employee_id: uuid.UUID | None) -> None:
+    """An item is made again (Phase 7b): its recipe comes out of stock once more, recorded as waste (the guest is
+    billed once, so the extra portion is not a sale)."""
+    reqs = requirements(db, [item]).get(item.id)
+    if not reqs:
+        return
+    inv = {i.id: i for i in db.scalars(select(InventoryItem).where(InventoryItem.id.in_(set(reqs))))}
+    any_low = False
+    for iid in sorted(reqs, key=str):
+        res = move(db, inv[iid], order.location_id, MovementKind.WASTE, -reqs[iid], reason=reason,
+                   order_id=order.id, order_item_id=item.id, employee_id=employee_id)
+        any_low |= res.became_low
+    db.flush()
+    if any_low:
+        _notify_low(db, order.location_id)
+
+
 def was_made(db: Session, order_item_id: uuid.UUID) -> bool:
     """Has the kitchen started on this item? (Its ticket is being prepared or done, or it was marked ready.)"""
     rows = db.execute(select(KitchenTicketItem.status, KitchenTicket.status).join(

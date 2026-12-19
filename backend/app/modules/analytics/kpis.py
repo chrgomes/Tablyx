@@ -77,6 +77,15 @@ def _prime_data(f: Facts):  # noqa: ANN202
     return (min(shares) if shares else None, "; ".join(notes) or None)
 
 
+def _void_codes(f: Facts):  # noqa: ANN202
+    if not f.sent_voids:
+        return None, None
+    share = round(f.sent_voids_coded / f.sent_voids * 100, 1)
+    missing = f.sent_voids - f.sent_voids_coded
+    text = "1 voided item has no reason code" if missing == 1 else f"{missing} voided items have no reason code"
+    return share, (text if share < 100 else None)
+
+
 KPIS: dict[str, Kpi] = {k.key: k for k in [
     # ----- primary cards -----
     Kpi("gross_sales", "Gross sales", "cents", "up",
@@ -119,8 +128,10 @@ KPIS: dict[str, Kpi] = {k.key: k for k in [
         lambda f: round(f.ticket_seconds / f.tickets_done / 60, 1) if f.tickets_done else None,
         drill="/admin/kitchen-performance"),
     Kpi("order_accuracy", "Order accuracy", "percent", "up",
-        "Orders made right the first time. Needs remake and error reasons on voids, which arrive in Phase 7b.",
-        lambda f: None, tracked=False),
+        "Closed orders with no error ÷ closed orders × 100. An error is an item voided as wrong item entered, made "
+        "incorrectly, quality or long wait, or an item remade.",
+        lambda f: round((f.orders - f.orders_with_errors) / f.orders * 100, 1) if f.orders else None,
+        completeness=_void_codes, drill="/admin/orders"),
     # ----- secondary (report tables) -----
     Kpi("tax", "Tax collected", "cents", None, "Sales tax on orders closed in the period, before tax refunded.",
         lambda f: f.tax),
@@ -175,8 +186,16 @@ KPIS: dict[str, Kpi] = {k.key: k for k in [
     Kpi("labour_hours", "Labour hours", "hours", None, "Hours on the time clock, minus unpaid breaks.",
         lambda f: round(f.labour_hours, 1), permission=P.ANALYTICS_LABOUR, unfiltered_only=True,
         drill="/admin/staff"),
-    Kpi("sales_per_labour_hour", "Sales per labour hour", "cents", "up", "Net sales ÷ labour hours.",
-        lambda f: _div(f.net, f.labour_hours), permission=P.ANALYTICS_LABOUR, unfiltered_only=True),
+    Kpi("sales_per_labour_hour", "Sales per labour hour", "cents", "up",
+        "Net sales ÷ labour hours (from 15 minutes clocked).",
+        lambda f: _div(f.net, f.labour_hours) if f.labour_hours >= 0.25 else None, permission=P.ANALYTICS_LABOUR,
+        unfiltered_only=True),
+    Kpi("remake_rate", "Remake rate", "percent", "down", "Items made again ÷ items sold × 100.",
+        lambda f: round(f.remade_quantity / f.items_sold * 100, 1) if f.items_sold else None, drill="/admin/orders"),
+    Kpi("remakes", "Remakes", "count", "down", "Items made again after they were sent (the bill is unchanged).",
+        lambda f: f.remakes),
+    Kpi("items_sold", "Items sold", "count", "up", "Item quantity on closed orders, voided items left out.",
+        lambda f: f.items_sold),
     Kpi("tickets_late", "Late kitchen tickets", "count", "down",
         "Tickets done later than the location's late-after time (Kitchen settings).", lambda f: f.tickets_late,
         drill="/admin/kitchen-performance"),
