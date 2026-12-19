@@ -37,6 +37,7 @@ class P(StrEnum):
     ANALYTICS_LABOUR = "analytics.labour"
     ANALYTICS_EXPORT = "analytics.export"
     ANALYTICS_COMPARE = "analytics.compare"
+    ANALYTICS_MANAGE = "analytics.manage"
 
 
 PERMISSION_DESCRIPTIONS: dict[str, str] = {
@@ -74,6 +75,7 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     P.ANALYTICS_LABOUR: "View labour hours and cost and sales by employee",
     P.ANALYTICS_EXPORT: "Export reports as CSV, Excel or PDF",
     P.ANALYTICS_COMPARE: "Combine and compare several locations in reports",
+    P.ANALYTICS_MANAGE: "Set KPI targets, alert rules, KPI labels and marketing spend; schedule reports for others",
 }
 
 ALL_PERMISSIONS = [p.value for p in P]
@@ -94,7 +96,8 @@ SYSTEM_ROLE_DEPARTMENTS = {"Owner": "management", "Manager": "management", "Serv
                            "Cashier": "front_of_house", "Kitchen": "back_of_house"}
 
 _MANAGER = SYSTEM_ROLES["Manager"][0]
-_ANALYTICS = [P.ANALYTICS_VIEW, P.ANALYTICS_FINANCIAL, P.ANALYTICS_LABOUR, P.ANALYTICS_EXPORT, P.ANALYTICS_COMPARE]
+_ANALYTICS = [P.ANALYTICS_VIEW, P.ANALYTICS_FINANCIAL, P.ANALYTICS_LABOUR, P.ANALYTICS_EXPORT, P.ANALYTICS_COMPARE,
+              P.ANALYTICS_MANAGE]
 
 # Starting points for new roles (Phase 7). Creating a role from a template copies these values; the copy can then be
 # edited like any role. name -> (description, permissions, all_locations, department)

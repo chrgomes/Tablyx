@@ -13,9 +13,10 @@ from app.core.audit import audit
 from app.core.deps import Ctx, require, require_pos
 from app.core.permissions import P
 from app.models.enums import OrderChannel
-from app.modules.analytics import exports, kpis, operations, service
+from app.modules.analytics import exports, kpis, operations, scheduled, service
 from app.modules.analytics import today as live
 from app.modules.analytics.business_day import COMPARISONS, PRESETS
+from app.modules.analytics.targets import Layout
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 view = require(P.ANALYTICS_VIEW)
@@ -42,9 +43,13 @@ def report_query(
 
 @router.get("/kpis")
 def kpi_definitions(ctx: Ctx = Depends(view)):
-    """What each KPI means and how it is calculated (only the ones this user may see)."""
-    return [{"key": k.key, "label": k.label, "unit": k.unit, "better": k.better, "explanation": k.explanation,
-             "permission": k.permission, "tracked": k.tracked}
+    """What each KPI means and how it is calculated (only the ones this user may see), with the business's own
+    labels, visibility and order, and whether a target for it is per business day (amounts and counts)."""
+    lay = Layout.load(ctx.db)
+    return [{"key": k.key, "label": lay.labels.get(k.key, k.label), "default_label": k.label, "unit": k.unit,
+             "better": k.better, "explanation": k.explanation, "permission": k.permission, "tracked": k.tracked,
+             "hidden": k.key in lay.hidden, "position": lay.order.get(k.key), "per_day": k.key in kpis.ADDITIVE,
+             "primary": k.key in kpis.PRIMARY}
             for k in kpis.KPIS.values() if kpis.allowed(k, ctx.principal.permissions)]
 
 
@@ -93,28 +98,29 @@ def labour(q: service.Query = Depends(report_query), ctx: Ctx = Depends(require(
     return operations.labour(ctx, service.run(ctx, q))
 
 
+@router.get("/locations")
+def locations(q: service.Query = Depends(report_query), ctx: Ctx = Depends(require(P.ANALYTICS_COMPARE))):
+    """Locations side by side for the same period (Phase 7c)."""
+    return scheduled.locations(ctx, service.run(ctx, q))
+
+
 @router.get("/my-shift")
 def my_shift(ctx: Ctx = Depends(require_pos())):
     """The signed-in employee's own figures for today's business day at this terminal. No analytics permission."""
     return operations.my_shift(ctx)
 
 
-TITLES = {"dashboard": "KPI dashboard", "sales": "Sales report", "financial": "Financial performance (estimates)",
-          "kitchen": "Kitchen performance", "menu": "Menu engineering", "inventory": "Inventory and food cost",
-          "front_of_house": "Front of house", "labour": "Labour: scheduled vs actual"}
-REPORTS = {"dashboard": service.dashboard, "sales": service.sales, "financial": service.financial,
-           **operations.REPORTS}
-Report = Literal["dashboard", "sales", "financial", "kitchen", "menu", "inventory", "front_of_house", "labour"]
+Report = Literal["dashboard", "sales", "financial", "kitchen", "menu", "inventory", "front_of_house", "labour",
+                 "locations"]
 
 
 @router.get("/export", response_class=Response)
 def export(report: Report = "sales",
            format: Literal["csv", "xlsx", "pdf"] = "csv",  # noqa: A002
            q: service.Query = Depends(report_query), ctx: Ctx = Depends(require(P.ANALYTICS_EXPORT))):
-    r = service.run(ctx, q)
-    data = REPORTS[report](ctx, r)
+    r, data = scheduled.build(ctx, report, q)
     fn, media = exports.FORMATS[format]
-    body = fn(report, TITLES[report], data)
+    body = fn(report, scheduled.TITLES[report], data)
     audit(ctx, "analytics.exported", entity_type="report", data={
         "report": report, "format": format, "start": str(r.period.start), "end": str(r.period.end),
         "locations": [str(loc.id) for loc in r.locations]},

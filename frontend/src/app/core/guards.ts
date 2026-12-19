@@ -11,5 +11,6 @@ export const adminGuard: CanActivateFn = async (_route, state) => {
 
 export const guestGuard: CanActivateFn = async () => {
   const session = inject(AdminSession);
-  return (await session.restore()) ? inject(Router).createUrlTree(['/admin']) : true;
+  const router = inject(Router);  // inject() only works before the first await
+  return (await session.restore()) ? router.createUrlTree(['/admin']) : true;
 };

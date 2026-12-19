@@ -8,6 +8,7 @@ import { AdminSession } from '../../core/admin-session';
 import { Device, DiningTable, Employee, Menu, TaxRate } from '../../core/models';
 import { ChartView, KpiCardView, PALETTE, SERIES, moneyTick } from '../../shared/kpi';
 import { MoneyPipe } from '../../shared/money';
+import { Toasts } from '../../shared/toast';
 import { AdminContext } from '../admin-context';
 
 interface Step { done: boolean; label: string; link: string; hint: string; }
@@ -64,7 +65,9 @@ const REFRESH_MS = 30_000;
                 @for (a of d.attention; track $index) {
                   <li class="list-group-item d-flex gap-2 small">
                     <i class="bi" [class]="a.severity === 'critical' ? 'bi-exclamation-octagon-fill text-danger' : a.severity === 'warning' ? 'bi-exclamation-triangle-fill text-warning' : 'bi-info-circle text-primary'"></i>
-                    <span class="me-auto">{{ a.text }}</span><a [routerLink]="a.link" class="text-nowrap">Open</a>
+                    <span class="me-auto">{{ a.text }}</span>
+                    @if (a.alert_id) { <button class="btn btn-link btn-sm p-0 text-nowrap" (click)="acknowledge(a.alert_id)" data-ack>Acknowledge</button> }
+                    @else { <a [routerLink]="a.link" class="text-nowrap">Open</a> }
                   </li>
                 }
               </ul>
@@ -150,6 +153,7 @@ const REFRESH_MS = 30_000;
 })
 export class DashboardPage implements OnDestroy {
   private api = inject(Api).admin;
+  private toasts = inject(Toasts);
   session = inject(AdminSession);
   ctx = inject(AdminContext);
   canView = this.session.has('analytics.view');
@@ -211,6 +215,13 @@ export class DashboardPage implements OnDestroy {
   }
 
   ngOnDestroy() { if (this.timer) clearInterval(this.timer); }
+
+  async acknowledge(id: string) {
+    try {
+      await this.api.post(`/analytics/alerts/${id}/acknowledge`);
+      this.data.update((d) => d ? { ...d, attention: d.attention.filter((a) => a.alert_id !== id) } : d);
+    } catch (e) { this.toasts.error(e); }
+  }
 
   async refresh() {
     const loc = this.ctx.location();

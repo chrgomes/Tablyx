@@ -15819,7 +15819,7 @@
      "analytics"
     ],
     "summary": "Kpi Definitions",
-    "description": "What each KPI means and how it is calculated (only the ones this user may see).",
+    "description": "What each KPI means and how it is calculated (only the ones this user may see), with the business's own\nlabels, visibility and order, and whether a target for it is per business day (amounts and counts).",
     "operationId": "kpi_definitions_api_v1_analytics_kpis_get",
     "responses": {
      "200": {
@@ -17370,6 +17370,194 @@
     }
    }
   },
+  "/api/v1/analytics/locations": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Locations",
+    "description": "Locations side by side for the same period (Phase 7c).",
+    "operationId": "locations_api_v1_analytics_locations_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "description": "One or more locations; none = all (needs analytics.compare)",
+       "default": [],
+       "title": "Location Id"
+      },
+      "description": "One or more locations; none = all (needs analytics.compare)"
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "today",
+        "yesterday",
+        "this_week",
+        "last_week",
+        "last_7_days",
+        "last_14_days",
+        "last_30_days",
+        "this_month",
+        "last_month",
+        "this_quarter",
+        "this_year",
+        "custom"
+       ],
+       "type": "string",
+       "default": "last_7_days",
+       "title": "Period"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "name": "compare",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "previous",
+        "last_year",
+        "custom",
+        "none"
+       ],
+       "type": "string",
+       "default": "previous",
+       "title": "Compare"
+      }
+     },
+     {
+      "name": "compare_start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare Start"
+      }
+     },
+     {
+      "name": "compare_end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare End"
+      }
+     },
+     {
+      "name": "channel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/OrderChannel"
+       },
+       "default": [],
+       "title": "Channel"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The server on the order (needs analytics.labour)",
+       "title": "Employee Id"
+      },
+      "description": "The server on the order (needs analytics.labour)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/analytics/my-shift": {
    "get": {
     "tags": [
@@ -17411,7 +17599,8 @@
         "menu",
         "inventory",
         "front_of_house",
-        "labour"
+        "labour",
+        "locations"
        ],
        "type": "string",
        "default": "sales",
@@ -17607,6 +17796,1143 @@
     }
    }
   },
+  "/api/v1/analytics/targets": {
+   "get": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "List Targets",
+    "operationId": "list_targets_api_v1_analytics_targets_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Set Target",
+    "description": "Set (or change) a KPI target. Amounts and counts are per open business day. Every change is audited.",
+    "operationId": "set_target_api_v1_analytics_targets_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TargetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/targets/{target_id}": {
+   "delete": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Remove Target",
+    "operationId": "remove_target_api_v1_analytics_targets__target_id__delete",
+    "parameters": [
+     {
+      "name": "target_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Target Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/targets/history": {
+   "get": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Target History",
+    "description": "Who changed which target, when, from what to what (from the audit log).",
+    "operationId": "target_history_api_v1_analytics_targets_history_get",
+    "parameters": [
+     {
+      "name": "kpi_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kpi Key"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/kpi-settings": {
+   "put": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Save Kpi Settings",
+    "description": "The business's own KPI names, which KPIs dashboards hide, and their order. Definitions do not change.",
+    "operationId": "save_kpi_settings_api_v1_analytics_kpi_settings_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KpiSettingsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/preferences": {
+   "get": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Get Preferences",
+    "operationId": "get_preferences_api_v1_analytics_preferences_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Save Preferences",
+    "operationId": "save_preferences_api_v1_analytics_preferences_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PreferencesIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/saved-reports": {
+   "get": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "List Saved",
+    "description": "My saved views, and the ones others shared that I can open.",
+    "operationId": "list_saved_api_v1_analytics_saved_reports_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Create Saved",
+    "operationId": "create_saved_api_v1_analytics_saved_reports_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SavedReportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/saved-reports/{saved_id}": {
+   "put": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Update Saved",
+    "operationId": "update_saved_api_v1_analytics_saved_reports__saved_id__put",
+    "parameters": [
+     {
+      "name": "saved_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Saved Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SavedReportIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Delete Saved",
+    "operationId": "delete_saved_api_v1_analytics_saved_reports__saved_id__delete",
+    "parameters": [
+     {
+      "name": "saved_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Saved Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/schedules": {
+   "post": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Create Schedule",
+    "operationId": "create_schedule_api_v1_analytics_schedules_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScheduleIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/schedules/{schedule_id}": {
+   "put": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Update Schedule",
+    "operationId": "update_schedule_api_v1_analytics_schedules__schedule_id__put",
+    "parameters": [
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScheduleIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Delete Schedule",
+    "operationId": "delete_schedule_api_v1_analytics_schedules__schedule_id__delete",
+    "parameters": [
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/schedules/{schedule_id}/send-now": {
+   "post": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Send Now",
+    "description": "Build the report and queue its emails now (the next scheduled time does not change).",
+    "operationId": "send_now_api_v1_analytics_schedules__schedule_id__send_now_post",
+    "parameters": [
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/recipients": {
+   "get": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Recipients",
+    "description": "People who can receive analytics emails (active, with an email address and analytics.view).",
+    "operationId": "recipients_api_v1_analytics_recipients_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/comparison-periods": {
+   "get": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "List Periods",
+    "operationId": "list_periods_api_v1_analytics_comparison_periods_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Create Period",
+    "operationId": "create_period_api_v1_analytics_comparison_periods_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PeriodIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/comparison-periods/{period_id}": {
+   "delete": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Delete Period",
+    "operationId": "delete_period_api_v1_analytics_comparison_periods__period_id__delete",
+    "parameters": [
+     {
+      "name": "period_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Period Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/marketing-spend": {
+   "get": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "List Spend",
+    "operationId": "list_spend_api_v1_analytics_marketing_spend_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Set Spend",
+    "description": "Marketing spend for one location and calendar month (used for customer acquisition cost).",
+    "operationId": "set_spend_api_v1_analytics_marketing_spend_put",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SpendIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/marketing-spend/{spend_id}": {
+   "delete": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Delete Spend",
+    "operationId": "delete_spend_api_v1_analytics_marketing_spend__spend_id__delete",
+    "parameters": [
+     {
+      "name": "spend_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Spend Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/alert-rules": {
+   "get": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "List Rules",
+    "operationId": "list_rules_api_v1_analytics_alert_rules_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Create Rule",
+    "operationId": "create_rule_api_v1_analytics_alert_rules_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RuleIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/alert-rules/{rule_id}": {
+   "put": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Update Rule",
+    "operationId": "update_rule_api_v1_analytics_alert_rules__rule_id__put",
+    "parameters": [
+     {
+      "name": "rule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Rule Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RuleIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Delete Rule",
+    "operationId": "delete_rule_api_v1_analytics_alert_rules__rule_id__delete",
+    "parameters": [
+     {
+      "name": "rule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Rule Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/alerts": {
+   "get": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "List Alerts",
+    "operationId": "list_alerts_api_v1_analytics_alerts_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "open",
+        "unacknowledged",
+        "all"
+       ],
+       "type": "string",
+       "default": "all",
+       "title": "Status"
+      }
+     },
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/alerts/{event_id}/acknowledge": {
+   "post": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Acknowledge",
+    "operationId": "acknowledge_api_v1_analytics_alerts__event_id__acknowledge_post",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/measurements": {
+   "get": {
+    "tags": [
+     "analytics settings"
+    ],
+    "summary": "Measurements",
+    "description": "Each closed business day's KPI values at a location, as the background worker stored them.",
+    "operationId": "measurements_api_v1_analytics_measurements_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "kpi_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "default": [],
+       "title": "Kpi Key"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -17772,6 +19098,31 @@
      "reason"
     ],
     "title": "AdjustIn"
+   },
+   "AlertCondition": {
+    "type": "string",
+    "enum": [
+     "below",
+     "above"
+    ],
+    "title": "AlertCondition"
+   },
+   "AlertScope": {
+    "type": "string",
+    "enum": [
+     "day_close",
+     "live"
+    ],
+    "title": "AlertScope"
+   },
+   "AlertSeverity": {
+    "type": "string",
+    "enum": [
+     "info",
+     "warning",
+     "critical"
+    ],
+    "title": "AlertSeverity"
    },
    "Approval": {
     "properties": {
@@ -23985,6 +25336,66 @@
     ],
     "title": "KitchenSettingsOut"
    },
+   "KpiSettingIn": {
+    "properties": {
+     "kpi_key": {
+      "type": "string",
+      "title": "Kpi Key"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 80
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "hidden": {
+      "type": "boolean",
+      "title": "Hidden",
+      "default": false
+     },
+     "position": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Position"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kpi_key"
+    ],
+    "title": "KpiSettingIn"
+   },
+   "KpiSettingsIn": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/KpiSettingIn"
+      },
+      "type": "array",
+      "maxItems": 200,
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "title": "KpiSettingsIn"
+   },
    "LayoutItem": {
     "properties": {
      "pos_x": {
@@ -28968,6 +30379,33 @@
     ],
     "title": "PerformanceRow"
    },
+   "PeriodIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "start_day": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Day"
+     },
+     "end_day": {
+      "type": "string",
+      "format": "date",
+      "title": "End Day"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "start_day",
+     "end_day"
+    ],
+    "title": "PeriodIn"
+   },
    "PermissionOut": {
     "properties": {
      "code": {
@@ -29174,6 +30612,32 @@
     ],
     "title": "PosCustomerOut",
     "description": "What the POS shows for an attached customer."
+   },
+   "PreferencesIn": {
+    "properties": {
+     "cards": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array",
+        "maxItems": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cards"
+     },
+     "filters": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Filters"
+     }
+    },
+    "type": "object",
+    "title": "PreferencesIn"
    },
    "PrintJobKind": {
     "type": "string",
@@ -33715,6 +35179,83 @@
     ],
     "title": "RoutesIn"
    },
+   "RuleIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "kpi_key": {
+      "type": "string",
+      "title": "Kpi Key"
+     },
+     "location_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location Id"
+     },
+     "condition": {
+      "$ref": "#/components/schemas/AlertCondition"
+     },
+     "threshold": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100000000000.0,
+        "minimum": -100000000000.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Threshold"
+     },
+     "scope": {
+      "$ref": "#/components/schemas/AlertScope",
+      "default": "day_close"
+     },
+     "severity": {
+      "$ref": "#/components/schemas/AlertSeverity",
+      "default": "warning"
+     },
+     "email": {
+      "type": "boolean",
+      "title": "Email",
+      "default": false
+     },
+     "recipient_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Recipient Ids"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active",
+      "default": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "kpi_key",
+     "condition",
+     "threshold"
+    ],
+    "title": "RuleIn"
+   },
    "SalesClass": {
     "type": "string",
     "enum": [
@@ -33725,6 +35266,199 @@
     ],
     "title": "SalesClass",
     "description": "What a product counts as in sales and cost reporting (Phase 7)."
+   },
+   "SavedQuery": {
+    "properties": {
+     "location_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Location Ids"
+     },
+     "preset": {
+      "type": "string",
+      "title": "Preset",
+      "default": "last_7_days"
+     },
+     "start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start"
+     },
+     "end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End"
+     },
+     "compare": {
+      "type": "string",
+      "title": "Compare",
+      "default": "previous"
+     },
+     "channels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Channels"
+     },
+     "employee_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Employee Id"
+     }
+    },
+    "type": "object",
+    "title": "SavedQuery"
+   },
+   "SavedReportIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "report": {
+      "type": "string",
+      "enum": [
+       "dashboard",
+       "sales",
+       "financial",
+       "kitchen",
+       "menu",
+       "inventory",
+       "front_of_house",
+       "labour",
+       "locations",
+       "daily_summary"
+      ],
+      "title": "Report"
+     },
+     "query": {
+      "$ref": "#/components/schemas/SavedQuery"
+     },
+     "shared": {
+      "type": "boolean",
+      "title": "Shared",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "report"
+    ],
+    "title": "SavedReportIn"
+   },
+   "ScheduleFrequency": {
+    "type": "string",
+    "enum": [
+     "daily",
+     "weekly",
+     "monthly"
+    ],
+    "title": "ScheduleFrequency"
+   },
+   "ScheduleIn": {
+    "properties": {
+     "saved_report_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Saved Report Id"
+     },
+     "frequency": {
+      "$ref": "#/components/schemas/ScheduleFrequency"
+     },
+     "weekday": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 6.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weekday"
+     },
+     "day_of_month": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 28.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Day Of Month"
+     },
+     "send_hour": {
+      "type": "integer",
+      "maximum": 23.0,
+      "minimum": 0.0,
+      "title": "Send Hour",
+      "default": 7
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "pdf",
+       "xlsx",
+       "csv",
+       "none"
+      ],
+      "title": "Format",
+      "default": "pdf"
+     },
+     "recipient_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Recipient Ids"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active",
+      "default": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "saved_report_id",
+     "frequency"
+    ],
+    "title": "ScheduleIn"
    },
    "SegmentCount": {
     "properties": {
@@ -33939,6 +35673,45 @@
      "days"
     ],
     "title": "SlotsOut"
+   },
+   "SpendIn": {
+    "properties": {
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "month": {
+      "type": "string",
+      "format": "date",
+      "title": "Month"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "maximum": 10000000000.0,
+      "minimum": 0.0,
+      "title": "Amount Cents"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "location_id",
+     "month",
+     "amount_cents"
+    ],
+    "title": "SpendIn"
    },
    "SplitIn": {
     "properties": {
@@ -36109,6 +37882,45 @@
     ],
     "title": "TakeoutOrderOut",
     "description": "One order on the takeout screen: the expo card plus what the packer needs (when it is due, how it leaves,\nwhether money is still owed)."
+   },
+   "TargetIn": {
+    "properties": {
+     "kpi_key": {
+      "type": "string",
+      "title": "Kpi Key"
+     },
+     "location_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location Id"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100000000000.0,
+        "minimum": -100000000000.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kpi_key",
+     "value"
+    ],
+    "title": "TargetIn"
    },
    "TaxCategoryIn": {
     "properties": {

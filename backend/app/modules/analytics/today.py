@@ -10,6 +10,7 @@ from sqlalchemy import distinct, func, select
 from app.core.deps import Ctx, utcnow
 from app.core.permissions import P
 from app.models import (
+    AlertEvent,
     CashDrawerSession,
     CateringEvent,
     DiningTable,
@@ -22,9 +23,9 @@ from app.models import (
     TimeEntry,
 )
 from app.models.enums import CateringStatus, DrawerStatus, OnlineState, OrderStatus, TicketStatus
-from app.modules.analytics import kpis
 from app.modules.analytics.business_day import Hours
 from app.modules.analytics.facts import Window, collect
+from app.modules.analytics.kpis import KPIS, allowed
 from app.modules.analytics.service import Query, _channels, _products, locations_for, run
 from app.modules.staff.service import expected_cents
 
@@ -62,7 +63,7 @@ def today(ctx: Ctx, location_id: uuid.UUID) -> dict:
         "location": {"id": loc.id, "name": loc.name, "timezone": loc.timezone},
         "business_day": day, "opens_at": window[0] if window else None, "closes_at": window[1] if window else None,
         "day_start": h.day_start(day), "generated_at": now, "compare_day": lw,
-        "cards": kpis.cards(TODAY_CARDS, r.cur, r.prev, r.perms),
+        "cards": r.cards(TODAY_CARDS, arrange=True),
         "hourly": hourly(), "channels": _channels(r.cur, r.prev), "top_products": _products(r.cur, 5),
     }
     db = ctx.db
@@ -153,7 +154,16 @@ def today(ctx: Ctx, location_id: uuid.UUID) -> dict:
     for b in staff.get("breaks", []):
         attention.append({"kind": "break", "severity": "info", "text": f"{b['name']} on break for {b['minutes']} min",
                           "link": "/admin/staff"})
-    out["attention"] = attention
+    # KPI alerts (Phase 7c): open and not yet acknowledged, first
+    alerts_now = []
+    for ev in db.scalars(select(AlertEvent).where(AlertEvent.location_id == loc.id, AlertEvent.resolved_at.is_(None),
+                                                  AlertEvent.acknowledged_at.is_(None))
+                         .order_by(AlertEvent.fired_at.desc()).limit(10)):
+        k = KPIS.get(ev.kpi_key)
+        if k and allowed(k, p.permissions):
+            alerts_now.append({"kind": "kpi_alert", "severity": ev.severity.value, "text": ev.message,
+                               "link": "/admin/alerts", "alert_id": ev.id})
+    out["attention"] = alerts_now + attention
     # coming up
     upcoming: list[dict] = []
     if p.has(P.ORDERS_VIEW_ALL) or p.has(P.ONLINE_MANAGE):

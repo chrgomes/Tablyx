@@ -1,9 +1,9 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { ChartConfiguration } from 'chart.js';
-import { CHANNELS, COMPARES, Dashboard, FinancialReport, KpiCard, OpsReport, PERIODS, SalesReport, kpiText } from '../../core/analytics';
+import { CHANNELS, COMPARES, ComparisonPeriod, Dashboard, FinancialReport, KpiCard, OpsReport, PERIODS, SalesReport, SavedReport, kpiText } from '../../core/analytics';
 import { Api, openBlob, saveBlob } from '../../core/api';
 import { AdminSession } from '../../core/admin-session';
 import { ChartView, KpiCardView, PALETTE, QUADRANT_COLOURS, ReportTablesView, SERIES, moneyTick } from '../../shared/kpi';
@@ -12,24 +12,33 @@ import { Toasts } from '../../shared/toast';
 import { AdminContext } from '../admin-context';
 
 type Tab = 'overview' | 'sales' | 'financial' | Ops;
-type Ops = 'kitchen' | 'menu' | 'inventory' | 'foh' | 'labour';
+type Ops = 'kitchen' | 'menu' | 'inventory' | 'foh' | 'labour' | 'locations';
 const OPS: Record<Ops, { path: string; report: string; label: string; perm: string }> = {
   kitchen: { path: '/analytics/kitchen', report: 'kitchen', label: 'Kitchen', perm: 'analytics.view' },
   menu: { path: '/analytics/menu', report: 'menu', label: 'Menu engineering', perm: 'analytics.financial' },
   inventory: { path: '/analytics/inventory', report: 'inventory', label: 'Inventory', perm: 'analytics.financial' },
   foh: { path: '/analytics/front-of-house', report: 'front_of_house', label: 'Front of house', perm: 'analytics.view' },
   labour: { path: '/analytics/labour', report: 'labour', label: 'Labour', perm: 'analytics.labour' },
+  locations: { path: '/analytics/locations', report: 'locations', label: 'Locations', perm: 'analytics.compare' },
 };
+const TAB_REPORT: Record<string, string> = { overview: 'dashboard', sales: 'sales', financial: 'financial' };
 
 /** Reports (Phase 7a): KPI cards with comparisons, sales trends, channel/category/item breakdowns and the financial
  * summary, for one location or several combined, with CSV, Excel and PDF exports of exactly what is on screen.
  * Phase 7b adds the operations reports: kitchen, menu engineering, inventory, front of house and labour. */
 @Component({
   selector: 'app-reports',
-  imports: [FormsModule, DatePipe, DecimalPipe, MoneyPipe, KpiCardView, ChartView, ReportTablesView],
+  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, MoneyPipe, KpiCardView, ChartView, ReportTablesView],
   template: `
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <h1 class="h3 mb-0 me-auto">Reports</h1>
+      @if (saved().length) {
+        <select class="form-select form-select-sm w-auto" aria-label="Saved views" data-testid="saved-views" (change)="openSaved($any($event.target).value); $any($event.target).value = ''">
+          <option value="">Saved views…</option>
+          @for (v of saved(); track v.id) { <option [value]="v.id">{{ v.name }}{{ v.mine ? '' : ' (' + v.owner + ')' }}</option> }
+        </select>
+      }
+      <button class="btn btn-sm btn-outline-primary" (click)="saving.set(!saving())" data-testid="save-view"><i class="bi bi-bookmark-plus me-1"></i>Save view</button>
       @if (canExport) {
         <div class="btn-group btn-group-sm" role="group" aria-label="Export">
           <button class="btn btn-outline-secondary" (click)="export('csv')" [disabled]="busy()"><i class="bi bi-filetype-csv me-1"></i>CSV</button>
@@ -38,6 +47,20 @@ const OPS: Record<Ops, { path: string; report: string; label: string; perm: stri
         </div>
       }
     </div>
+
+    @if (saving()) {
+      <div class="card mb-3 border-primary"><div class="card-body py-2">
+        <form class="row g-2 align-items-end" (ngSubmit)="saveView()">
+          <div class="col-md-4"><label class="form-label small mb-0" for="sv-name">Name this view</label>
+            <input id="sv-name" class="form-control form-control-sm" name="name" [(ngModel)]="viewName" required maxlength="120" placeholder="e.g. Weekly sales, King Street"></div>
+          <div class="col-auto form-check ms-2 mb-1"><input id="sv-shared" type="checkbox" class="form-check-input" name="shared" [(ngModel)]="viewShared">
+            <label class="form-check-label small" for="sv-shared">Share with colleagues who can open it</label></div>
+          <div class="col-auto"><button class="btn btn-sm btn-primary" [disabled]="!viewName.trim()">Save</button>
+            <button type="button" class="btn btn-sm btn-link" (click)="saving.set(false)">Cancel</button></div>
+          <div class="col-12 small text-secondary">Saved with this tab and filters; the period moves with the calendar. Schedule it by email under <a routerLink="/admin/analytics-settings" [queryParams]="{ tab: 'schedules' }">Analytics settings</a>.</div>
+        </form>
+      </div></div>
+    }
 
     <div class="card mb-3"><div class="card-body py-2">
       <div class="row g-2 align-items-end">
@@ -57,6 +80,11 @@ const OPS: Record<Ops, { path: string; report: string; label: string; perm: stri
           <label class="form-label small mb-0" for="r-compare">Compare with</label>
           <select id="r-compare" class="form-select form-select-sm" [ngModel]="compare()" (ngModelChange)="set('compare', $event)">
             @for (c of compares; track c.value) { <option [value]="c.value">{{ c.label }}</option> }
+            @if (periodsSaved().length) {
+              <optgroup label="Saved periods">
+                @for (p of periodsSaved(); track p.id) { <option [value]="'saved:' + p.id">{{ p.name }}</option> }
+              </optgroup>
+            }
           </select>
         </div>
         @if (compare() === 'custom') {
@@ -65,7 +93,7 @@ const OPS: Record<Ops, { path: string; report: string; label: string; perm: stri
           <div class="col-6 col-md-auto"><label class="form-label small mb-0" for="r-cend">Compare to</label>
             <input id="r-cend" type="date" class="form-control form-control-sm" [ngModel]="cEnd()" (ngModelChange)="set('cEnd', $event)"></div>
         }
-        @if (canCompare && ctx.locations().length > 1) {
+        @if (canCompare && ctx.locations().length > 1 && tab() !== 'locations') {
           <div class="col-6 col-md-auto">
             <label class="form-label small mb-0" for="r-loc">Locations</label>
             <select id="r-loc" class="form-select form-select-sm" [ngModel]="scope()" (ngModelChange)="set('scope', $event)">
@@ -276,9 +304,16 @@ export class ReportsPage {
     return t === 'overview' ? this.dash() : t === 'sales' ? this.sales() : t === 'financial' ? this.fin() : this.ops();
   });
   private seq = 0;
+  saved = signal<SavedReport[]>([]);
+  periodsSaved = signal<ComparisonPeriod[]>([]);
+  saving = signal(false);
+  viewName = '';
+  viewShared = false;
 
   constructor() {
     this.route.queryParamMap.subscribe((m) => this.qp.set(m));
+    void this.loadSaved();
+    this.api.get<ComparisonPeriod[]>('/analytics/comparison-periods').then((p) => this.periodsSaved.set(p)).catch(() => undefined);
     effect(() => {
       const params = this.params();
       const tab = this.tab();
@@ -292,6 +327,11 @@ export class ReportsPage {
   };
 
   set(field: string, value: string) {
+    if (field === 'compare' && value.startsWith('saved:')) {  // a saved comparison period fills the custom dates
+      const p = this.periodsSaved().find((x) => x.id === value.slice(6));
+      if (p) this.router.navigate([], { queryParams: { compare: 'custom', compare_start: p.start_day, compare_end: p.end_day }, queryParamsHandling: 'merge', replaceUrl: true });
+      return;
+    }
     this.router.navigate([], { queryParams: { [ReportsPage.KEYS[field]]: value || null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
@@ -308,7 +348,7 @@ export class ReportsPage {
     if (this.preset() === 'custom' && (!this.start() || !this.end())) return null;
     if (this.compare() === 'custom' && (!this.cStart() || !this.cEnd())) return null;
     return {
-      location_id: this.scope() === 'all' && this.canCompare ? [] : [loc.id],
+      location_id: (this.scope() === 'all' || this.tab() === 'locations') && this.canCompare ? [] : [loc.id],
       period: this.preset(), start: this.preset() === 'custom' ? this.start() : null, end: this.preset() === 'custom' ? this.end() : null,
       compare: this.compare(), compare_start: this.compare() === 'custom' ? this.cStart() : null,
       compare_end: this.compare() === 'custom' ? this.cEnd() : null, channel: this.channels(),
@@ -335,13 +375,48 @@ export class ReportsPage {
     const params = this.params();
     if (!params) return;
     const t = this.tab();
-    const report = t in OPS ? OPS[t as Ops].report : { overview: 'dashboard', sales: 'sales', financial: 'financial' }[t as 'overview'];
+    const report = t in OPS ? OPS[t as Ops].report : TAB_REPORT[t];
     this.busy.set(true);
     try {
       const b = await this.api.blob('/analytics/export', { ...params, report, format });
       const name = `${report}-${this.meta()?.period.start ?? ''}-${this.meta()?.period.end ?? ''}.${format}`;
       if (format === 'pdf') openBlob(b, name); else saveBlob(b, name);
     } catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
+  }
+
+  private async loadSaved() {
+    try { this.saved.set(await this.api.get<SavedReport[]>('/analytics/saved-reports')); } catch { /* optional */ }
+  }
+
+  /** Save the current tab and filters as a named view (Phase 7c). */
+  async saveView() {
+    const p = this.params();
+    if (!p) return;
+    const t = this.tab();
+    const query = {
+      location_ids: p['location_id'] as string[], preset: this.preset(), start: p['start'], end: p['end'],
+      compare: this.compare() === 'custom' ? 'previous' : this.compare(), channels: this.channels(),
+    };
+    try {
+      await this.api.post('/analytics/saved-reports', { name: this.viewName.trim(), report: t in OPS ? OPS[t as Ops].report : TAB_REPORT[t], query, shared: this.viewShared });
+      this.toasts.success('View saved');
+      this.saving.set(false);
+      this.viewName = '';
+      await this.loadSaved();
+    } catch (e) { this.toasts.error(e); }
+  }
+
+  openSaved(id: string) {
+    const v = this.saved().find((x) => x.id === id);
+    if (!v) return;
+    const tab = Object.entries(TAB_REPORT).find(([, r]) => r === v.report)?.[0]
+      ?? (Object.keys(OPS) as Ops[]).find((k) => OPS[k].report === v.report) ?? 'overview';
+    const q = v.query;
+    const loc = q.location_ids.length === 1 ? q.location_ids[0] : null;
+    if (loc && loc !== this.ctx.location()?.id) this.ctx.selectLocation(loc);
+    this.router.navigate([], { replaceUrl: true, queryParams: {
+      tab, period: q.preset, start: q.start || null, end: q.end || null, compare: q.compare,
+      scope: q.location_ids.length === 1 ? null : 'all', channel: q.channels.length ? q.channels : null } });
   }
 
   text(k: KpiCard, previous = false) { return kpiText(previous ? k.previous : k.value, k.unit); }

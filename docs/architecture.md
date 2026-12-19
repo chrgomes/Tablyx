@@ -345,6 +345,44 @@ over today's business day at the terminal's location; it needs a POS session but
 **Older reports.** Staff performance and the food-cost summary now count closed orders by `closed_at` within
 business-day bounds, like the analytics engine.
 
+## Targets, alerts and schedules (Phase 7c)
+
+**Layout.** `analytics/targets.py` loads the tenant's `kpi_settings` (label, hidden, position) and `kpi_targets`
+once per request into `Run.layout`. Every KPI card gets the label, the target (additive KPIs, from `kpis.ADDITIVE`,
+are per open business day: summed over locations × business days) and `target_status`. Dashboards also drop hidden
+KPIs and follow the order. `dashboard_preferences.cards` picks a user's overview cards.
+
+**Day close.** `analytics/closing.py`, run by `analytics/jobs.py` from the worker loop (`online/jobs.loop`, about once a
+minute, tenants from the SECURITY DEFINER function `analytics_tenants()`, each under its own RLS):
+* A business day closes at the window's end + 2 h. `facts.collect` runs for that day, every tracked KPI's value
+  (and completeness) goes to `kpi_measurements`, and `analytics_day_closes` records it.
+* After the next business day begins the day is recomputed once (`final`).
+* Days the location is closed are recorded without values. Up to 14 days are caught up.
+
+**Alerts.** `analytics/alerts.evaluate` applies one value to a rule at a location. A partial unique index on
+`kpi_alert_events (rule_id, location_id) WHERE resolved_at IS NULL` enforces one open alert per rule and location,
+which is the "fires once per breach" guarantee. Back within the level resolves it; no value changes nothing. Day-close
+rules see the latest closed day; live rules see today so far every 5 minutes (`checked_at`). Live alerts resolve when
+a new business day starts. Events are never deleted: the app role has no DELETE on `kpi_alert_events`.
+
+**Email.** Alerts and scheduled reports add rows to the existing `notifications` outbox (`kind` = `kpi_alert` /
+`scheduled_report`). A report file goes in `attachment` / `attachment_name` / `attachment_type`. `notify.send_due` sends
+them with SMTP (STARTTLS and login per settings), retrying with backoff. Without SMTP settings the row is **skipped**.
+
+**Schedules.** `analytics/scheduled.py`:
+* `run_due` claims due `report_schedules` with `SKIP LOCKED` and builds the saved report as its creator
+  (`load_principal`, admin scope), with their permissions and locations at send time.
+* Daily = yesterday, weekly = last week, monthly = last month.
+* It renders the file with `exports.FORMATS` and queues one email per eligible recipient (active, email address, the
+  report's permissions, every location). Files go only to recipients with `analytics.export`.
+* `next_run_at` is the next `send_hour` in the first location's time zone. Failures are recorded in `last_error` and
+  the schedule moves on.
+
+**Locations comparison and marketing.** `scheduled.locations` collects facts per location and once combined, in the
+self-describing table shape, so the page and the exports render it generically. `facts._marketing` spreads
+`marketing_spend` (one row per location and calendar month) over the window's local days and counts new customers
+(first closed order in the window, at that location) for `customer_acquisition_cost`.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

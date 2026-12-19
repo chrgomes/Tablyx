@@ -119,7 +119,8 @@ def send_sms(to: str, body: str) -> str:
     return r.json().get("sid", "")
 
 
-def send_email(to: str, subject: str, body: str) -> str:
+def send_email(to: str, subject: str, body: str, attachment: tuple[str, str, bytes] | None = None) -> str:
+    """Send one email; attachment is (file name, MIME type, bytes)."""
     s = get_settings()
     msg = EmailMessage()
     msg["From"] = s.smtp_from
@@ -128,6 +129,10 @@ def send_email(to: str, subject: str, body: str) -> str:
     msg_id = make_msgid(domain=(s.smtp_from or "").rsplit("@", 1)[-1].strip("> ") or None)
     msg["Message-ID"] = msg_id
     msg.set_content(body)
+    if attachment:
+        name, mime, data = attachment
+        main, _, sub = (mime or "application/octet-stream").partition("/")
+        msg.add_attachment(data, maintype=main, subtype=sub or "octet-stream", filename=name)
     try:
         with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=20) as smtp:
             if s.smtp_starttls:
@@ -148,7 +153,12 @@ def send_one(n: Notification) -> None:
     if n.channel == NotificationChannel.SMS:
         n.provider_ref = send_sms(n.to_address, n.body)
     else:
-        n.provider_ref = send_email(n.to_address, n.subject or "", n.body)[:100]
+        if n.attachment_name:
+            ref = send_email(n.to_address, n.subject or "", n.body,
+                             (n.attachment_name, n.attachment_type or "application/octet-stream", n.attachment or b""))
+        else:
+            ref = send_email(n.to_address, n.subject or "", n.body)
+        n.provider_ref = ref[:100]
 
 
 def send_due(db: Session, limit: int = 50) -> int:

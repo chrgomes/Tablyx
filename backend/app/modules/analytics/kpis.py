@@ -86,6 +86,13 @@ def _void_codes(f: Facts):  # noqa: ANN202
     return share, (text if share < 100 else None)
 
 
+def _marketing_data(f: Facts):  # noqa: ANN202
+    if not f.marketing_missing:
+        return None, None
+    names = "; ".join(sorted(f.marketing_missing)[:3])
+    return None, f"No marketing spend entered for {names}"
+
+
 KPIS: dict[str, Kpi] = {k.key: k for k in [
     # ----- primary cards -----
     Kpi("gross_sales", "Gross sales", "cents", "up",
@@ -199,6 +206,17 @@ KPIS: dict[str, Kpi] = {k.key: k for k in [
     Kpi("tickets_late", "Late kitchen tickets", "count", "down",
         "Tickets done later than the location's late-after time (Kitchen settings).", lambda f: f.tickets_late,
         drill="/admin/kitchen-performance"),
+    Kpi("marketing_spend", "Marketing spend", "cents", None,
+        "Monthly marketing spend entered under Analytics settings, prorated to the days in the period.",
+        lambda f: round(f.marketing_cents), permission=P.ANALYTICS_FINANCIAL, completeness=_marketing_data,
+        unfiltered_only=True),
+    Kpi("new_customers", "New customers", "count", "up",
+        "Customers whose first paid order (at any location) was in this period. Only orders with a customer "
+        "attached count.", lambda f: f.new_customers, unfiltered_only=True, drill="/admin/customers"),
+    Kpi("customer_acquisition_cost", "Customer acquisition cost", "cents", "down",
+        "Marketing spend ÷ new customers.",
+        lambda f: _div(f.marketing_cents, f.new_customers) if f.marketing_cents else None,
+        permission=P.ANALYTICS_FINANCIAL, completeness=_marketing_data, unfiltered_only=True),
 ]}
 
 PRIMARY = ["gross_sales", "net_sales", "transactions", "guests", "average_transaction", "average_per_guest",
@@ -206,10 +224,18 @@ PRIMARY = ["gross_sales", "net_sales", "transactions", "guests", "average_transa
            "average_ticket_minutes", "order_accuracy"]
 SALES = ["gross_sales", "discounts", "refunds", "net_sales", "tax", "tax_refunded", "tips", "delivery_fees",
          "transactions", "guests", "average_transaction", "average_per_guest", "food_sales", "beverage_sales",
-         "alcohol_sales", "other_sales", "refunds_count", "voids", "voided_orders", "revenue_per_day"]
+         "alcohol_sales", "other_sales", "refunds_count", "voids", "voided_orders", "revenue_per_day", "new_customers"]
 FINANCIAL = ["net_sales", "cogs", "theoretical_cogs", "waste", "gross_profit", "gross_margin_percent",
              "food_cost_percent", "labour_cost", "labour_hours", "labour_cost_percent", "prime_cost_percent",
-             "sales_per_labour_hour", "discount_percent", "refund_percent", "void_percent", "revenue_per_day"]
+             "sales_per_labour_hour", "discount_percent", "refund_percent", "void_percent", "revenue_per_day",
+             "marketing_spend", "customer_acquisition_cost"]
+
+
+# Amounts and counts that add up over days and locations: their targets are per open business day and scale with
+# the period. Every other KPI (rates, averages, times) is compared with its target as it is.
+NOT_ADDITIVE = {"average_transaction", "average_per_guest", "revenue_per_day", "sales_per_labour_hour",
+                "customer_acquisition_cost"}
+ADDITIVE = {k for k, v in KPIS.items() if v.unit in ("cents", "count", "hours") and k not in NOT_ADDITIVE}
 
 
 def allowed(k: Kpi, perms: frozenset[str]) -> bool:
@@ -246,7 +272,7 @@ def card(k: Kpi, cur: Facts, prev: Facts | None) -> dict:
         previous = round(previous)
     return {"key": k.key, "label": k.label, "unit": k.unit, "better": k.better, "value": value,
             "previous": previous, "change_percent": change, "trend": trend, "status": status, "target": None,
-            "available": value is not None, "tracked": k.tracked, "explanation": k.explanation,
+            "target_status": None, "available": value is not None, "tracked": k.tracked, "explanation": k.explanation,
             "completeness_percent": share, "note": note, "drill": k.drill}
 
 

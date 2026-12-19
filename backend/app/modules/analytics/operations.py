@@ -42,7 +42,6 @@ from app.models.enums import (
     OrderStatus,
     TicketStatus,
 )
-from app.modules.analytics import kpis
 from app.modules.analytics.business_day import Hours
 from app.modules.analytics.facts import Filters, Window, collect
 from app.modules.analytics.service import CLASS_LABELS, Run, _departments, _windows
@@ -75,7 +74,7 @@ def _wins(r: Run) -> list[Window]:
 
 
 def _base(r: Run, keys: list[str]) -> dict:
-    return {**r.meta(), "totals": kpis.cards(keys, r.cur, r.prev, r.perms)}
+    return {**r.meta(), "totals": r.cards(keys)}
 
 
 def _minutes(seconds: float | None) -> float | None:

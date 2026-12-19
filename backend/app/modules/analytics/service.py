@@ -1,7 +1,7 @@
 """Reports built from the KPI engine (Phase 7): resolve who may see which locations, turn a period into each
 location's business-day window, collect the facts and shape them for the dashboard, report tables and exports."""
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
@@ -14,6 +14,7 @@ from app.models.enums import OrderChannel, SalesClass
 from app.modules.analytics import kpis
 from app.modules.analytics.business_day import Hours, Period, comparison, period
 from app.modules.analytics.facts import Catalog, Facts, Filters, Window, collect
+from app.modules.analytics.targets import Layout
 
 CHANNEL_LABELS = {"dine_in": "Dine-in", "takeout": "Takeout", "delivery": "Delivery", "online": "Online ordering",
                   "qr": "QR table ordering", "catering": "Catering"}
@@ -48,6 +49,13 @@ class Run:
     perms: frozenset[str]
     query: Query
     generated_at: datetime
+    layout: Layout = field(default_factory=Layout)
+
+    def cards(self, keys: list[str], *, arrange: bool = False) -> list[dict]:
+        """KPI cards the caller may see, with the tenant's labels and targets (``arrange``: dashboards also drop
+        hidden KPIs and follow the tenant's order)."""
+        return self.layout.decorate(kpis.cards(keys, self.cur, self.prev, self.perms), self.locations,
+                                    self.cur.business_days, arrange=arrange)
 
     def meta(self) -> dict:
         return {
@@ -128,7 +136,7 @@ def run(ctx: Ctx, q: Query) -> Run:
         cut = now - primary.day_start(today) if partial and cmp.end < today else None
         pw, pdays = _windows(locs, cmp, cut=cut, now=now)
         prev = collect(ctx.db, pw, f, catalog=catalog, business_days=pdays)
-    return Run(locs, per, cmp, partial, cur, prev, ctx.principal.permissions, q, now)
+    return Run(locs, per, cmp, partial, cur, prev, ctx.principal.permissions, q, now, Layout.load(ctx.db))
 
 
 # ---------- shaping ----------
@@ -227,8 +235,17 @@ def _departments(f: Facts) -> list[dict]:
              "cost_cents": int(v["cost_cents"])} for k, v in sorted(f.labour_by_department.items())]
 
 
+def dashboard_keys(ctx: Ctx) -> list[str]:
+    """The user's own choice of overview cards (Phase 7c), or the primary KPIs."""
+    from app.models import DashboardPreference
+
+    pref = ctx.db.get(DashboardPreference, ctx.principal.employee_id) if ctx.principal.employee_id else None
+    keys = [k for k in (pref.cards or []) if k in kpis.KPIS] if pref else []
+    return keys or kpis.PRIMARY
+
+
 def dashboard(ctx: Ctx, r: Run) -> dict:
-    out = {**r.meta(), "cards": kpis.cards(kpis.PRIMARY, r.cur, r.prev, r.perms),
+    out = {**r.meta(), "cards": r.cards(dashboard_keys(ctx), arrange=True),
            "daily": _daily(r), "hourly": _hourly(r.cur), "channels": _channels(r.cur, r.prev),
            "categories": _categories(r.cur), "sales_classes": _classes(r.cur), "payments": _payments(r.cur),
            "top_products": _products(r.cur, 10)}
@@ -238,7 +255,7 @@ def dashboard(ctx: Ctx, r: Run) -> dict:
 
 
 def sales(ctx: Ctx, r: Run) -> dict:
-    out = {**r.meta(), "totals": kpis.cards(kpis.SALES, r.cur, r.prev, r.perms), "daily": _daily(r),
+    out = {**r.meta(), "totals": r.cards(kpis.SALES), "daily": _daily(r),
            "hourly": _hourly(r.cur), "channels": _channels(r.cur, r.prev), "categories": _categories(r.cur),
            "sales_classes": _classes(r.cur), "products": _products(r.cur), "payments": _payments(r.cur)}
     if P.ANALYTICS_LABOUR in r.perms:
@@ -250,7 +267,7 @@ def sales(ctx: Ctx, r: Run) -> dict:
 
 def financial(ctx: Ctx, r: Run) -> dict:
     ctx.principal.require(P.ANALYTICS_FINANCIAL)
-    out = {**r.meta(), "totals": kpis.cards(kpis.FINANCIAL, r.cur, r.prev, r.perms),
+    out = {**r.meta(), "totals": r.cards(kpis.FINANCIAL),
            "notes": ["Gross profit and cost of goods are operational estimates from recipes and the stock ledger, "
                      "not accounting figures. Operating expenses are not recorded, so net profit is not shown."]}
     if P.ANALYTICS_LABOUR in r.perms:

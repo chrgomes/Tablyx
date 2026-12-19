@@ -119,6 +119,18 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | | `GET /analytics/labour` (same query) | `analytics.labour` |
 | | `GET /analytics/export?report=…\|kitchen\|menu\|inventory\|front_of_house\|labour` | `analytics.export` (+ the report's own permission) |
 | | `GET /analytics/my-shift` (the caller's own figures for today's business day) | POS session, no analytics permission |
+| | `GET /analytics/locations` (same query): each location side by side and combined · `export?report=locations` | `analytics.compare` |
+| Analytics settings (7c) | `GET /analytics/targets` · `GET /analytics/targets/history?kpi_key=` | `analytics.view` |
+| | `PUT /analytics/targets` `{kpi_key, location_id?, value}` · `DELETE /analytics/targets/{id}` (audited, old and new values) | `analytics.manage` |
+| | `PUT /analytics/kpi-settings` `{items: [{kpi_key, label, hidden, position}]}` (labels everywhere; hidden and order on dashboards) | `analytics.manage` |
+| | `GET/PUT /analytics/preferences` `{cards, filters}` (the caller's own) | `analytics.view` |
+| | `GET/POST /analytics/saved-reports` · `PUT/DELETE /analytics/saved-reports/{id}` (own; shared ones read-only to others) | `analytics.view` + the report's permissions |
+| | `POST /analytics/schedules` `{saved_report_id, frequency, weekday, day_of_month, send_hour, format, recipient_ids}` · `PUT/DELETE /analytics/schedules/{id}` · `POST /analytics/schedules/{id}/send-now` · `GET /analytics/recipients` | `analytics.view` (a file: `analytics.export`; other recipients: `analytics.manage`) |
+| | `GET/POST /analytics/comparison-periods` · `DELETE /analytics/comparison-periods/{id}` | `analytics.view` |
+| | `GET /analytics/marketing-spend` · `PUT /analytics/marketing-spend` `{location_id, month, amount_cents, note}` · `DELETE /analytics/marketing-spend/{id}` | `analytics.financial` (changes: + `analytics.manage`) |
+| | `GET /analytics/alert-rules` · `POST /analytics/alert-rules` · `PUT/DELETE /analytics/alert-rules/{id}` | `analytics.view` · changes: `analytics.manage` |
+| | `GET /analytics/alerts?status=open\|unacknowledged\|all&location_id=` · `POST /analytics/alerts/{id}/acknowledge` | `analytics.view` + location access |
+| | `GET /analytics/measurements?location_id=&kpi_key=&start=&end=` (stored day-close values) | `analytics.view` + the KPI's permission |
 | Order accuracy | `code` on `POST /orders/{id}/items/{item}/void` and `POST /orders/{id}/void` · `POST /orders/{id}/items/{item}/remake` `{code, note, approval}` (sent items; codes `wrong_item_entered`, `made_incorrectly`, `quality`, `long_wait`, `other`) | POS: `orders.void` or a manager PIN |
 | Settings for analytics | `business_hours` on `POST/PATCH /locations` · `sales_class` on categories and products · `department` on roles · `GET /roles/templates` | `locations.manage` · `menu.manage` · `roles.manage` |
 | | `hourly_rate_cents` on `POST/PATCH /employees` (returned only with `analytics.labour`) | `employees.manage` + `analytics.labour` |
