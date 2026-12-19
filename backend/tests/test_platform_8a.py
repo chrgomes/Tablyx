@@ -23,8 +23,10 @@ class Staff:
         start = ok(self.c.post(f"{API}/platform/auth/login", json={"email": email, "password": PASSWORD}))
         assert start["status"] == "setup_required" and start["qr_image"].startswith("data:image/svg+xml")
         self.secret = start["secret"]
+        self.setup_at = time.time()
+        self.setup_code = totp.code_at(self.secret, self.setup_at)
         done = ok(self.c.post(f"{API}/platform/auth/setup",
-                              json={"challenge_token": start["challenge_token"], "code": totp.code_at(self.secret)}))
+                              json={"challenge_token": start["challenge_token"], "code": self.setup_code}))
         self.recovery = done["recovery_codes"]
         self.h = {"Authorization": f"Bearer {done['access_token']}"}
 
@@ -63,9 +65,10 @@ def test_sign_in_needs_password_and_authenticator_code(staff: Staff):
     assert start["status"] == "code_required" and start.get("secret") is None
     ch = start["challenge_token"]
     # the code used at setup cannot be used again; a wrong code is refused
-    ok(c.post(f"{API}/platform/auth/verify", json={"challenge_token": ch, "code": totp.code_at(staff.secret)}), 401)
+    # (the setup code itself, not "the current code": the 30-second step may have moved on since setup)
+    ok(c.post(f"{API}/platform/auth/verify", json={"challenge_token": ch, "code": staff.setup_code}), 401)
     ok(c.post(f"{API}/platform/auth/verify", json={"challenge_token": ch, "code": "000000"}), 401)
-    nxt = totp.code_at(staff.secret, time.time() + totp.STEP)  # next step: within the drift window, not used yet
+    nxt = totp.code_at(staff.secret, staff.setup_at + totp.STEP)  # the step after setup: within the drift window
     tok = ok(c.post(f"{API}/platform/auth/verify", json={"challenge_token": ch, "code": nxt}))
     assert tok["scope"] == "platform"
 
