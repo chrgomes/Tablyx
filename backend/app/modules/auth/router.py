@@ -15,10 +15,16 @@ from app.core.errors import Conflict, Forbidden, Unauthorized
 from app.core.permissions import P
 from app.core.ratelimit import login_limiter, pin_limiter, register_limiter
 from app.core.security import decode_jwt, pin_lookup_key, sha256_hex, verify_password
-from app.models import Device, Employee, Tenant
+from app.models import Device, Employee, Plan, Tenant
 from app.models.enums import DeviceRole, DeviceStatus, TenantStatus
 from app.modules.auth import service as svc
-from app.modules.auth.schemas import LoginIn, MeOut, PinLoginIn, RegisterTenantIn, TokenOut
+from app.modules.auth.schemas import (
+    LoginIn,
+    MeOut,
+    PinLoginIn,
+    RegisterTenantIn,
+    TokenOut,
+)
 from app.modules.tenants.service import create_tenant
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -160,4 +166,5 @@ def me(ctx: Ctx = Depends(get_ctx)):
         all_locations=p.all_locations, location_ids=sorted(p.location_ids), scope=p.scope,
         tenant_id=tenant.id, tenant_name=tenant.name, tenant_status=tenant.status,
         location_id=p.location_id, device_id=p.device_id,
+        plan_code=tenant.plan_code, plan_name=ctx.db.get(Plan, tenant.plan_code).name, features=sorted(p.features),
     )

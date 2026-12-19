@@ -6,14 +6,19 @@ os.environ.setdefault("POS_DATABASE_URL", "postgresql+psycopg://pos_app:pos_app@
 os.environ.setdefault("POS_MIGRATION_DATABASE_URL",
                       "postgresql+psycopg://pos_owner:pos_owner@localhost:5432/restaurant_pos_test")
 os.environ["POS_COOKIE_SECURE"] = "false"  # the test client talks plain http
+# Existing tests use every feature; plan limits and features are tested explicitly (test_platform_8a.py).
+os.environ.setdefault("POS_SIGNUP_PLAN", "group")
+os.environ.setdefault("POS_DATA_ENCRYPTION_KEY", "tUyQDpWaXzyFjexBm7ZzfMV3jtOuDRhrxgAX9TtL0K0=")  # test-only key
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import create_engine, text  # noqa: E402
+from sqlalchemy import bindparam, create_engine, text  # noqa: E402
 
 from app.core.ratelimit import login_limiter, pin_limiter, register_limiter  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
+from app.modules.platform.auth import platform_login_limiter  # noqa: E402
+from app.modules.platform.plans import DEFAULT_PLANS  # noqa: E402
 
 API = "/api/v1"
 owner_engine = create_engine(os.environ["POS_MIGRATION_DATABASE_URL"])
@@ -21,12 +26,26 @@ owner_engine = create_engine(os.environ["POS_MIGRATION_DATABASE_URL"])
 
 @pytest.fixture(autouse=True)
 def clean_db():
-    tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
+    tables = ", ".join(t.name for t in Base.metadata.sorted_tables if t.name != "plans")
     with owner_engine.begin() as c:
         c.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
-    for limiter in (login_limiter, pin_limiter, register_limiter):
+        reset_plans(c)
+    for limiter in (login_limiter, pin_limiter, register_limiter, platform_login_limiter):
         limiter.reset()
     yield
+
+
+def reset_plans(conn) -> None:  # noqa: ANN001
+    """The plan catalogue is reference data: kept between tests, reset to its defaults (tests may edit plans)."""
+    import json
+
+    cols = list(DEFAULT_PLANS[0])
+    conn.execute(text("DELETE FROM plans WHERE code NOT IN :codes").bindparams(bindparam("codes", expanding=True)),
+                 {"codes": [p["code"] for p in DEFAULT_PLANS]})
+    for p in DEFAULT_PLANS:
+        conn.execute(text(f"INSERT INTO plans ({', '.join(cols)}) VALUES ({', '.join(':' + c for c in cols)}) "
+                          f"ON CONFLICT (code) DO UPDATE SET {', '.join(f'{c} = EXCLUDED.{c}' for c in cols[1:])}"),
+                     {**p, "features": json.dumps(p["features"])})
 
 
 def new_client() -> TestClient:

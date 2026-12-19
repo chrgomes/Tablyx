@@ -49,7 +49,8 @@ def _store(db: Session, loc: Location, day: date, vals: dict, now: datetime) -> 
                                computed_at=now) for k, (v, c) in vals.items()])
 
 
-def close_location(db: Session, loc: Location, now: datetime, catalog: Catalog | None = None) -> int:
+def close_location(db: Session, loc: Location, now: datetime, catalog: Catalog | None = None,
+                   advanced: bool = True) -> int:
     """Close the location's finished business days. Returns how many days were closed (or finalised)."""
     h = Hours.of(loc)
     today = h.day_of(now)
@@ -82,7 +83,7 @@ def close_location(db: Session, loc: Location, now: datetime, catalog: Catalog |
             rec.final, rec.closed_at = final, now
         n += 1
     # alerts look at the most recent day closed now (a backfill does not replay old breaches)
-    if latest and latest[0] >= today - timedelta(days=2):
+    if advanced and latest and latest[0] >= today - timedelta(days=2):  # alerts and insights: plan feature
         day, vals = latest
         for rule in alerts.rules_for(db, loc, AlertScope.DAY_CLOSE):
             alerts.evaluate(db, rule, loc, day, vals.get(rule.kpi_key, (None, None))[0], now)
@@ -114,11 +115,15 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
     from app.models import AlertRule
 
     now = now or utcnow()
+    from app.modules.platform.entitlements import tenant_features
+
     catalog = Catalog.load(db)
+    advanced = "advanced_analytics" in tenant_features(db)
     out = {"days_closed": 0, "live_alerts": 0}
     for loc in db.scalars(select(Location).where(Location.is_active.is_(True)).order_by(Location.name)):
-        out["days_closed"] += close_location(db, loc, now, catalog)
-        out["live_alerts"] += check_live(db, loc, now, catalog)
+        out["days_closed"] += close_location(db, loc, now, catalog, advanced=advanced)
+        if advanced:
+            out["live_alerts"] += check_live(db, loc, now, catalog)
     for rule in db.scalars(select(AlertRule).where(AlertRule.is_active.is_(True),
                                                    AlertRule.scope == AlertScope.LIVE)):
         if rule.checked_at is None or now - rule.checked_at >= LIVE_EVERY - timedelta(seconds=5):

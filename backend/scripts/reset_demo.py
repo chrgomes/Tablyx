@@ -4,7 +4,9 @@
 
 Deletes every row in every application table (all tenants), then recreates the demo through the API with
 seed_demo.py: owner@example.com / demo-password-123, staff PINs 1111 (manager), 2222 and 3333 (servers),
-4444 (cashier), 0000 (owner), and the online store at /order/ember-king-st.
+4444 (cashier), 0000 (owner), and the online store at /order/ember-king-st. The demo restaurant is on the Group plan.
+The plan catalogue is reset to its defaults, and a platform owner platform@example.com / demo-platform-pass is created
+(it sets up an authenticator app at its first sign-in at /platform).
 
 Refuses to run unless POS_ENVIRONMENT is "development" and the database is on this machine. The API server
 must be running. Devices registered before the reset must be registered again.
@@ -24,6 +26,7 @@ from app.core.config import get_settings  # noqa: E402
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 EMAIL, PASSWORD, SLUG = "owner@example.com", "demo-password-123", "ember-king-st"
+PLATFORM_EMAIL, PLATFORM_PASSWORD = "platform@example.com", "demo-platform-pass"
 
 
 def main() -> None:
@@ -42,8 +45,10 @@ def main() -> None:
 
     with psycopg.connect(url.replace("postgresql+psycopg", "postgresql")) as conn:
         tables = [r[0] for r in conn.execute(
-            "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'alembic_version'")]
+            "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
+            "AND tablename NOT IN ('alembic_version', 'plans')")]
         conn.execute("TRUNCATE " + ", ".join(f'"{t}"' for t in tables) + " RESTART IDENTITY CASCADE")
+        reset_plans(conn)
     print(f"Emptied {len(tables)} tables.")
 
     seed = Path(__file__).with_name("seed_demo.py")
@@ -61,6 +66,25 @@ def main() -> None:
     sf.update(slug=SLUG, enabled=True)
     c.put(f"/locations/{loc}/storefront", headers=h, json=sf).raise_for_status()
     print(f"Online store: /order/{SLUG}")
+
+    with psycopg.connect(url.replace("postgresql+psycopg", "postgresql")) as conn:  # the schema owner: no RLS
+        conn.execute("UPDATE tenants SET plan_code = 'group'")
+    from scripts.create_platform_admin import create
+
+    create(PLATFORM_EMAIL, "Demo Platform Owner", "owner", PLATFORM_PASSWORD)
+    print(f"Platform portal: /platform, {PLATFORM_EMAIL} / {PLATFORM_PASSWORD} (set up an authenticator app)")
+
+
+def reset_plans(conn) -> None:  # noqa: ANN001
+    import json
+
+    from app.modules.platform.plans import DEFAULT_PLANS
+
+    cols = list(DEFAULT_PLANS[0])
+    for p in DEFAULT_PLANS:
+        vals = [json.dumps(p[c]) if c == "features" else p[c] for c in cols]
+        conn.execute(f"INSERT INTO plans ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))}) "
+                     f"ON CONFLICT (code) DO UPDATE SET {', '.join(f'{c} = EXCLUDED.{c}' for c in cols[1:])}", vals)
 
 
 if __name__ == "__main__":

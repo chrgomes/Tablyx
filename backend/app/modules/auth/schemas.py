@@ -66,3 +66,6 @@ class MeOut(Schema):
     tenant_status: str
     location_id: uuid.UUID | None
     device_id: uuid.UUID | None
+    plan_code: str
+    plan_name: str
+    features: list[str]

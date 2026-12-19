@@ -7,6 +7,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.db import set_tenant
 from app.core.permissions import SYSTEM_ROLE_DEPARTMENTS, SYSTEM_ROLES
 from app.core.security import hash_password
@@ -20,10 +21,12 @@ def slugify(name: str) -> str:
     return f"{base}-{secrets.token_hex(3)}"
 
 
-def create_tenant(db: Session, data) -> tuple[Tenant, Employee]:  # noqa: ANN001
+def create_tenant(db: Session, data, plan_code: str | None = None) -> tuple[Tenant, Employee]:  # noqa: ANN001
     tenant_id = uuid.uuid4()
     set_tenant(db, tenant_id)
-    tenant = Tenant(id=tenant_id, name=data.company_name, slug=slugify(data.company_name), timezone=data.timezone)
+    plan_code = plan_code or get_settings().signup_plan
+    tenant = Tenant(id=tenant_id, name=data.company_name, slug=slugify(data.company_name), timezone=data.timezone,
+                    plan_code=plan_code)
     db.add(tenant)
     db.flush()
 

@@ -9,13 +9,19 @@ from sqlalchemy.exc import IntegrityError
 from app.core.audit import audit
 from app.core.deps import Ctx, Principal, get_ctx, require, utcnow
 from app.core.errors import AppError, Conflict, Forbidden
-from app.core.permissions import ALL_PERMISSIONS, PERMISSION_DESCRIPTIONS, ROLE_TEMPLATES, P
+from app.core.permissions import (
+    ALL_PERMISSIONS,
+    PERMISSION_DESCRIPTIONS,
+    ROLE_TEMPLATES,
+    P,
+)
 from app.core.schemas import Pin, Schema, ShortName, Stamped
 from app.core.security import hash_password, pin_lookup_key
 from app.models import Employee, EmployeeLocation, Location, Role
 from app.models.enums import Department
 from app.modules.auth.schemas import Password
 from app.modules.common import apply_patch, get_or_404, sync_links
+from app.modules.platform.entitlements import check_limit
 
 router = APIRouter(tags=["employees"])
 
@@ -143,7 +149,7 @@ class PinIn(Schema):
 # ---------- guards ----------
 def _guard_role_grant(p: Principal, perms: list[str], all_locations: bool) -> None:
     """Nobody can create/assign a role that is more powerful than their own."""
-    extra = set(perms) - p.permissions
+    extra = set(perms) - p.permissions - set(p.plan_withheld)  # held by the role, only paused by the plan
     if extra:
         raise Forbidden("You cannot grant permissions you do not hold", code="privilege_escalation",
                         details={"permissions": sorted(extra)})
@@ -277,6 +283,8 @@ def create_employee(body: EmployeeIn, ctx: Ctx = Depends(require(P.EMPLOYEES_MAN
         raise AppError("A password requires an email address", code="email_required")
     if body.hourly_rate_cents is not None:
         ctx.principal.require(P.ANALYTICS_LABOUR)
+    if body.is_active:
+        check_limit(ctx.db, ctx.tenant_id, "staff")
     e = Employee(
         role_id=role.id, first_name=body.first_name, last_name=body.last_name, display_name=body.display_name,
         email=body.email.lower() if body.email else None, phone=body.phone, is_active=body.is_active,
@@ -329,8 +337,10 @@ def patch_employee(employee_id: uuid.UUID, body: EmployeePatch, ctx: Ctx = Depen
         raise AppError("At least one active owner-level account is required", code="last_owner")
     if deactivating and not data.get("ended_on") and e.ended_on is None:  # turnover counts from the end date
         data["ended_on"] = _local_today(ctx, e)
-    if data.get("is_active") is True and not e.is_active and "ended_on" not in data:
-        data["ended_on"] = None  # rehired
+    if data.get("is_active") is True and not e.is_active:
+        check_limit(ctx.db, ctx.tenant_id, "staff")
+        if "ended_on" not in data:
+            data["ended_on"] = None  # rehired
     hired, ended = data.get("hired_on", e.hired_on), data.get("ended_on", e.ended_on)
     if hired and ended and ended < hired:
         raise AppError("The end date is before the start date", code="invalid_dates")

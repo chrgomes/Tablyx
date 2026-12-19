@@ -43,7 +43,7 @@ action_limiter = RateLimiter(limit=30, window_seconds=600)
 
 # ======================= request form =======================
 def _catering_store(db: Session, slug: str) -> Store:
-    store = _store(db, slug, ordering=False)
+    store = _store(db, slug, ordering=False, feature="catering")
     s = svc.settings_for(db, store.location.id)
     if not s.enabled:
         raise NotFound("This restaurant does not offer catering online", code="catering_unavailable")

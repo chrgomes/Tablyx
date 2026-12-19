@@ -34,11 +34,18 @@ from app.models import (
     SavedComparisonPeriod,
     SavedReport,
 )
-from app.models.enums import AlertCondition, AlertScope, AlertSeverity, ScheduleFrequency
+from app.models.enums import (
+    AlertCondition,
+    AlertScope,
+    AlertSeverity,
+    ScheduleFrequency,
+)
 from app.modules.analytics import kpis, scheduled
 from app.modules.analytics.business_day import COMPARISONS, PRESETS
+from app.modules.platform.entitlements import require_feature
 from app.modules.staff.service import emp_name
 
+ADVANCED = Depends(require_feature("advanced_analytics"))  # alerts, schedules, insights, forecasts
 router = APIRouter(prefix="/analytics", tags=["analytics settings"])
 view = require(P.ANALYTICS_VIEW)
 manage = require(P.ANALYTICS_VIEW, P.ANALYTICS_MANAGE)
@@ -406,7 +413,7 @@ def _schedule(ctx: Ctx, schedule_id: uuid.UUID) -> ReportSchedule:
     return s
 
 
-@router.post("/schedules", status_code=201)
+@router.post("/schedules", status_code=201, dependencies=[ADVANCED])
 def create_schedule(body: ScheduleIn, ctx: Ctx = Depends(view)):
     saved = _own_saved(ctx, body.saved_report_id)
     s = ReportSchedule(created_by_employee_id=ctx.principal.employee_id)
@@ -419,7 +426,7 @@ def create_schedule(body: ScheduleIn, ctx: Ctx = Depends(view)):
     return _sched_out(s, _names(ctx, [s.created_by_employee_id, *[uuid.UUID(x) for x in s.recipient_ids]]))
 
 
-@router.put("/schedules/{schedule_id}")
+@router.put("/schedules/{schedule_id}", dependencies=[ADVANCED])
 def update_schedule(schedule_id: uuid.UUID, body: ScheduleIn, ctx: Ctx = Depends(view)):
     s = _schedule(ctx, schedule_id)
     saved = ctx.db.get(SavedReport, body.saved_report_id)
@@ -432,7 +439,7 @@ def update_schedule(schedule_id: uuid.UUID, body: ScheduleIn, ctx: Ctx = Depends
     return _sched_out(s, _names(ctx, [s.created_by_employee_id, *[uuid.UUID(x) for x in s.recipient_ids]]))
 
 
-@router.delete("/schedules/{schedule_id}", status_code=204)
+@router.delete("/schedules/{schedule_id}", status_code=204, dependencies=[ADVANCED])
 def delete_schedule(schedule_id: uuid.UUID, ctx: Ctx = Depends(view)):
     s = _schedule(ctx, schedule_id)
     audit(ctx, "analytics.schedule_removed", entity_type="report_schedule", entity_id=s.id)
@@ -440,7 +447,7 @@ def delete_schedule(schedule_id: uuid.UUID, ctx: Ctx = Depends(view)):
     ctx.db.commit()
 
 
-@router.post("/schedules/{schedule_id}/send-now")
+@router.post("/schedules/{schedule_id}/send-now", dependencies=[ADVANCED])
 def send_now(schedule_id: uuid.UUID, ctx: Ctx = Depends(view)):
     """Build the report and queue its emails now (the next scheduled time does not change)."""
     s = _schedule(ctx, schedule_id)
@@ -592,7 +599,7 @@ def _apply_rule(ctx: Ctx, r: AlertRule, body: RuleIn) -> None:
     r.recipient_ids, r.is_active = [str(x) for x in dict.fromkeys(body.recipient_ids)], body.is_active
 
 
-@router.get("/alert-rules")
+@router.get("/alert-rules", dependencies=[ADVANCED])
 def list_rules(ctx: Ctx = Depends(view)):
     rows = [r for r in ctx.db.scalars(select(AlertRule).order_by(AlertRule.name))
             if _visible(ctx, r.location_id) and r.kpi_key in kpis.KPIS
@@ -601,7 +608,7 @@ def list_rules(ctx: Ctx = Depends(view)):
     return [_rule_out(r, names) for r in rows]
 
 
-@router.post("/alert-rules", status_code=201)
+@router.post("/alert-rules", status_code=201, dependencies=[ADVANCED])
 def create_rule(body: RuleIn, ctx: Ctx = Depends(manage)):
     r = AlertRule(created_by_employee_id=ctx.principal.employee_id)
     _apply_rule(ctx, r, body)
@@ -621,7 +628,7 @@ def _rule(ctx: Ctx, rule_id: uuid.UUID) -> AlertRule:
     return r
 
 
-@router.put("/alert-rules/{rule_id}")
+@router.put("/alert-rules/{rule_id}", dependencies=[ADVANCED])
 def update_rule(rule_id: uuid.UUID, body: RuleIn, ctx: Ctx = Depends(manage)):
     r = _rule(ctx, rule_id)
     before = (r.kpi_key, r.location_id, r.condition, r.threshold, r.scope)
@@ -637,7 +644,7 @@ def update_rule(rule_id: uuid.UUID, body: RuleIn, ctx: Ctx = Depends(manage)):
     return _rule_out(r, _names(ctx, body.recipient_ids))
 
 
-@router.delete("/alert-rules/{rule_id}", status_code=204)
+@router.delete("/alert-rules/{rule_id}", status_code=204, dependencies=[ADVANCED])
 def delete_rule(rule_id: uuid.UUID, ctx: Ctx = Depends(manage)):
     r = _rule(ctx, rule_id)
     audit(ctx, "analytics.alert_rule_removed", entity_type="alert_rule", entity_id=r.id, location_id=r.location_id,
@@ -664,7 +671,7 @@ def visible_events(ctx: Ctx, q) -> list[AlertEvent]:  # noqa: ANN001
             and ev.kpi_key in kpis.KPIS and kpis.allowed(kpis.KPIS[ev.kpi_key], ctx.principal.permissions)]
 
 
-@router.get("/alerts")
+@router.get("/alerts", dependencies=[ADVANCED])
 def list_alerts(status: Literal["open", "unacknowledged", "all"] = "all", location_id: uuid.UUID | None = None,
                 limit: int = Query(100, ge=1, le=500), ctx: Ctx = Depends(view)):
     q = select(AlertEvent).order_by(AlertEvent.fired_at.desc()).limit(limit)
@@ -682,7 +689,7 @@ def list_alerts(status: Literal["open", "unacknowledged", "all"] = "all", locati
     return [_event_out(e, rules, locs, names) for e in rows]
 
 
-@router.post("/alerts/{event_id}/acknowledge")
+@router.post("/alerts/{event_id}/acknowledge", dependencies=[ADVANCED])
 def acknowledge(event_id: uuid.UUID, ctx: Ctx = Depends(view)):
     ev = ctx.db.get(AlertEvent, event_id)
     if ev is None or not ctx.principal.can_access_location(ev.location_id):

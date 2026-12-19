@@ -68,6 +68,11 @@ class Settings(BaseSettings):
     jobs_enabled: bool = True
     jobs_interval_seconds: int = 15
 
+    # SaaS administration (Phase 8). New sign-ups start on this plan; platform staff sessions end after this many
+    # idle minutes.
+    signup_plan: str = "growth"
+    platform_session_minutes: int = 30
+
     login_max_failures: int = 5
     login_lockout_minutes: int = 15
 
