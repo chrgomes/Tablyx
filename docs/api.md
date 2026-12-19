@@ -110,6 +110,12 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | Cash drawers | `GET /pos/drawer` (blind unless `cash.manage`) · `POST /pos/drawer/open` · `/close` | POS + `cash.drawer` |
 | | `POST /pos/drawer/cash` (pay in; pay out and tip out need `cash.manage` or approval) | POS + `cash.drawer` |
 | | `GET /cash-drawers` · `POST /cash-drawers/{id}/close` · `GET /cash-drawers/over-short` | `cash.manage` |
+| Analytics | `GET /analytics/kpis` (definitions) · `GET /analytics/today?location_id=` | `analytics.view` |
+| | `GET /analytics/dashboard` · `GET /analytics/sales` with `location_id` (repeatable; none = all), `period`, `start`, `end`, `compare` (`previous`, `last_year`, `custom`, `none`), `compare_start`, `compare_end`, `channel` (repeatable), `employee_id` | `analytics.view` (several locations: `analytics.compare`; `employee_id`: `analytics.labour`) |
+| | `GET /analytics/financial` (same query) | `analytics.financial` |
+| | `GET /analytics/export?report=dashboard\|sales\|financial&format=csv\|xlsx\|pdf` (same query; audited) | `analytics.export` (+ the report's own permission) |
+| Settings for analytics | `business_hours` on `POST/PATCH /locations` · `sales_class` on categories and products · `department` on roles · `GET /roles/templates` | `locations.manage` · `menu.manage` · `roles.manage` |
+| | `hourly_rate_cents` on `POST/PATCH /employees` (returned only with `analytics.labour`) | `employees.manage` + `analytics.labour` |
 | Audit | `GET /audit-logs` | `audit.view` |
 | Health | `GET /health` | anon |
 
@@ -119,3 +125,7 @@ a valid approval, they return 403 with code `approval_required` or `approval_inv
 **On the clock:** when a location requires it, order and payment endpoints on the POS return 403 with code
 `clock_in_required` or `on_break`. Cash payments and cash refunds return 409 `drawer_closed` when the location
 requires a cash drawer and none is open on the till.
+
+**Analytics errors:** `location_required` (400) when no location is given without `analytics.compare`;
+`invalid_period` (400) for an unknown, inverted, future or over-a-year range. Money is in cents; percentages have
+one decimal; a KPI whose inputs are missing has `value: null` and a `note`.

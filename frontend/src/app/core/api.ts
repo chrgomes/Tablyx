@@ -48,7 +48,7 @@ export class ScopedApi {
   patch<T>(path: string, body: unknown) { return this.run(firstValueFrom(this.http.patch<T>(API_BASE + path, body, this.opts()))); }
   delete<T>(path: string) { return this.run(firstValueFrom(this.http.delete<T>(API_BASE + path, this.opts()))); }
   /** A file (PDF...) fetched with this session's credentials. */
-  blob(path: string) { return this.run(firstValueFrom(this.http.get(API_BASE + path, { ...this.opts(), responseType: 'blob' }))); }
+  blob(path: string, params?: Params) { return this.run(firstValueFrom(this.http.get(API_BASE + path, { ...this.opts(params), responseType: 'blob' }))); }
 }
 
 /** Open a fetched file in a new tab (falls back to a download when pop-ups are blocked). */
@@ -56,6 +56,13 @@ export function openBlob(b: Blob, name: string) {
   const url = URL.createObjectURL(b);
   const w = window.open(url, '_blank');
   if (!w) { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); }
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Save a fetched file (CSV, spreadsheet...) under the given name. */
+export function saveBlob(b: Blob, name: string) {
+  const url = URL.createObjectURL(b);
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 

@@ -310,3 +310,18 @@ class DrawerMovementKind(StrEnum):
     PAY_IN = "pay_in"
     PAY_OUT = "pay_out"  # petty cash, supplier COD
     TIP_OUT = "tip_out"  # cash tips paid out to staff
+
+
+class SalesClass(StrEnum):
+    """What a product counts as in sales and cost reporting (Phase 7)."""
+    FOOD = "food"
+    BEVERAGE = "beverage"  # non-alcoholic drinks
+    ALCOHOL = "alcohol"
+    OTHER = "other"  # merchandise, gift cards, fees
+
+
+class Department(StrEnum):
+    """Where a role works, for labour and staffing reports (Phase 7)."""
+    FRONT_OF_HOUSE = "front_of_house"
+    BACK_OF_HOUSE = "back_of_house"
+    MANAGEMENT = "management"

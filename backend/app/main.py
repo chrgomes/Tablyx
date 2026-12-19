@@ -8,6 +8,7 @@ from sqlalchemy import text
 from app.core.config import get_settings
 from app.core.db import engine
 from app.core.errors import install_error_handlers
+from app.modules.analytics.router import router as analytics_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.devices.router import router as devices_router
@@ -65,7 +66,7 @@ def create_app() -> FastAPI:
     for r in (auth_router, tenants_router, locations_router, employees_router, devices_router, menu_router,
               tables_router, orders_router, payments_router, kitchen_router, cloudprint_router, audit_router,
               online_router, public_router, catering_router, catering_public_router, inventory_router,
-              customers_router, staff_router):
+              customers_router, staff_router, analytics_router):
         app.include_router(r, prefix=s.api_prefix)
 
     @app.get(f"{s.api_prefix}/health", tags=["health"])

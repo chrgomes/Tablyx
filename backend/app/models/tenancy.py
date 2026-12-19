@@ -1,11 +1,19 @@
+import json
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Integer, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk, pk_fk, str_enum
 from app.models.enums import TenantStatus
+
+# Sunday to Thursday 11:30 AM to 10 PM; Friday and Saturday 11:30 AM to midnight.
+DEFAULT_BUSINESS_HOURS = {"0": ["11:30", "22:00"], "1": ["11:30", "22:00"], "2": ["11:30", "22:00"],
+                          "3": ["11:30", "22:00"], "4": ["11:30", "24:00"], "5": ["11:30", "24:00"],
+                          "6": ["11:30", "22:00"]}
+DEFAULT_BUSINESS_HOURS_JSON = json.dumps(DEFAULT_BUSINESS_HOURS, separators=(",", ":"))
 
 
 class Tenant(UUIDPk, Timestamps, Base):
@@ -48,6 +56,10 @@ class Location(UUIDPk, Timestamps, TenantScoped, Base):
     postal_code: Mapped[str | None] = mapped_column(String(10))
     phone: Mapped[str | None] = mapped_column(String(40))
     timezone: Mapped[str] = mapped_column(String(64), default="America/Toronto")
+    # Operating hours that define the business day (Phase 7): weekday "0" (Monday) … "6" -> ["HH:MM", "HH:MM"]
+    # or null when closed. A close at or before the open runs past midnight ("24:00" = midnight).
+    business_hours: Mapped[dict] = mapped_column(JSONB, default=lambda: dict(DEFAULT_BUSINESS_HOURS),
+                                                 server_default=text(f"'{DEFAULT_BUSINESS_HOURS_JSON}'::jsonb"))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     restaurant: Mapped[Restaurant] = relationship(back_populates="locations")

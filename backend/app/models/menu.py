@@ -4,7 +4,8 @@ from sqlalchemy import BigInteger, Boolean, CheckConstraint, Integer, String, Te
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk, pk_fk
+from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk, pk_fk, str_enum
+from app.models.enums import SalesClass
 
 
 class Menu(UUIDPk, Timestamps, TenantScoped, Base):
@@ -41,6 +42,9 @@ class MenuCategory(UUIDPk, Timestamps, TenantScoped, Base):
     color: Mapped[str | None] = mapped_column(String(9))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Reporting class for the products in this category (Phase 7); a product can override it.
+    sales_class: Mapped[SalesClass] = mapped_column(str_enum(SalesClass), default=SalesClass.FOOD,
+                                                    server_default="food")
 
     menu: Mapped[Menu] = relationship(back_populates="categories")
     product_links: Mapped[list["CategoryProduct"]] = relationship(
@@ -77,6 +81,7 @@ class Product(UUIDPk, Timestamps, TenantScoped, Base):
     allergens: Mapped[list[str]] = mapped_column(ARRAY(String(40)), default=list, server_default=text("'{}'"))
     dietary_tags: Mapped[list[str]] = mapped_column(ARRAY(String(40)), default=list, server_default=text("'{}'"))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    sales_class: Mapped[SalesClass | None] = mapped_column(str_enum(SalesClass))  # None = from its category
 
     variants: Mapped[list["ProductVariant"]] = relationship(
         cascade="all, delete-orphan", order_by="ProductVariant.sort_order", lazy="selectin"

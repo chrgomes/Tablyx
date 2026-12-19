@@ -44,7 +44,7 @@ def _sync_children(collection: list, incoming: list, factory, what: str) -> None
 def _category_out(c: MenuCategory) -> CategoryOut:
     return CategoryOut.model_validate({
         **{k: getattr(c, k) for k in ("id", "created_at", "updated_at", "menu_id", "name", "description", "color",
-                                      "sort_order", "is_active")},
+                                      "sort_order", "is_active", "sales_class")},
         "product_ids": [link.product_id for link in c.product_links]})
 
 
@@ -246,7 +246,7 @@ def get_product(product_id: uuid.UUID, ctx: Ctx = Depends(get_ctx)):
 def patch_product(product_id: uuid.UUID, body: ProductPatch, ctx: Ctx = Depends(MENU)):
     p = get_or_404(ctx.db, Product, product_id, "Product")
     data = body.model_dump(exclude_unset=True)
-    nullable = {"short_name", "description", "sku", "image_url", "color"}
+    nullable = {"short_name", "description", "sku", "image_url", "color", "sales_class"}
     scalars = {k: v for k, v in data.items()
                if k not in ("variants", "modifier_group_ids", "location_overrides", "category_ids")
                and (v is not None or k in nullable)}

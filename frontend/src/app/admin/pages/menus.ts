@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
-import { Menu, MenuCategory, Product } from '../../core/models';
+import { Menu, MenuCategory, Product, SalesClass } from '../../core/models';
 import { Modal } from '../../shared/modal';
 import { MoneyPipe } from '../../shared/money';
 import { Toasts } from '../../shared/toast';
@@ -82,6 +82,12 @@ import { AdminContext } from '../admin-context';
         <form id="cf" class="row g-3" (ngSubmit)="saveCat()">
           <div class="col-9"><label class="form-label" for="cn">Name</label><input id="cn" class="form-control" name="name" [(ngModel)]="catForm.name" required></div>
           <div class="col-3"><label class="form-label" for="cc">Colour</label><input id="cc" class="form-control form-control-color w-100" type="color" name="color" [(ngModel)]="catForm.color"></div>
+          <div class="col-12"><label class="form-label" for="csc">Sales class</label>
+            <select id="csc" class="form-select" name="sales_class" [(ngModel)]="catForm.sales_class">
+              <option value="food">Food</option><option value="beverage">Beverage (non-alcoholic)</option>
+              <option value="alcohol">Alcohol</option><option value="other">Other</option>
+            </select>
+            <div class="form-text">Reports split sales into food, beverage and alcohol. Products follow their category unless set on the product.</div></div>
           <div class="col-12 form-check ms-2"><input id="ca" class="form-check-input" type="checkbox" name="active" [(ngModel)]="catForm.is_active">
             <label class="form-check-label" for="ca">Visible on POS</label></div>
         </form>
@@ -115,7 +121,7 @@ export class MenusPage implements OnInit {
   selectedId = signal<string | null>(null);
   selected = computed(() => this.menus().find((m) => m.id === this.selectedId()) ?? this.menus()[0] ?? null);
   menuForm: { id?: string; name: string; description: string; location_ids: string[]; is_active: boolean } | null = null;
-  catForm: { id?: string; name: string; color: string; is_active: boolean } | null = null;
+  catForm: { id?: string; name: string; color: string; is_active: boolean; sales_class: SalesClass } | null = null;
   picking: MenuCategory | null = null;
   pickIds: string[] = [];
   filter = '';
@@ -153,7 +159,10 @@ export class MenusPage implements OnInit {
     try { await this.api.delete(`/menus/${this.menuForm.id}`); this.menuForm = null; this.selectedId.set(null); await this.load(); } catch (e) { this.toasts.error(e); }
   }
 
-  editCat(c?: MenuCategory) { this.catForm = c ? { id: c.id, name: c.name, color: c.color ?? '#6c757d', is_active: c.is_active } : { name: '', color: '#0d6efd', is_active: true }; }
+  editCat(c?: MenuCategory) {
+    this.catForm = c ? { id: c.id, name: c.name, color: c.color ?? '#6c757d', is_active: c.is_active, sales_class: c.sales_class ?? 'food' }
+      : { name: '', color: '#0d6efd', is_active: true, sales_class: 'food' };
+  }
   async saveCat() {
     const f = this.catForm, m = this.selected(); if (!f || !m) return;
     const { id, ...body } = f;

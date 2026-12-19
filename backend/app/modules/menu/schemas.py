@@ -4,6 +4,7 @@ from typing import Annotated
 from pydantic import Field, model_validator
 
 from app.core.schemas import Cents, Color, Name, Schema, SignedCents, Stamped
+from app.models.enums import SalesClass
 
 Tag = Annotated[str, Field(min_length=1, max_length=40)]
 
@@ -31,6 +32,7 @@ class CategoryIn(Schema):
     color: Color | None = None
     sort_order: int = 0
     is_active: bool = True
+    sales_class: SalesClass = SalesClass.FOOD
     product_ids: list[uuid.UUID] = []
 
 
@@ -40,6 +42,7 @@ class CategoryPatch(Schema):
     color: Color | None = None
     sort_order: int | None = None
     is_active: bool | None = None
+    sales_class: SalesClass | None = None
     product_ids: list[uuid.UUID] | None = None
 
 
@@ -50,6 +53,7 @@ class CategoryOut(Stamped):
     color: str | None
     sort_order: int
     is_active: bool
+    sales_class: SalesClass
     product_ids: list[uuid.UUID]
 
 
@@ -111,6 +115,7 @@ class ProductIn(Schema):
     allergens: list[Tag] = []
     dietary_tags: list[Tag] = []
     sort_order: int = 0
+    sales_class: SalesClass | None = None  # None = from the product's category
     variants: list[VariantIn] = []
     modifier_group_ids: list[uuid.UUID] = []
     location_overrides: list[LocationOverrideIn] = []
@@ -136,6 +141,7 @@ class ProductPatch(Schema):
     allergens: list[Tag] | None = None
     dietary_tags: list[Tag] | None = None
     sort_order: int | None = None
+    sales_class: SalesClass | None = None  # send null to follow the category again
     variants: list[VariantIn] | None = None
     modifier_group_ids: list[uuid.UUID] | None = None
     location_overrides: list[LocationOverrideIn] | None = None
@@ -162,6 +168,7 @@ class ProductOut(Stamped):
     allergens: list[str]
     dietary_tags: list[str]
     sort_order: int
+    sales_class: SalesClass | None = None
     variants: list[VariantOut]
     modifier_group_ids: list[uuid.UUID]
     location_overrides: list[LocationOverrideOut]

@@ -1,0 +1,366 @@
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import type { ChartConfiguration } from 'chart.js';
+import { CHANNELS, COMPARES, Dashboard, FinancialReport, KpiCard, PERIODS, SalesReport, kpiText } from '../../core/analytics';
+import { Api, openBlob, saveBlob } from '../../core/api';
+import { AdminSession } from '../../core/admin-session';
+import { ChartView, KpiCardView, PALETTE, SERIES, moneyTick } from '../../shared/kpi';
+import { MoneyPipe } from '../../shared/money';
+import { Toasts } from '../../shared/toast';
+import { AdminContext } from '../admin-context';
+
+type Tab = 'overview' | 'sales' | 'financial';
+
+/** Reports (Phase 7a): KPI cards with comparisons, sales trends, channel/category/item breakdowns and the financial
+ * summary, for one location or several combined, with CSV, Excel and PDF exports of exactly what is on screen. */
+@Component({
+  selector: 'app-reports',
+  imports: [FormsModule, DatePipe, DecimalPipe, MoneyPipe, KpiCardView, ChartView],
+  template: `
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <h1 class="h3 mb-0 me-auto">Reports</h1>
+      @if (canExport) {
+        <div class="btn-group btn-group-sm" role="group" aria-label="Export">
+          <button class="btn btn-outline-secondary" (click)="export('csv')" [disabled]="busy()"><i class="bi bi-filetype-csv me-1"></i>CSV</button>
+          <button class="btn btn-outline-secondary" (click)="export('xlsx')" [disabled]="busy()"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel</button>
+          <button class="btn btn-outline-secondary" (click)="export('pdf')" [disabled]="busy()"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+        </div>
+      }
+    </div>
+
+    <div class="card mb-3"><div class="card-body py-2">
+      <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-auto">
+          <label class="form-label small mb-0" for="r-period">Period</label>
+          <select id="r-period" class="form-select form-select-sm" [ngModel]="preset()" (ngModelChange)="set('preset', $event)">
+            @for (p of periods; track p.value) { <option [value]="p.value">{{ p.label }}</option> }
+          </select>
+        </div>
+        @if (preset() === 'custom') {
+          <div class="col-6 col-md-auto"><label class="form-label small mb-0" for="r-start">From</label>
+            <input id="r-start" type="date" class="form-control form-control-sm" [ngModel]="start()" (ngModelChange)="set('start', $event)"></div>
+          <div class="col-6 col-md-auto"><label class="form-label small mb-0" for="r-end">To</label>
+            <input id="r-end" type="date" class="form-control form-control-sm" [ngModel]="end()" (ngModelChange)="set('end', $event)"></div>
+        }
+        <div class="col-6 col-md-auto">
+          <label class="form-label small mb-0" for="r-compare">Compare with</label>
+          <select id="r-compare" class="form-select form-select-sm" [ngModel]="compare()" (ngModelChange)="set('compare', $event)">
+            @for (c of compares; track c.value) { <option [value]="c.value">{{ c.label }}</option> }
+          </select>
+        </div>
+        @if (compare() === 'custom') {
+          <div class="col-6 col-md-auto"><label class="form-label small mb-0" for="r-cstart">Compare from</label>
+            <input id="r-cstart" type="date" class="form-control form-control-sm" [ngModel]="cStart()" (ngModelChange)="set('cStart', $event)"></div>
+          <div class="col-6 col-md-auto"><label class="form-label small mb-0" for="r-cend">Compare to</label>
+            <input id="r-cend" type="date" class="form-control form-control-sm" [ngModel]="cEnd()" (ngModelChange)="set('cEnd', $event)"></div>
+        }
+        @if (canCompare && ctx.locations().length > 1) {
+          <div class="col-6 col-md-auto">
+            <label class="form-label small mb-0" for="r-loc">Locations</label>
+            <select id="r-loc" class="form-select form-select-sm" [ngModel]="scope()" (ngModelChange)="set('scope', $event)">
+              <option value="current">{{ ctx.location()?.name }}</option>
+              <option value="all">All locations combined</option>
+            </select>
+          </div>
+        }
+        <div class="col-12 col-md">
+          <div class="small mb-1">Channels</div>
+          <div class="d-flex flex-wrap gap-1">
+            @for (c of channelOptions; track c.value) {
+              <input type="checkbox" class="btn-check" [id]="'ch-' + c.value" [checked]="channels().includes(c.value)" (change)="toggleChannel(c.value)">
+              <label class="btn btn-sm btn-outline-secondary py-0" [for]="'ch-' + c.value">{{ c.label }}</label>
+            }
+          </div>
+        </div>
+      </div>
+    </div></div>
+
+    <ul class="nav nav-tabs mb-3">
+      <li class="nav-item"><button class="nav-link" [class.active]="tab() === 'overview'" (click)="set('tab', 'overview')">Overview</button></li>
+      <li class="nav-item"><button class="nav-link" [class.active]="tab() === 'sales'" (click)="set('tab', 'sales')">Sales</button></li>
+      @if (canFinancial) { <li class="nav-item"><button class="nav-link" [class.active]="tab() === 'financial'" (click)="set('tab', 'financial')">Financial</button></li> }
+    </ul>
+
+    @if (error()) { <div class="alert alert-warning">{{ error() }}</div> }
+    @if (meta(); as m) {
+      <div class="small text-secondary mb-2" data-testid="report-meta">
+        {{ m.locations.length > 1 ? m.locations.length + ' locations combined' : m.locations[0]?.name }} ·
+        Business days {{ m.period.start | date: 'MMM d, y' }} to {{ m.period.end | date: 'MMM d, y' }}
+        @if (m.period.partial) { <span class="badge text-bg-info">day in progress</span> }
+        @if (m.comparison; as c) { · compared with {{ c.start | date: 'MMM d, y' }} to {{ c.end | date: 'MMM d, y' }}{{ m.period.partial ? ' at the same time of day' : '' }} }
+        @if (busy()) { <span class="spinner-border spinner-border-sm ms-2"></span> }
+      </div>
+    }
+
+    @switch (tab()) {
+      @case ('overview') {
+        @if (dash(); as d) {
+          <div class="row g-3 mb-3">
+            @for (c of d.cards; track c.key) { <div class="col-6 col-md-4 col-xl-3 col-xxl-2"><app-kpi-card [card]="c" /></div> }
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-xl-8"><div class="card h-100"><div class="card-header fw-semibold">Net sales by business day</div>
+              <div class="card-body"><app-chart [config]="dailyChart()" label="Net sales by business day" /></div></div></div>
+            <div class="col-xl-4"><div class="card h-100"><div class="card-header fw-semibold">Sales by channel</div>
+              <div class="card-body"><app-chart [config]="shareChart('channel')" [height]="240" label="Net sales by channel" /></div></div></div>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-xl-8"><div class="card h-100"><div class="card-header fw-semibold">Average net sales by hour <span class="small text-secondary fw-normal">per open day</span></div>
+              <div class="card-body"><app-chart [config]="hourChart()" label="Average net sales by hour" /></div></div></div>
+            <div class="col-xl-4"><div class="card h-100"><div class="card-header fw-semibold">Food, beverage and alcohol</div>
+              <div class="card-body"><app-chart [config]="shareChart('class')" [height]="240" label="Net sales by sales class" /></div></div></div>
+          </div>
+          <div class="row g-3">
+            <div class="col-lg-6">
+              <div class="card h-100"><div class="card-header fw-semibold">Top items</div>
+                <div class="table-responsive"><table class="table table-sm mb-0 small">
+                  <thead><tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Net sales</th><th class="text-end">Share</th></tr></thead>
+                  <tbody>@for (p of d.top_products; track p.name) {
+                    <tr><td>{{ p.name }} <span class="text-secondary">· {{ p.category }}</span></td><td class="text-end">{{ p.quantity }}</td>
+                      <td class="text-end">{{ p.net_cents | money }}</td><td class="text-end">{{ p.share_percent | number: '1.1-1' }}%</td></tr>
+                  } @empty { <tr><td colspan="4" class="text-secondary">No sales in this period.</td></tr> }</tbody>
+                </table></div></div>
+            </div>
+            <div class="col-lg-6">
+              <div class="card h-100"><div class="card-header fw-semibold">{{ d.by_location ? 'By location' : 'Payment methods' }}</div>
+                <div class="table-responsive"><table class="table table-sm mb-0 small">
+                  @if (d.by_location) {
+                    <thead><tr><th>Location</th><th class="text-end">Orders</th><th class="text-end">Net sales</th></tr></thead>
+                    <tbody>@for (l of d.by_location; track l.location_id) {
+                      <tr><td>{{ l.name }}</td><td class="text-end">{{ l.orders }}</td><td class="text-end">{{ l.net_cents | money }}</td></tr> }</tbody>
+                  } @else {
+                    <thead><tr><th>Method</th><th class="text-end">Payments</th><th class="text-end">Amount</th><th class="text-end">Tips</th></tr></thead>
+                    <tbody>@for (p of d.payments; track p.method) {
+                      <tr><td>{{ p.label }}</td><td class="text-end">{{ p.count }}</td><td class="text-end">{{ p.amount_cents | money }}</td><td class="text-end">{{ p.tips_cents | money }}</td></tr>
+                    } @empty { <tr><td colspan="4" class="text-secondary">No payments in this period.</td></tr> }</tbody>
+                  }
+                </table></div></div>
+            </div>
+          </div>
+        }
+      }
+      @case ('sales') {
+        @if (sales(); as s) {
+          <div class="card mb-3"><div class="card-header fw-semibold">Sales summary</div>
+            <div class="table-responsive"><table class="table table-sm mb-0 small">
+              <thead><tr><th>Figure</th><th class="text-end">Value</th>@if (s.comparison) { <th class="text-end">Previous</th><th class="text-end">Change</th> }<th>Note</th></tr></thead>
+              <tbody>@for (k of s.totals; track k.key) {
+                <tr [attr.data-kpi]="k.key"><td [title]="k.explanation">{{ k.label }}</td><td class="text-end fw-semibold">{{ text(k) }}</td>
+                  @if (s.comparison) { <td class="text-end">{{ text(k, true) }}</td>
+                    <td class="text-end" [class.text-success]="k.status === 'good'" [class.text-danger]="k.status === 'bad'">{{ k.change_percent === null ? (k.previous === 0 && k.value ? 'new' : '—') : (k.change_percent > 0 ? '+' : '') + k.change_percent + '%' }}</td> }
+                  <td class="text-secondary">{{ k.note }}</td></tr>
+              }</tbody>
+            </table></div></div>
+          <div class="row g-3 mb-3">
+            <div class="col-lg-6"><div class="card h-100"><div class="card-header fw-semibold">By category</div>
+              <div class="table-responsive"><table class="table table-sm mb-0 small">
+                <thead><tr><th>Category</th><th class="text-end">Qty</th><th class="text-end">Gross</th><th class="text-end">Net</th><th class="text-end">Share</th></tr></thead>
+                <tbody>@for (c of s.categories; track c.name) {
+                  <tr><td>{{ c.name }}</td><td class="text-end">{{ c.quantity }}</td><td class="text-end">{{ c.gross_cents | money }}</td>
+                    <td class="text-end">{{ c.net_cents | money }}</td><td class="text-end">{{ c.share_percent | number: '1.1-1' }}%</td></tr>
+                } @empty { <tr><td colspan="5" class="text-secondary">No sales in this period.</td></tr> }</tbody>
+              </table></div></div></div>
+            <div class="col-lg-6"><div class="card h-100"><div class="card-header fw-semibold">By channel</div>
+              <div class="table-responsive"><table class="table table-sm mb-0 small">
+                <thead><tr><th>Channel</th><th class="text-end">Orders</th><th class="text-end">Net</th><th class="text-end">Share</th>@if (s.comparison) { <th class="text-end">Previous</th> }</tr></thead>
+                <tbody>@for (c of s.channels; track c.channel) {
+                  <tr><td>{{ c.label }}</td><td class="text-end">{{ c.orders }}</td><td class="text-end">{{ c.net_cents | money }}</td>
+                    <td class="text-end">{{ c.share_percent | number: '1.1-1' }}%</td>@if (s.comparison) { <td class="text-end">{{ (c.compare_net_cents ?? 0) | money }}</td> }</tr>
+                }</tbody>
+              </table></div></div></div>
+          </div>
+          @if (s.employees) {
+            <div class="card mb-3"><div class="card-header fw-semibold">By server</div>
+              <div class="table-responsive"><table class="table table-sm mb-0 small">
+                <thead><tr><th>Server</th><th class="text-end">Orders</th><th class="text-end">Net sales</th><th class="text-end">Average</th></tr></thead>
+                <tbody>@for (e of s.employees; track e.employee_id) {
+                  <tr><td>{{ e.name }}</td><td class="text-end">{{ e.orders }}</td><td class="text-end">{{ e.net_cents | money }}</td><td class="text-end">{{ e.average_cents === null ? '—' : (e.average_cents | money) }}</td></tr>
+                } @empty { <tr><td colspan="4" class="text-secondary">No sales in this period.</td></tr> }</tbody>
+              </table></div></div>
+          }
+          <div class="card"><div class="card-header fw-semibold">All items</div>
+            <div class="table-responsive"><table class="table table-sm table-hover mb-0 small">
+              <thead><tr><th>Item</th><th>Category</th><th>Class</th><th class="text-end">Qty</th><th class="text-end">Gross</th><th class="text-end">Net</th><th class="text-end">Share</th></tr></thead>
+              <tbody>@for (p of s.products; track p.name) {
+                <tr><td>{{ p.name }}</td><td>{{ p.category }}</td><td class="text-capitalize">{{ p.sales_class }}</td><td class="text-end">{{ p.quantity }}</td>
+                  <td class="text-end">{{ p.gross_cents | money }}</td><td class="text-end">{{ p.net_cents | money }}</td><td class="text-end">{{ p.share_percent | number: '1.1-1' }}%</td></tr>
+              } @empty { <tr><td colspan="7" class="text-secondary">No sales in this period.</td></tr> }</tbody>
+            </table></div></div>
+        }
+      }
+      @case ('financial') {
+        @if (fin(); as f) {
+          @for (n of f.notes; track $index) { <div class="alert alert-light border small"><i class="bi bi-info-circle me-1"></i>{{ n }}</div> }
+          <div class="row g-3 mb-3">
+            @for (c of f.totals; track c.key) { <div class="col-6 col-md-4 col-xl-3"><app-kpi-card [card]="c" /></div> }
+          </div>
+          @if (f.labour_by_department?.length) {
+            <div class="card"><div class="card-header fw-semibold">Labour by department</div>
+              <table class="table table-sm mb-0 small">
+                <thead><tr><th>Department</th><th class="text-end">Hours</th><th class="text-end">Cost</th></tr></thead>
+                <tbody>@for (d of f.labour_by_department; track d.department) {
+                  <tr><td>{{ d.label }}</td><td class="text-end">{{ d.hours | number: '1.1-1' }}</td><td class="text-end">{{ d.cost_cents | money }}</td></tr> }</tbody>
+              </table></div>
+          }
+        }
+      }
+    }`,
+})
+export class ReportsPage {
+  private api = inject(Api).admin;
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private toasts = inject(Toasts);
+  private session = inject(AdminSession);
+  ctx = inject(AdminContext);
+  periods = PERIODS;
+  compares = COMPARES;
+  channelOptions = CHANNELS;
+  canCompare = this.session.has('analytics.compare');
+  canFinancial = this.session.has('analytics.financial');
+  canExport = this.session.has('analytics.export');
+
+  // filters live in the URL so a report can be bookmarked or shared with a colleague
+  private qp = signal(this.route.snapshot.queryParamMap);
+  preset = computed(() => this.qp().get('period') ?? 'last_7_days');
+  start = computed(() => this.qp().get('start') ?? '');
+  end = computed(() => this.qp().get('end') ?? '');
+  compare = computed(() => this.qp().get('compare') ?? 'previous');
+  cStart = computed(() => this.qp().get('compare_start') ?? '');
+  cEnd = computed(() => this.qp().get('compare_end') ?? '');
+  scope = computed(() => this.qp().get('scope') ?? 'current');
+  channels = computed(() => this.qp().getAll('channel'));
+  tab = computed<Tab>(() => {
+    const t = (this.qp().get('tab') ?? 'overview') as Tab;
+    return t === 'financial' && !this.canFinancial ? 'overview' : t;
+  });
+
+  dash = signal<Dashboard | null>(null);
+  sales = signal<SalesReport | null>(null);
+  fin = signal<FinancialReport | null>(null);
+  busy = signal(false);
+  error = signal<string | null>(null);
+  meta = computed(() => ({ overview: this.dash(), sales: this.sales(), financial: this.fin() })[this.tab()]);
+  private seq = 0;
+
+  constructor() {
+    this.route.queryParamMap.subscribe((m) => this.qp.set(m));
+    effect(() => {
+      const params = this.params();
+      const tab = this.tab();
+      if (!params) return;
+      untracked(() => void this.load(tab, params));
+    });
+  }
+
+  private static readonly KEYS: Record<string, string> = {
+    preset: 'period', start: 'start', end: 'end', compare: 'compare', cStart: 'compare_start', cEnd: 'compare_end', scope: 'scope', tab: 'tab',
+  };
+
+  set(field: string, value: string) {
+    this.router.navigate([], { queryParams: { [ReportsPage.KEYS[field]]: value || null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  toggleChannel(ch: string) {
+    const cur = this.channels();
+    const next = cur.includes(ch) ? cur.filter((c) => c !== ch) : [...cur, ch];
+    this.router.navigate([], { queryParams: { channel: next.length ? next : null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** The API query, or null while a custom range is incomplete. */
+  params = computed(() => {
+    const loc = this.ctx.location();
+    if (!loc) return null;
+    if (this.preset() === 'custom' && (!this.start() || !this.end())) return null;
+    if (this.compare() === 'custom' && (!this.cStart() || !this.cEnd())) return null;
+    return {
+      location_id: this.scope() === 'all' && this.canCompare ? [] : [loc.id],
+      period: this.preset(), start: this.preset() === 'custom' ? this.start() : null, end: this.preset() === 'custom' ? this.end() : null,
+      compare: this.compare(), compare_start: this.compare() === 'custom' ? this.cStart() : null,
+      compare_end: this.compare() === 'custom' ? this.cEnd() : null, channel: this.channels(),
+    } as Record<string, string | string[] | null>;
+  });
+
+  private async load(tab: Tab, params: Record<string, string | string[] | null>) {
+    const n = ++this.seq;
+    this.busy.set(true);
+    try {
+      const path = { overview: '/analytics/dashboard', sales: '/analytics/sales', financial: '/analytics/financial' }[tab];
+      const data = await this.api.get<Dashboard & SalesReport & FinancialReport>(path, params);
+      if (n !== this.seq) return;
+      this.error.set(null);
+      if (tab === 'overview') this.dash.set(data); else if (tab === 'sales') this.sales.set(data); else this.fin.set(data);
+    } catch (e) {
+      if (n === this.seq) this.error.set((e as { message?: string }).message ?? 'Could not load the report');
+    } finally { if (n === this.seq) this.busy.set(false); }
+  }
+
+  async export(format: 'csv' | 'xlsx' | 'pdf') {
+    const params = this.params();
+    if (!params) return;
+    const report = { overview: 'dashboard', sales: 'sales', financial: 'financial' }[this.tab()];
+    this.busy.set(true);
+    try {
+      const b = await this.api.blob('/analytics/export', { ...params, report, format });
+      const name = `${report}-${this.meta()?.period.start ?? ''}-${this.meta()?.period.end ?? ''}.${format}`;
+      if (format === 'pdf') openBlob(b, name); else saveBlob(b, name);
+    } catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
+  }
+
+  text(k: KpiCard, previous = false) { return kpiText(previous ? k.previous : k.value, k.unit); }
+
+  dailyChart = computed<ChartConfiguration>(() => {
+    const d = this.dash();
+    const rows = d?.daily ?? [];
+    const cmp = !!d?.comparison;
+    const fmt = (s: string) => new Date(s + 'T12:00:00').toLocaleDateString('en-CA', { month: 'short', day: 'numeric', weekday: rows.length <= 14 ? 'short' : undefined });
+    return {
+      type: rows.length > 45 ? 'line' : 'bar',
+      data: {
+        labels: rows.map((r) => fmt(r.day)),
+        datasets: [
+          { label: 'This period', data: rows.map((r) => r.net_cents), backgroundColor: SERIES.current, borderColor: SERIES.current },
+          ...(cmp ? [{ label: 'Comparison', data: rows.map((r) => r.compare_net_cents ?? null), backgroundColor: SERIES.compare, borderColor: SERIES.compare }] : []),
+        ],
+      },
+      options: { scales: { y: { ticks: { callback: moneyTick } } },
+        plugins: { tooltip: { callbacks: {
+          title: (items) => {
+            const r = rows[items[0].dataIndex];
+            return items[0].datasetIndex === 1 && r.compare_day ? fmt(r.compare_day) : fmt(r.day);
+          },
+          label: (c) => `${c.dataset.label}: ${moneyTick(c.parsed.y ?? 0)}` } } } },
+    } as ChartConfiguration;
+  });
+
+  hourChart = computed<ChartConfiguration>(() => {
+    const rows = this.dash()?.hourly ?? [];
+    const used = rows.filter((r) => r.net_cents);
+    const from = Math.min(...(used.length ? used.map((r) => r.hour) : [11]), 11);
+    const to = Math.max(...(used.length ? used.map((r) => r.hour) : [22]), 22);
+    const span = rows.filter((r) => r.hour >= from && r.hour <= to);
+    return {
+      type: 'bar',
+      data: { labels: span.map((r) => `${((r.hour + 11) % 12) + 1}${r.hour < 12 ? 'a' : 'p'}`),
+        datasets: [{ label: 'Average net sales', data: span.map((r) => r.net_cents), backgroundColor: SERIES.current }] },
+      options: { scales: { y: { ticks: { callback: moneyTick } } }, plugins: { legend: { display: false },
+        tooltip: { callbacks: { label: (c) => moneyTick(c.parsed.y ?? 0) } } } },
+    };
+  });
+
+  shareChart(kind: 'channel' | 'class'): ChartConfiguration {
+    const d = this.dash();
+    const rows = kind === 'channel'
+      ? (d?.channels ?? []).filter((r) => r.net_cents).map((r) => ({ label: r.label, v: r.net_cents }))
+      : (d?.sales_classes ?? []).filter((r) => r.net_cents).map((r) => ({ label: r.label, v: r.net_cents }));
+    return {
+      type: 'doughnut',
+      data: { labels: rows.length ? rows.map((r) => r.label) : ['No sales'],
+        datasets: [{ data: rows.length ? rows.map((r) => r.v) : [1], backgroundColor: rows.length ? PALETTE : ['#e9ecef'] }] },
+      options: { plugins: { legend: { position: 'bottom' }, tooltip: { enabled: rows.length > 0,
+        callbacks: { label: (c) => `${c.label}: ${moneyTick(c.parsed as unknown as number)}` } } } },
+    };
+  }
+}

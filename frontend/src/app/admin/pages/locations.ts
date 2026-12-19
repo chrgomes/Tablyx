@@ -2,12 +2,23 @@ import { Component, OnInit, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../../core/api';
 import { AdminSession } from '../../core/admin-session';
-import { Location, PROVINCES, TaxRate } from '../../core/models';
+import { BusinessHours, Location, PROVINCES, TaxRate } from '../../core/models';
 import { Modal } from '../../shared/modal';
 import { Toasts } from '../../shared/toast';
 import { AdminContext } from '../admin-context';
 
-type LocForm = Partial<Location> & { name: string; province: string; restaurant_id: string; seed_default_taxes?: boolean };
+type LocForm = Partial<Location> & { name: string; province: string; restaurant_id: string; seed_default_taxes?: boolean; days?: DayRow[] };
+interface DayRow { key: string; label: string; open: boolean; from: string; to: string; }
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const DEFAULT_HOURS: BusinessHours = { 0: ['11:30', '22:00'], 1: ['11:30', '22:00'], 2: ['11:30', '22:00'], 3: ['11:30', '22:00'],
+  4: ['11:30', '24:00'], 5: ['11:30', '24:00'], 6: ['11:30', '22:00'] };
+/** <input type="time"> has no 24:00, so midnight is shown as 00:00 and a close at or before the open runs into the next day. */
+const toRows = (h: BusinessHours): DayRow[] => WEEKDAYS.map((label, i) => {
+  const w = h[String(i)];
+  return { key: String(i), label, open: !!w, from: w?.[0] ?? '11:30', to: w ? (w[1] === '24:00' ? '00:00' : w[1]) : '22:00' };
+});
+const fromRows = (rows: DayRow[]): BusinessHours =>
+  Object.fromEntries(rows.map((r) => [r.key, r.open ? [r.from, r.to === '00:00' ? '24:00' : r.to] : null]));
 type RateForm = { id?: string; name: string; rate_percent: string; tax_category_ids: string[]; is_active: boolean; sort_order: number };
 
 @Component({
@@ -66,7 +77,7 @@ type RateForm = { id?: string; name: string; rate_percent: string; tax_category_
     </div>
 
     @if (loc) {
-      <app-modal [title]="loc.id ? 'Edit location' : 'Add location'" (closed)="loc = null">
+      <app-modal [title]="loc.id ? 'Edit location' : 'Add location'" size="lg" (closed)="loc = null">
         <form id="lf" class="row g-3" (ngSubmit)="saveLoc()">
           @if (!loc.id && ctx.restaurants().length > 1) {
             <div class="col-12"><label class="form-label" for="lr">Restaurant</label>
@@ -82,6 +93,27 @@ type RateForm = { id?: string; name: string; rate_percent: string; tax_category_
           <div class="col-md-6"><label class="form-label" for="lpc">Postal code</label><input id="lpc" class="form-control" name="pc" [(ngModel)]="loc.postal_code"></div>
           <div class="col-md-6"><label class="form-label" for="lph">Phone</label><input id="lph" class="form-control" name="phone" [(ngModel)]="loc.phone"></div>
           <div class="col-md-6"><label class="form-label" for="ltz">Time zone</label><input id="ltz" class="form-control" name="tz" [(ngModel)]="loc.timezone"></div>
+          <div class="col-12">
+            <div class="form-label mb-1">Business hours</div>
+            <div class="small text-secondary mb-2">Reports count a sale toward the business day that was open when the order was closed,
+              so a 12:15 AM sale after a late Friday counts toward Friday. A closing time at or before the opening time runs past midnight.</div>
+            <table class="table table-sm align-middle mb-0" aria-label="Business hours">
+              <tbody>
+                @for (d of loc.days; track d.key) {
+                  <tr>
+                    <td class="w-25"><div class="form-check"><input class="form-check-input" type="checkbox" [id]="'bh-' + d.key" [name]="'bh-open-' + d.key" [(ngModel)]="d.open">
+                      <label class="form-check-label" [for]="'bh-' + d.key">{{ d.label }}</label></div></td>
+                    @if (d.open) {
+                      <td><input type="time" class="form-control form-control-sm" [name]="'bh-from-' + d.key" [(ngModel)]="d.from" [attr.aria-label]="d.label + ' opens'" required></td>
+                      <td class="text-center small">to</td>
+                      <td><input type="time" class="form-control form-control-sm" [name]="'bh-to-' + d.key" [(ngModel)]="d.to" [attr.aria-label]="d.label + ' closes'" required></td>
+                      <td class="small text-secondary">{{ d.to <= d.from ? 'next day' : '' }}</td>
+                    } @else { <td colspan="4" class="small text-secondary">Closed</td> }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
           @if (!loc.id) { <div class="col-12 form-check ms-2"><input id="ls" class="form-check-input" type="checkbox" name="seed" [(ngModel)]="loc.seed_default_taxes">
             <label class="form-check-label" for="ls">Add default sales taxes for this province</label></div> }
         </form>
@@ -129,12 +161,14 @@ export class LocationsPage implements OnInit {
   catNames(ids: string[]) { return this.ctx.taxCategories().filter((c) => ids.includes(c.id)).map((c) => c.name).join(', ') || '—'; }
 
   editLoc(l?: Location) {
-    this.loc = l ? { ...l } : { name: '', province: this.ctx.location()?.province ?? 'ON', restaurant_id: this.ctx.restaurant()?.id ?? '',
-      timezone: 'America/Toronto', seed_default_taxes: true };
+    this.loc = l ? { ...l, days: toRows(l.business_hours ?? DEFAULT_HOURS) }
+      : { name: '', province: this.ctx.location()?.province ?? 'ON', restaurant_id: this.ctx.restaurant()?.id ?? '',
+          timezone: 'America/Toronto', seed_default_taxes: true, days: toRows(DEFAULT_HOURS) };
   }
   async saveLoc() {
     if (!this.loc) return;
-    const { id, created_at, updated_at, ...body } = this.loc as LocForm & { created_at?: string; updated_at?: string };
+    const { id, created_at, updated_at, days, ...rest } = this.loc as LocForm & { created_at?: string; updated_at?: string };
+    const body = { ...rest, business_hours: fromRows(days ?? []) };
     try {
       if (id) { const { restaurant_id, seed_default_taxes, ...patch } = body; await this.api.patch(`/locations/${id}`, patch); }
       else { const created = await this.api.post<Location>('/locations', body); this.ctx.selectLocation(created.id); }

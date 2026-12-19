@@ -54,7 +54,8 @@ export class AdminShell implements OnInit {
   open = signal(false);
   ready = signal(false);
   nav: NavItem[] = [
-    { path: '/admin', icon: 'bi-speedometer2', label: 'Overview' },
+    { path: '/admin', icon: 'bi-speedometer2', label: 'Today' },
+    { path: '/admin/reports', icon: 'bi-graph-up', label: 'Reports', perm: 'analytics.view' },
     { path: '/admin/orders', icon: 'bi-receipt', label: 'Orders' },
     { path: '/admin/transactions', icon: 'bi-cash-coin', label: 'Transactions', perm: 'payments.view' },
     { path: '/admin/kitchen-performance', icon: 'bi-stopwatch', label: 'Kitchen performance', perm: 'kitchen.manage' },

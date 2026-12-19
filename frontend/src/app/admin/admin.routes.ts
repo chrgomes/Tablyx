@@ -4,6 +4,7 @@ import { AdminShell } from './admin-shell';
 export const ADMIN_ROUTES: Routes = [{
   path: '', component: AdminShell, children: [
     { path: '', loadComponent: () => import('./pages/dashboard').then((m) => m.DashboardPage) },
+    { path: 'reports', loadComponent: () => import('./pages/reports').then((m) => m.ReportsPage) },
     { path: 'business', loadComponent: () => import('./pages/business').then((m) => m.BusinessPage) },
     { path: 'locations', loadComponent: () => import('./pages/locations').then((m) => m.LocationsPage) },
     { path: 'employees', loadComponent: () => import('./pages/employees').then((m) => m.EmployeesPage) },
