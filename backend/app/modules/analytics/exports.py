@@ -86,6 +86,15 @@ def sections(report: str, data: dict) -> list[Section]:
         out.append(Section("Labour by department", ["Department", "Hours", "Cost"],
                            [[d["label"], d["hours"], d["cost_cents"]] for d in data["labour_by_department"]],
                            ["text", "hours", "cents"]))
+    if data.get("summary"):  # operations reports (7b): self-describing figures and tables
+        out.append(Section("Summary", ["Figure", "Value", "Note"],
+                           [[x["label"], (x["value"], x["unit"]), x["note"] or ""] for x in data["summary"]],
+                           ["text", "mixed", "text"]))
+    for t in data.get("tables") or []:
+        if t["rows"]:
+            out.append(Section(t["title"], [c["label"] for c in t["columns"]],
+                               [[r.get(c["key"]) for c in t["columns"]] for r in t["rows"]],
+                               [c["unit"] for c in t["columns"]]))
     if data.get("by_location"):
         out.append(Section("Sales by location", ["Location", "Orders", "Net sales"],
                            [[x["name"], x["orders"], x["net_cents"]] for x in data["by_location"]],

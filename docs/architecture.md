@@ -322,6 +322,29 @@ financial report), `analytics.labour` (by-server figures, labour by department, 
 sent empty; locations are checked with the same per-location rules as the rest of the API, and row-level security
 keeps every query inside the tenant.
 
+## Operations analytics (Phase 7b)
+
+**Same engine, more facts.** `analytics/operations.py` builds the Kitchen, Menu engineering, Inventory, Front of house
+and Labour reports over the same business-day windows (`service.run`) and KPI cards as 7a. Each report returns KPI
+cards, summary figures and tables that describe their own columns (`{key, label, unit}`); the Reports page renders
+them generically and `exports.sections` writes the same tables to CSV, Excel and PDF.
+
+**Order accuracy.** `order_items.void_code` (a `VoidCode`) records why an item was voided; `item_remakes`
+(append-only: the app role may only SELECT and INSERT; tenant RLS) records each item made again. A remake fires a rush
+kitchen ticket without a sale deduction (`kitchen.fire(..., deduct=False)`) and takes the recipe from stock as
+`waste` (`inventory.waste_for_remake`), so the bill, sales and theoretical food cost are unchanged while actual cost
+of goods rises. `facts._accuracy` counts closed orders with an error-coded void or a remake; the completeness of
+the KPI is the share of voids after sending that carry a code.
+
+**Course timing** comes from `order_items.sent_at` grouped by order and course (no extra column). **Turnover** uses
+`employees.hired_on` / `ended_on` (dates; deactivation fills `ended_on` with the local date).
+
+**The server's shift.** `GET /analytics/my-shift` runs the same `facts.collect` with the caller as the server filter
+over today's business day at the terminal's location; it needs a POS session but no analytics permission.
+
+**Older reports.** Staff performance and the food-cost summary now count closed orders by `closed_at` within
+business-day bounds, like the analytics engine.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

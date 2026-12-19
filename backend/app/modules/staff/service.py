@@ -235,17 +235,21 @@ def tip_report(db: Session, location: Location, start_day: date, end_day: date) 
 
 # ---------- performance ----------
 def performance(db: Session, location: Location, start_day: date, end_day: date) -> list[dict]:
-    start, end = local_bounds(location.timezone, start_day, end_day)
+    """Per employee, over business days ``start_day`` up to (not including) ``end_day``: a sale counts on the
+    business day it closed in (Phase 7b), the same rule as the analytics reports."""
+    from app.modules.analytics.business_day import Hours
+
+    start, end = Hours.of(location).bounds(start_day, end_day - timedelta(days=1))
     sales = db.execute(select(
         Order.server_employee_id, func.count(), func.coalesce(func.sum(Order.subtotal_cents - Order.discount_cents), 0),
         func.coalesce(func.sum(Order.discount_cents), 0), func.coalesce(func.sum(Order.guest_count), 0),
-    ).where(Order.location_id == location.id, Order.status != OrderStatus.VOIDED, Order.paid_cents > 0,
-            Order.server_employee_id.is_not(None), Order.opened_at >= start, Order.opened_at < end)
+    ).where(Order.location_id == location.id, Order.status == OrderStatus.CLOSED,
+            Order.server_employee_id.is_not(None), Order.closed_at >= start, Order.closed_at < end)
         .group_by(Order.server_employee_id)).all()
     items = dict(db.execute(select(Order.server_employee_id, func.coalesce(func.sum(OrderItem.quantity), 0)).join(
         OrderItem, OrderItem.order_id == Order.id).where(
-        Order.location_id == location.id, Order.status != OrderStatus.VOIDED, Order.paid_cents > 0,
-        OrderItem.status != OrderItemStatus.VOIDED, Order.opened_at >= start, Order.opened_at < end)
+        Order.location_id == location.id, Order.status == OrderStatus.CLOSED,
+        OrderItem.status != OrderItemStatus.VOIDED, Order.closed_at >= start, Order.closed_at < end)
         .group_by(Order.server_employee_id)).all())
     voids = dict(db.execute(select(OrderItem.voided_by_employee_id, func.count()).join(
         Order, Order.id == OrderItem.order_id).where(

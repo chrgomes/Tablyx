@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends
 from pydantic import EmailStr, Field, field_validator
@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.audit import audit
-from app.core.deps import Ctx, Principal, get_ctx, require
+from app.core.deps import Ctx, Principal, get_ctx, require, utcnow
 from app.core.errors import AppError, Conflict, Forbidden
 from app.core.permissions import ALL_PERMISSIONS, PERMISSION_DESCRIPTIONS, ROLE_TEMPLATES, P
 from app.core.schemas import Pin, Schema, ShortName, Stamped
@@ -71,6 +71,15 @@ class RoleTemplateOut(Schema):
     department: Department
 
 
+def _local_today(ctx: Ctx, e: Employee) -> date:
+    """Today where the employee works (their first location), else where the owner signed up."""
+    from zoneinfo import ZoneInfo
+
+    lid = next(iter(e.location_ids), None)
+    loc = ctx.db.get(Location, lid) if lid else ctx.db.scalar(select(Location).order_by(Location.created_at))
+    return utcnow().astimezone(ZoneInfo(loc.timezone)).date() if loc else utcnow().date()
+
+
 class EmployeeIn(Schema):
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str = Field(default="", max_length=100)
@@ -83,6 +92,8 @@ class EmployeeIn(Schema):
     location_ids: list[uuid.UUID] = []
     is_active: bool = True
     hourly_rate_cents: int | None = Field(default=None, ge=0, le=100_000)  # labour cost; needs analytics.labour
+    hired_on: date | None = None  # turnover reports (Phase 7b)
+    ended_on: date | None = None
 
 
 class EmployeePatch(Schema):
@@ -96,6 +107,8 @@ class EmployeePatch(Schema):
     location_ids: list[uuid.UUID] | None = None
     is_active: bool | None = None
     hourly_rate_cents: int | None = Field(default=None, ge=0, le=100_000)
+    hired_on: date | None = None
+    ended_on: date | None = None
 
 
 class EmployeeOut(Stamped):
@@ -111,12 +124,14 @@ class EmployeeOut(Stamped):
     has_password: bool
     last_login_at: datetime | None
     hourly_rate_cents: int | None = None  # only shown to users with analytics.labour
+    hired_on: date | None = None
+    ended_on: date | None = None
 
     @classmethod
     def of(cls, e: Employee, p: Principal | None = None) -> "EmployeeOut":
         return cls.model_validate({**{k: getattr(e, k) for k in (
             "id", "created_at", "updated_at", "first_name", "last_name", "display_name", "email", "phone",
-            "role_id", "location_ids", "is_active", "has_pin", "last_login_at")},
+            "role_id", "location_ids", "is_active", "has_pin", "last_login_at", "hired_on", "ended_on")},
             "has_password": e.password_hash is not None,
             "hourly_rate_cents": e.hourly_rate_cents if p is not None and p.has(P.ANALYTICS_LABOUR) else None})
 
@@ -267,7 +282,7 @@ def create_employee(body: EmployeeIn, ctx: Ctx = Depends(require(P.EMPLOYEES_MAN
         email=body.email.lower() if body.email else None, phone=body.phone, is_active=body.is_active,
         password_hash=hash_password(body.password) if body.password else None,
         pin_lookup=pin_lookup_key(ctx.tenant_id, body.pin) if body.pin else None,
-        hourly_rate_cents=body.hourly_rate_cents,
+        hourly_rate_cents=body.hourly_rate_cents, hired_on=body.hired_on, ended_on=body.ended_on,
     )
     e.location_links = [EmployeeLocation(location_id=lid) for lid in dict.fromkeys(body.location_ids)]
     ctx.db.add(e)
@@ -312,6 +327,13 @@ def patch_employee(employee_id: uuid.UUID, body: EmployeePatch, ctx: Ctx = Depen
         raise AppError("You cannot deactivate yourself or change your own role", code="self_change")
     if (deactivating or new_role) and _would_leave_no_owner(ctx, e, new_role, deactivating):
         raise AppError("At least one active owner-level account is required", code="last_owner")
+    if deactivating and not data.get("ended_on") and e.ended_on is None:  # turnover counts from the end date
+        data["ended_on"] = _local_today(ctx, e)
+    if data.get("is_active") is True and not e.is_active and "ended_on" not in data:
+        data["ended_on"] = None  # rehired
+    hired, ended = data.get("hired_on", e.hired_on), data.get("ended_on", e.ended_on)
+    if hired and ended and ended < hired:
+        raise AppError("The end date is before the start date", code="invalid_dates")
 
     changes: dict = {}
     if "hourly_rate_cents" in data:
@@ -333,8 +355,9 @@ def patch_employee(employee_id: uuid.UUID, body: EmployeePatch, ctx: Ctx = Depen
         data["email"] = data["email"].lower() if data["email"] else None
         if data["email"] is None:
             e.password_hash = None  # no email = no admin sign-in
+    nullable = ("email", "display_name", "phone", "hired_on", "ended_on")
     changes |= apply_patch(e, {k: v for k, v in data.items() if k not in ("location_ids", "password")
-                               and (v is not None or k in ("email", "display_name", "phone"))})
+                               and (v is not None or k in nullable)})
     if new_role:
         e.role = new_role
     try:

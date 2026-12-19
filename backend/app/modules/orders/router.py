@@ -9,15 +9,15 @@ from app.core.deps import Ctx, get_ctx, require_pos, utcnow
 from app.core.errors import AppError, Conflict, NotFound
 from app.core.permissions import P
 from app.core.schemas import Schema
-from app.models import Employee, Order, OrderItem
-from app.models.enums import OrderChannel, OrderItemStatus, OrderStatus, PaymentStatus
+from app.models import Employee, ItemRemake, Order, OrderItem
+from app.models.enums import OrderChannel, OrderItemStatus, OrderStatus, PaymentStatus, VoidCode
 from app.modules.common import apply_patch
 from app.modules.menu.catalog import location_menu
 from app.modules.kitchen import service as kitchen
 from app.modules.orders import service as svc
 from app.modules.orders.schemas import (
     AddItemsIn, DiscountIn, ItemPatch, OrderCreate, OrderOut, OrderPage, OrderPatch, OrderSummaryOut, RemoveDiscountIn,
-    TransferIn, VoidIn,
+    RemakeIn, TransferIn, VoidIn,
 )
 
 router = APIRouter(tags=["orders"])
@@ -180,12 +180,40 @@ def void_item(order_id: uuid.UUID, item_id: uuid.UUID, body: VoidIn, ctx: Ctx = 
     item.voided_at = utcnow()
     item.voided_by_employee_id = approver
     item.void_reason = body.reason
+    item.void_code = body.code
     svc.recalculate(ctx, order)
     if was_sent:
         kitchen.item_voided(ctx.db, order, item)
     audit(ctx, "order.item_voided", entity_type="order", entity_id=order.id, data={
         "item_id": str(item.id), "name": item.name, "quantity": item.quantity, "amount_cents": item.line_total_cents,
-        "reason": body.reason, "approved_by": str(approver)})
+        "reason": body.reason, "code": body.code.value if body.code else None, "approved_by": str(approver)})
+    return _commit(ctx, order)
+
+
+@router.post("/orders/{order_id}/items/{item_id}/remake", response_model=OrderOut)
+def remake_item(order_id: uuid.UUID, item_id: uuid.UUID, body: RemakeIn, ctx: Ctx = Depends(POS)):
+    """Make a sent item again (Phase 7b): a new kitchen ticket for it, the bill unchanged, the extra portion recorded
+    as waste and the reason kept for order accuracy. Works on open and closed orders (a guest may come back)."""
+    from app.modules.inventory import service as inventory
+
+    order = svc.load(ctx, order_id, for_update=True)
+    if order.status == OrderStatus.VOIDED:
+        raise Conflict("Order is voided", code="order_not_editable")
+    item = _item(order, item_id)
+    if item.status != OrderItemStatus.SENT:
+        raise Conflict("Only items sent to the kitchen can be remade", code="item_not_sent")
+    if body.code in (VoidCode.CUSTOMER_CHANGED_MIND, VoidCode.OUT_OF_STOCK):
+        raise AppError("Void the item instead: a remake is the same item made again", code="invalid_remake_reason")
+    approver = svc.authorize(ctx, P.ORDERS_VOID, body.approval, order.location_id)
+    ctx.db.add(ItemRemake(location_id=order.location_id, order_id=order.id, order_item_id=item.id,
+                          product_id=item.product_id, name=item.name, quantity=item.quantity, code=body.code,
+                          note=body.note, employee_id=ctx.principal.employee_id, approved_by_employee_id=approver))
+    inventory.waste_for_remake(ctx.db, order, item, f"Remake: {item.name} ({body.code.value.replace('_', ' ')})",
+                               ctx.principal.employee_id)
+    kitchen.fire(ctx.db, order, [item], rush=True, deduct=False)
+    audit(ctx, "order.item_remade", entity_type="order", entity_id=order.id, location_id=order.location_id, data={
+        "item_id": str(item.id), "name": item.name, "quantity": item.quantity, "code": body.code.value,
+        "note": body.note, "approved_by": str(approver)})
     return _commit(ctx, order)
 
 
@@ -294,6 +322,7 @@ def void_order(order_id: uuid.UUID, body: VoidIn, ctx: Ctx = Depends(POS)):
     for i in order.items:
         if i.status != OrderItemStatus.VOIDED:
             i.status, i.voided_at, i.voided_by_employee_id, i.void_reason = OrderItemStatus.VOIDED, ts, approver, body.reason
+            i.void_code = body.code
     total_before = order.total_cents
     _release_offers(ctx, order)
     order.status, order.voided_at, order.void_reason = OrderStatus.VOIDED, ts, body.reason

@@ -3686,6 +3686,70 @@
     }
    }
   },
+  "/api/v1/orders/{order_id}/items/{item_id}/remake": {
+   "post": {
+    "tags": [
+     "orders"
+    ],
+    "summary": "Remake Item",
+    "description": "Make a sent item again (Phase 7b): a new kitchen ticket for it, the bill unchanged, the extra portion recorded\nas waste and the reason kept for order accuracy. Works on open and closed orders (a guest may come back).",
+    "operationId": "remake_item_api_v1_orders__order_id__items__item_id__remake_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     },
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Item Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RemakeIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OrderOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/orders/{order_id}/send": {
    "post": {
     "tags": [
@@ -12676,6 +12740,7 @@
      "inventory"
     ],
     "summary": "Food Cost Summary",
+    "description": "Food cost over business days ``start_day``..``end_day`` (inclusive; Phase 7b: sales count on the business day\nthey closed in, as in the analytics reports), or over an exact ``start``/``end`` time range.",
     "operationId": "food_cost_summary_api_v1_inventory_food_cost_summary_get",
     "parameters": [
      {
@@ -12689,22 +12754,70 @@
       }
      },
      {
+      "name": "start_day",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start Day"
+      }
+     },
+     {
+      "name": "end_day",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End Day"
+      }
+     },
+     {
       "name": "start",
       "in": "query",
-      "required": true,
+      "required": false,
       "schema": {
-       "type": "string",
-       "format": "date-time",
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
        "title": "Start"
       }
      },
      {
       "name": "end",
       "in": "query",
-      "required": true,
+      "required": false,
       "schema": {
-       "type": "string",
-       "format": "date-time",
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
        "title": "End"
       }
      }
@@ -16322,6 +16435,961 @@
     }
    }
   },
+  "/api/v1/analytics/kitchen": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Kitchen",
+    "operationId": "kitchen_api_v1_analytics_kitchen_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "description": "One or more locations; none = all (needs analytics.compare)",
+       "default": [],
+       "title": "Location Id"
+      },
+      "description": "One or more locations; none = all (needs analytics.compare)"
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "today",
+        "yesterday",
+        "this_week",
+        "last_week",
+        "last_7_days",
+        "last_14_days",
+        "last_30_days",
+        "this_month",
+        "last_month",
+        "this_quarter",
+        "this_year",
+        "custom"
+       ],
+       "type": "string",
+       "default": "last_7_days",
+       "title": "Period"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "name": "compare",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "previous",
+        "last_year",
+        "custom",
+        "none"
+       ],
+       "type": "string",
+       "default": "previous",
+       "title": "Compare"
+      }
+     },
+     {
+      "name": "compare_start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare Start"
+      }
+     },
+     {
+      "name": "compare_end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare End"
+      }
+     },
+     {
+      "name": "channel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/OrderChannel"
+       },
+       "default": [],
+       "title": "Channel"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The server on the order (needs analytics.labour)",
+       "title": "Employee Id"
+      },
+      "description": "The server on the order (needs analytics.labour)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/menu": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Menu",
+    "operationId": "menu_api_v1_analytics_menu_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "description": "One or more locations; none = all (needs analytics.compare)",
+       "default": [],
+       "title": "Location Id"
+      },
+      "description": "One or more locations; none = all (needs analytics.compare)"
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "today",
+        "yesterday",
+        "this_week",
+        "last_week",
+        "last_7_days",
+        "last_14_days",
+        "last_30_days",
+        "this_month",
+        "last_month",
+        "this_quarter",
+        "this_year",
+        "custom"
+       ],
+       "type": "string",
+       "default": "last_7_days",
+       "title": "Period"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "name": "compare",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "previous",
+        "last_year",
+        "custom",
+        "none"
+       ],
+       "type": "string",
+       "default": "previous",
+       "title": "Compare"
+      }
+     },
+     {
+      "name": "compare_start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare Start"
+      }
+     },
+     {
+      "name": "compare_end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare End"
+      }
+     },
+     {
+      "name": "channel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/OrderChannel"
+       },
+       "default": [],
+       "title": "Channel"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The server on the order (needs analytics.labour)",
+       "title": "Employee Id"
+      },
+      "description": "The server on the order (needs analytics.labour)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/inventory": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Inventory",
+    "operationId": "inventory_api_v1_analytics_inventory_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "description": "One or more locations; none = all (needs analytics.compare)",
+       "default": [],
+       "title": "Location Id"
+      },
+      "description": "One or more locations; none = all (needs analytics.compare)"
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "today",
+        "yesterday",
+        "this_week",
+        "last_week",
+        "last_7_days",
+        "last_14_days",
+        "last_30_days",
+        "this_month",
+        "last_month",
+        "this_quarter",
+        "this_year",
+        "custom"
+       ],
+       "type": "string",
+       "default": "last_7_days",
+       "title": "Period"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "name": "compare",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "previous",
+        "last_year",
+        "custom",
+        "none"
+       ],
+       "type": "string",
+       "default": "previous",
+       "title": "Compare"
+      }
+     },
+     {
+      "name": "compare_start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare Start"
+      }
+     },
+     {
+      "name": "compare_end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare End"
+      }
+     },
+     {
+      "name": "channel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/OrderChannel"
+       },
+       "default": [],
+       "title": "Channel"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The server on the order (needs analytics.labour)",
+       "title": "Employee Id"
+      },
+      "description": "The server on the order (needs analytics.labour)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/front-of-house": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Front Of House",
+    "operationId": "front_of_house_api_v1_analytics_front_of_house_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "description": "One or more locations; none = all (needs analytics.compare)",
+       "default": [],
+       "title": "Location Id"
+      },
+      "description": "One or more locations; none = all (needs analytics.compare)"
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "today",
+        "yesterday",
+        "this_week",
+        "last_week",
+        "last_7_days",
+        "last_14_days",
+        "last_30_days",
+        "this_month",
+        "last_month",
+        "this_quarter",
+        "this_year",
+        "custom"
+       ],
+       "type": "string",
+       "default": "last_7_days",
+       "title": "Period"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "name": "compare",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "previous",
+        "last_year",
+        "custom",
+        "none"
+       ],
+       "type": "string",
+       "default": "previous",
+       "title": "Compare"
+      }
+     },
+     {
+      "name": "compare_start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare Start"
+      }
+     },
+     {
+      "name": "compare_end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare End"
+      }
+     },
+     {
+      "name": "channel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/OrderChannel"
+       },
+       "default": [],
+       "title": "Channel"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The server on the order (needs analytics.labour)",
+       "title": "Employee Id"
+      },
+      "description": "The server on the order (needs analytics.labour)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/labour": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Labour",
+    "operationId": "labour_api_v1_analytics_labour_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "description": "One or more locations; none = all (needs analytics.compare)",
+       "default": [],
+       "title": "Location Id"
+      },
+      "description": "One or more locations; none = all (needs analytics.compare)"
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "today",
+        "yesterday",
+        "this_week",
+        "last_week",
+        "last_7_days",
+        "last_14_days",
+        "last_30_days",
+        "this_month",
+        "last_month",
+        "this_quarter",
+        "this_year",
+        "custom"
+       ],
+       "type": "string",
+       "default": "last_7_days",
+       "title": "Period"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "name": "compare",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "previous",
+        "last_year",
+        "custom",
+        "none"
+       ],
+       "type": "string",
+       "default": "previous",
+       "title": "Compare"
+      }
+     },
+     {
+      "name": "compare_start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare Start"
+      }
+     },
+     {
+      "name": "compare_end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare End"
+      }
+     },
+     {
+      "name": "channel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/OrderChannel"
+       },
+       "default": [],
+       "title": "Channel"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The server on the order (needs analytics.labour)",
+       "title": "Employee Id"
+      },
+      "description": "The server on the order (needs analytics.labour)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/my-shift": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "My Shift",
+    "description": "The signed-in employee's own figures for today's business day at this terminal. No analytics permission.",
+    "operationId": "my_shift_api_v1_analytics_my_shift_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/analytics/export": {
    "get": {
     "tags": [
@@ -16338,7 +17406,12 @@
        "enum": [
         "dashboard",
         "sales",
-        "financial"
+        "financial",
+        "kitchen",
+        "menu",
+        "inventory",
+        "front_of_house",
+        "labour"
        ],
        "type": "string",
        "default": "sales",
@@ -20549,6 +21622,30 @@
        }
       ],
       "title": "Hourly Rate Cents"
+     },
+     "hired_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hired On"
+     },
+     "ended_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ended On"
      }
     },
     "type": "object",
@@ -20663,6 +21760,30 @@
        }
       ],
       "title": "Hourly Rate Cents"
+     },
+     "hired_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hired On"
+     },
+     "ended_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ended On"
      }
     },
     "type": "object",
@@ -20810,6 +21931,30 @@
        }
       ],
       "title": "Hourly Rate Cents"
+     },
+     "hired_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hired On"
+     },
+     "ended_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ended On"
      }
     },
     "type": "object",
@@ -22564,6 +23709,16 @@
        }
       ],
       "title": "Void Reason"
+     },
+     "void_code": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/VoidCode"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "created_at": {
       "type": "string",
@@ -31840,6 +32995,40 @@
     ],
     "title": "RelayStatusIn"
    },
+   "RemakeIn": {
+    "properties": {
+     "code": {
+      "$ref": "#/components/schemas/VoidCode"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "approval": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Approval"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "title": "RemakeIn"
+   },
    "RemoveDiscountIn": {
     "properties": {
      "approval": {
@@ -37184,6 +38373,20 @@
     ],
     "title": "VariantOut"
    },
+   "VoidCode": {
+    "type": "string",
+    "enum": [
+     "customer_changed_mind",
+     "wrong_item_entered",
+     "made_incorrectly",
+     "quality",
+     "long_wait",
+     "out_of_stock",
+     "other"
+    ],
+    "title": "VoidCode",
+    "description": "Why an item was voided or remade (Phase 7b). Error codes count against order accuracy."
+   },
    "VoidIn": {
     "properties": {
      "reason": {
@@ -37191,6 +38394,16 @@
       "maxLength": 200,
       "minLength": 2,
       "title": "Reason"
+     },
+     "code": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/VoidCode"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "approval": {
       "anyOf": [

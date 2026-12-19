@@ -1,6 +1,7 @@
-"""Analytics API (Phase 7a): the live Today dashboard, the KPI dashboard, sales and financial reports and their
-exports. Every figure comes from the one KPI engine (``kpis`` over ``facts``); access is checked here, per
-permission and per location, before anything is read."""
+"""Analytics API (Phases 7a and 7b): the live Today dashboard, the KPI dashboard, sales, financial and operations
+reports (kitchen, menu engineering, inventory, front of house, labour) and their exports, and a server's own
+shift. Every figure comes from the one KPI engine (``kpis`` over ``facts``); access is checked here, per permission
+and per location, before anything is read."""
 import uuid
 from datetime import date
 from typing import Literal
@@ -9,10 +10,10 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
 from app.core.audit import audit
-from app.core.deps import Ctx, require
+from app.core.deps import Ctx, require, require_pos
 from app.core.permissions import P
 from app.models.enums import OrderChannel
-from app.modules.analytics import exports, kpis, service
+from app.modules.analytics import exports, kpis, operations, service
 from app.modules.analytics import today as live
 from app.modules.analytics.business_day import COMPARISONS, PRESETS
 
@@ -67,15 +68,51 @@ def financial(q: service.Query = Depends(report_query), ctx: Ctx = Depends(requi
     return service.financial(ctx, service.run(ctx, q))
 
 
-TITLES = {"dashboard": "KPI dashboard", "sales": "Sales report", "financial": "Financial performance (estimates)"}
+@router.get("/kitchen")
+def kitchen(q: service.Query = Depends(report_query), ctx: Ctx = Depends(view)):
+    return operations.kitchen(ctx, service.run(ctx, q))
+
+
+@router.get("/menu")
+def menu(q: service.Query = Depends(report_query), ctx: Ctx = Depends(require(P.ANALYTICS_FINANCIAL))):
+    return operations.menu(ctx, service.run(ctx, q))
+
+
+@router.get("/inventory")
+def inventory(q: service.Query = Depends(report_query), ctx: Ctx = Depends(require(P.ANALYTICS_FINANCIAL))):
+    return operations.inventory(ctx, service.run(ctx, q))
+
+
+@router.get("/front-of-house")
+def front_of_house(q: service.Query = Depends(report_query), ctx: Ctx = Depends(view)):
+    return operations.front_of_house(ctx, service.run(ctx, q))
+
+
+@router.get("/labour")
+def labour(q: service.Query = Depends(report_query), ctx: Ctx = Depends(require(P.ANALYTICS_LABOUR))):
+    return operations.labour(ctx, service.run(ctx, q))
+
+
+@router.get("/my-shift")
+def my_shift(ctx: Ctx = Depends(require_pos())):
+    """The signed-in employee's own figures for today's business day at this terminal. No analytics permission."""
+    return operations.my_shift(ctx)
+
+
+TITLES = {"dashboard": "KPI dashboard", "sales": "Sales report", "financial": "Financial performance (estimates)",
+          "kitchen": "Kitchen performance", "menu": "Menu engineering", "inventory": "Inventory and food cost",
+          "front_of_house": "Front of house", "labour": "Labour: scheduled vs actual"}
+REPORTS = {"dashboard": service.dashboard, "sales": service.sales, "financial": service.financial,
+           **operations.REPORTS}
+Report = Literal["dashboard", "sales", "financial", "kitchen", "menu", "inventory", "front_of_house", "labour"]
 
 
 @router.get("/export", response_class=Response)
-def export(report: Literal["dashboard", "sales", "financial"] = "sales",
+def export(report: Report = "sales",
            format: Literal["csv", "xlsx", "pdf"] = "csv",  # noqa: A002
            q: service.Query = Depends(report_query), ctx: Ctx = Depends(require(P.ANALYTICS_EXPORT))):
     r = service.run(ctx, q)
-    data = {"dashboard": service.dashboard, "sales": service.sales, "financial": service.financial}[report](ctx, r)
+    data = REPORTS[report](ctx, r)
     fn, media = exports.FORMATS[format]
     body = fn(report, TITLES[report], data)
     audit(ctx, "analytics.exported", entity_type="report", data={

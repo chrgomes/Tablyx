@@ -1,7 +1,7 @@
 import { Component, ElementRef, OnDestroy, effect, input, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Chart, ChartConfiguration } from 'chart.js';
-import { KpiCard, kpiText } from '../core/analytics';
+import { CellUnit, Figure, KpiCard, ReportTable, cellText, kpiText } from '../core/analytics';
 
 /** One KPI tile: value, change against the comparison, a good/bad indicator, the formula on hover and a link to the records. */
 @Component({
@@ -68,3 +68,51 @@ export class ChartView implements OnDestroy {
 export const SERIES = { current: '#0d6efd', compare: '#adb5bd' };
 export const PALETTE = ['#0d6efd', '#20c997', '#fd7e14', '#6f42c1', '#d63384', '#198754', '#6c757d'];
 export const moneyTick = (v: number | string) => `$${(Number(v) / 100).toLocaleString('en-CA', { maximumFractionDigits: 0 })}`;
+
+/** Summary figures and self-describing tables of an operations report (7b); the same spec feeds the exports. */
+@Component({
+  selector: 'app-report-tables',
+  template: `
+    @if (summary().length) {
+      <div class="row g-2 mb-3">
+        @for (f of summary(); track f.key) {
+          <div class="col-6 col-md-4 col-xl-3 col-xxl-2">
+            <div class="card h-100" [attr.data-figure]="f.key"><div class="card-body py-2 px-3">
+              <div class="small text-secondary">{{ f.label }}</div>
+              <div class="fs-5 fw-semibold">{{ cell(f.value, f.unit) || '—' }}</div>
+              @if (f.note) { <div class="small text-secondary">{{ f.note }}</div> }
+            </div></div>
+          </div>
+        }
+      </div>
+    }
+    @for (t of tables(); track t.key) {
+      <div class="card mb-3" [attr.data-table]="t.key">
+        <div class="card-header py-2 d-flex"><strong class="me-auto">{{ t.title }}</strong><span class="small text-secondary">{{ t.rows.length }} rows</span></div>
+        @if (t.rows.length) {
+          <div class="table-responsive" style="max-height: 480px"><table class="table table-sm table-hover mb-0 small">
+            <thead class="sticky-top"><tr>@for (c of t.columns; track c.key) { <th [class.text-end]="c.unit !== 'text'">{{ c.label }}</th> }</tr></thead>
+            <tbody>@for (r of t.rows; track $index) {
+              <tr>@for (c of t.columns; track c.key) {
+                <td [class.text-end]="c.unit !== 'text'" [class]="tone(c.key, r[c.key])">{{ cell(r[c.key], c.unit) }}</td>
+              }</tr>
+            }</tbody>
+          </table></div>
+        } @else { <div class="card-body small text-secondary">Nothing in this period.</div> }
+        @if (t.note) { <div class="card-footer small text-secondary">{{ t.note }}</div> }
+      </div>
+    }`,
+})
+export class ReportTablesView {
+  summary = input<Figure[]>([]);
+  tables = input<ReportTable[]>([]);
+  cell = (v: string | number | null | undefined, unit: CellUnit) => cellText(v, unit);
+  /** Quadrant badges and signed variances. */
+  tone(key: string, v: string | number | null | undefined): string {
+    if (key === 'quadrant') return { Star: 'text-success fw-semibold', Plowhorse: 'text-primary', Puzzle: 'text-warning-emphasis', Dog: 'text-danger' }[v as string] ?? '';
+    if ((key === 'variance_hours' || key === 'late' || key === 'late_starts' || key === 'missed_shifts') && typeof v === 'number' && v > 0) return 'text-danger';
+    return '';
+  }
+}
+
+export const QUADRANT_COLOURS: Record<string, string> = { Star: '#198754', Plowhorse: '#0d6efd', Puzzle: '#fd7e14', Dog: '#dc3545' };

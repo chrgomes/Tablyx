@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Index, Integer, String, UniqueConstraint, func, text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Index, Integer, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -40,7 +40,8 @@ class Employee(UUIDPk, Timestamps, TenantScoped, Base):
     pin_lookup: Mapped[str | None] = mapped_column(String(64))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     hourly_rate_cents: Mapped[int | None] = mapped_column(BigInteger)  # for labour cost (Phase 6)
-    hired_on: Mapped[str | None] = mapped_column(String(10))  # YYYY-MM-DD
+    hired_on: Mapped[date | None] = mapped_column(Date)  # turnover reports (Phase 7b)
+    ended_on: Mapped[date | None] = mapped_column(Date)  # last day worked; set when deactivated
     failed_login_count: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

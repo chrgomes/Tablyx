@@ -10,8 +10,10 @@ Multi-tenant restaurant POS and hospitality management platform for the Canadian
 display, fulfillment and cloud, USB and Bluetooth printers) and Phase 4 (online, mobile and QR ordering; online
 payments, couriers and customer messages built but awaiting tests with real test accounts), Phase 5 (catering)
 Phase 6 (inventory and recipes, customers and the stamp card, time clock, scheduling, tips and cash drawers) and
-Phase 7a (the KPI engine, the live Today dashboard, reports with comparisons and CSV, Excel and PDF exports).
-See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase7a-checklist.md`).
+Phase 7a (the KPI engine, the live Today dashboard, reports with comparisons and CSV, Excel and PDF exports) and
+Phase 7b (kitchen, menu engineering, inventory, front-of-house and labour reports, order accuracy with void reasons
+and remakes, a server's own shift summary).
+See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase7b-checklist.md`).
 
 | Doc | Contents |
 | --- | --- |
@@ -25,6 +27,7 @@ See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase7a-checklis
 | [docs/phase5-checklist.md](docs/phase5-checklist.md) | Phase 5 catering: packages, quotes, deposits, production schedule, cancellation policy |
 | [docs/phase6-checklist.md](docs/phase6-checklist.md) | Phase 6 inventory, customers & loyalty, time clock, schedule, tips, cash drawers |
 | [docs/phase7a-checklist.md](docs/phase7a-checklist.md) | Phase 7a KPI dashboard: business days, KPI definitions, Today, reports, exports, access |
+| [docs/phase7b-checklist.md](docs/phase7b-checklist.md) | Phase 7b operations analytics: order accuracy, remakes, kitchen, menu engineering, inventory, front of house, labour, my shift |
 
 ## Repository layout
 

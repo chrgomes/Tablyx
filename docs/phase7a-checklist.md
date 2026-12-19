@@ -58,9 +58,9 @@ Decisions (confirmed with the product owner):
 ## Known limits / to confirm
 * Targets, saved views, scheduled reports and the daily email to the owner come in **7c** (with a scheduled
   worker and summary tables); forecasts and anomaly detection in **7d**.
-* Order accuracy needs remake and error reasons on voids (7b).
+* Order accuracy needs remake and error reasons on voids (7b). *Done in 7b.*
 * Older reports (staff performance, inventory food-cost summary) still use calendar days; they move to the
-  business-day engine in 7b.
+  business-day engine in 7b. *Done in 7b.*
 * Changing a location's business hours changes how past sales are grouped (figures are calculated live).
 * Labour cost leaves out payroll taxes, benefits and salaried staff.
 * Implemented differently from the plan: business hours are a column on `locations` (not a separate table); KPI

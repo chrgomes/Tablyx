@@ -6,7 +6,8 @@ import { AssistanceRequest, CHANNEL_LABEL, OnlineOrder, ReadyOrder } from '../co
 import { ClockStatus } from '../core/phase6';
 import { FormsModule } from '@angular/forms';
 import { Modal } from '../shared/modal';
-import { toCents } from '../shared/money';
+import { MoneyPipe, toCents } from '../shared/money';
+import { MyShift } from '../core/analytics';
 import { PosSession } from '../core/pos-session';
 import { PinPad } from '../shared/pin-pad';
 import { PrinterRelayButton } from '../shared/printer-relay';
@@ -16,7 +17,7 @@ import { PosStore } from './pos-store';
 
 @Component({
   selector: 'app-pos-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton, FormsModule, Modal],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton, FormsModule, Modal, MoneyPipe],
   template: `
     @if (!session.deviceChecked()) {
       <div class="vh-100 d-flex align-items-center justify-content-center"><span class="spinner-border"></span></div>
@@ -117,6 +118,7 @@ import { PosStore } from './pos-store';
                   <button class="list-group-item list-group-item-action" (click)="clockMenu.set(false); clockOut.set(true)" data-test="clock-out"><i class="bi bi-stop-circle me-2"></i>Clock out</button>
                 }
                 @if (c?.next_shift; as n) { <div class="list-group-item small text-secondary">Next shift {{ shiftLabel(n.starts_at, n.ends_at) }}</div> }
+                <button class="list-group-item list-group-item-action" (click)="openMyShift()" data-test="my-shift"><i class="bi bi-graph-up me-2"></i>My shift today</button>
               </div>
             }
           </div>
@@ -131,6 +133,26 @@ import { PosStore } from './pos-store';
             <button class="btn btn-sm btn-info" (click)="punch('break/end')">End break</button></div>
         }
         <div class="flex-grow-1 overflow-hidden"><router-outlet /></div>
+        @if (myShift(); as m) {
+          <app-modal title="My shift today" (closed)="myShift.set(null)">
+            <div class="small text-secondary mb-2">{{ m.location }} · business day {{ m.business_day }} · {{ m.hours.toFixed(2) }} h on the clock</div>
+            <div class="row g-2 text-center mb-3" data-test="my-shift-figures">
+              <div class="col-4"><div class="border rounded p-2"><div class="small text-secondary">Net sales</div><div class="fs-5 fw-semibold" data-test="my-net">{{ m.net_sales_cents | money }}</div></div></div>
+              <div class="col-4"><div class="border rounded p-2"><div class="small text-secondary">Checks</div><div class="fs-5 fw-semibold">{{ m.checks }}</div></div></div>
+              <div class="col-4"><div class="border rounded p-2"><div class="small text-secondary">Average check</div><div class="fs-5 fw-semibold">{{ m.average_check_cents === null ? '—' : (m.average_check_cents | money) }}</div></div></div>
+              <div class="col-4"><div class="border rounded p-2"><div class="small text-secondary">Tips</div><div class="fs-5 fw-semibold">{{ m.tips_cents | money }}</div></div></div>
+              <div class="col-4"><div class="border rounded p-2"><div class="small text-secondary">Guests</div><div class="fs-5 fw-semibold">{{ m.guests }}</div></div></div>
+              <div class="col-4"><div class="border rounded p-2"><div class="small text-secondary">Items sold</div><div class="fs-5 fw-semibold">{{ m.items_sold }}</div></div></div>
+            </div>
+            @if (m.open_checks) { <div class="alert alert-warning py-2">{{ m.open_checks }} open check{{ m.open_checks === 1 ? '' : 's' }} · {{ m.open_balance_cents | money }} still to collect</div> }
+            @if (m.top_items.length) {
+              <div class="small text-secondary mb-1">Your top items</div>
+              <ul class="list-group list-group-flush small">@for (t of m.top_items; track t.name) { <li class="list-group-item d-flex px-0"><span class="me-auto">{{ t.name }}</span>{{ t.quantity }}</li> }</ul>
+            }
+            <div class="small text-secondary mt-2">Discounts {{ m.discounts_cents | money }} · voided items {{ m.voided_items }} · remakes {{ m.remakes }}. Your own figures only; tips include card tips on your checks.</div>
+            <div footer><button class="btn btn-secondary" (click)="myShift.set(null)">Close</button></div>
+          </app-modal>
+        }
         @if (clockOut()) {
           <app-modal title="Clock out" size="sm" (closed)="clockOut.set(false)">
             <label class="form-label" for="dct">Cash tips you are taking home ($)</label>
@@ -166,6 +188,11 @@ export class PosShell implements OnInit {
   clockStatus = signal<ClockStatus | null>(null);
   clockMenu = signal(false);
   clockOut = signal(false);
+  myShift = signal<MyShift | null>(null);
+  async openMyShift() {
+    this.clockMenu.set(false);
+    try { this.myShift.set(await this.api.get<MyShift>('/analytics/my-shift')); } catch (e) { this.toasts.error(e); }
+  }
   declaredTips = 0;
   clock = signal(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
 

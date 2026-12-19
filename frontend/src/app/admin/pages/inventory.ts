@@ -388,11 +388,13 @@ export class InventoryPage {
   }
   async loadCosts() {
     const loc = this.ctx.location()?.id; const rid = this.ctx.restaurant()?.id; if (!loc || !rid) return;
-    const end = new Date(); const start = new Date(end.getTime() - 30 * 86400000);
+    // the last 30 business days (7b: sales count on the business day they closed in, as in Reports)
+    const day = (d: Date) => d.toLocaleDateString('en-CA');
+    const end = new Date(); const start = new Date(end.getTime() - 29 * 86400000);
     try {
       const [c, s, p, g] = await Promise.all([
         this.api.get<ProductCost[]>('/inventory/food-cost/products', { restaurant_id: rid }),
-        this.api.get<FoodCostSummary>('/inventory/food-cost/summary', { location_id: loc, start: start.toISOString(), end: end.toISOString() }),
+        this.api.get<FoodCostSummary>('/inventory/food-cost/summary', { location_id: loc, start_day: day(start), end_day: day(end) }),
         this.api.get<Product[]>('/products', { restaurant_id: rid }), this.api.get<ModifierGroup[]>('/modifier-groups', { restaurant_id: rid })]);
       this.costs.set(c); this.summary.set(s); this.products.set(p); this.groups.set(g);
     } catch (e) { this.toasts.error(e); }

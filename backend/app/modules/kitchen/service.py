@@ -93,12 +93,15 @@ def _employee_name(db: Session, employee_id: uuid.UUID | None) -> str | None:
     return (e.display_name or e.first_name) if e else None
 
 
-def fire(db: Session, order: Order, items: list[OrderItem], *, rush: bool = False) -> list[KitchenTicket]:
+def fire(db: Session, order: Order, items: list[OrderItem], *, rush: bool = False,
+         deduct: bool = True) -> list[KitchenTicket]:
     """Create one ticket per station for the items just sent, and queue their chits. Their recipe quantities
-    come out of the location's stock here (every channel sends through this function)."""
+    come out of the location's stock here (every channel sends through this function). A remake passes
+    ``deduct=False``: its stock is recorded as waste by the caller."""
     from app.modules.inventory import service as inventory
 
-    inventory.deduct_for_fire(db, order, items)
+    if deduct:
+        inventory.deduct_for_fire(db, order, items)
     if rush:
         order.is_rush = True
     resolve = resolver(db, order.location_id)

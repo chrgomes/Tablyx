@@ -11,7 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk, str_enum
 from app.models.enums import (
     DiscountType, FulfillmentStatus, FulfillmentType, OnlineState, OrderChannel, OrderItemStatus, OrderStatus,
-    PaymentStatus,
+    PaymentStatus, VoidCode,
 )
 
 
@@ -124,6 +124,7 @@ class OrderItem(UUIDPk, Timestamps, TenantScoped, Base):
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     voided_by_employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL")
     void_reason: Mapped[str | None] = mapped_column(String(200))
+    void_code: Mapped[VoidCode | None] = mapped_column(str_enum(VoidCode))  # Phase 7b: order accuracy
     # Catering package lines (Phase 5): the package billed, and what the kitchen makes for it
     # ([{"product_id", "name", "quantity"}], quantities already multiplied out).
     catering_package_id: Mapped[uuid.UUID | None] = fk("catering_packages.id", nullable=True, ondelete="SET NULL")
@@ -131,6 +132,26 @@ class OrderItem(UUIDPk, Timestamps, TenantScoped, Base):
 
     order: Mapped[Order] = relationship(back_populates="items")
     modifiers: Mapped[list["OrderItemModifier"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+
+
+class ItemRemake(UUIDPk, TenantScoped, Base):
+    """An item made again after it was sent (Phase 7b). The bill does not change; the kitchen gets a new ticket and
+    the recipe comes out of stock again. Append-only: the app role cannot update or delete rows."""
+    __tablename__ = "item_remakes"
+    __table_args__ = (Index("ix_item_remakes_location_created", "location_id", "created_at"),)
+
+    location_id: Mapped[uuid.UUID] = fk("locations.id", ondelete="CASCADE", index=False)
+    order_id: Mapped[uuid.UUID] = fk("orders.id", ondelete="CASCADE")
+    order_item_id: Mapped[uuid.UUID] = fk("order_items.id", ondelete="CASCADE")
+    product_id: Mapped[uuid.UUID | None] = fk("products.id", nullable=True, ondelete="SET NULL", index=False)
+    name: Mapped[str] = mapped_column(String(160))
+    quantity: Mapped[int] = mapped_column(Integer)
+    code: Mapped[VoidCode] = mapped_column(str_enum(VoidCode))
+    note: Mapped[str | None] = mapped_column(String(200))
+    employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL", index=False)
+    approved_by_employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL",
+                                                           index=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class OrderItemModifier(UUIDPk, TenantScoped, Base):

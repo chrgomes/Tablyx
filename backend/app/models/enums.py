@@ -325,3 +325,18 @@ class Department(StrEnum):
     FRONT_OF_HOUSE = "front_of_house"
     BACK_OF_HOUSE = "back_of_house"
     MANAGEMENT = "management"
+
+
+class VoidCode(StrEnum):
+    """Why an item was voided or remade (Phase 7b). Error codes count against order accuracy."""
+    CUSTOMER_CHANGED_MIND = "customer_changed_mind"
+    WRONG_ITEM_ENTERED = "wrong_item_entered"  # server rang in the wrong thing
+    MADE_INCORRECTLY = "made_incorrectly"  # kitchen made it wrong
+    QUALITY = "quality"  # cold, overcooked, foreign object
+    LONG_WAIT = "long_wait"
+    OUT_OF_STOCK = "out_of_stock"
+    OTHER = "other"
+
+
+ERROR_CODES = frozenset({VoidCode.WRONG_ITEM_ENTERED, VoidCode.MADE_INCORRECTLY, VoidCode.QUALITY,
+                         VoidCode.LONG_WAIT})

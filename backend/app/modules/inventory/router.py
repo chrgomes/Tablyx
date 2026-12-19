@@ -2,7 +2,7 @@
 waste, counts, receiving), suppliers, purchase orders, low-stock alerts, valuation and food cost."""
 import math
 import uuid
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query
@@ -360,14 +360,25 @@ def food_cost_products(restaurant_id: uuid.UUID | None = None, ctx: Ctx = Depend
 
 
 @router.get("/food-cost/summary", response_model=FoodCostSummaryOut)
-def food_cost_summary(location_id: uuid.UUID, start: datetime, end: datetime, ctx: Ctx = Depends(manage)):
-    _location(ctx, location_id)
-    if end <= start or end - start > timedelta(days=366):
+def food_cost_summary(location_id: uuid.UUID, start_day: date | None = None, end_day: date | None = None,
+                      start: datetime | None = None, end: datetime | None = None, ctx: Ctx = Depends(manage)):
+    """Food cost over business days ``start_day``..``end_day`` (inclusive; Phase 7b: sales count on the business day
+    they closed in, as in the analytics reports), or over an exact ``start``/``end`` time range."""
+    loc = _location(ctx, location_id)
+    if start_day and end_day:
+        from app.modules.analytics.business_day import Hours
+
+        if end_day < start_day or (end_day - start_day).days > 366:
+            raise AppError("Choose a period of up to a year", code="invalid_period")
+        start, end = Hours.of(loc).bounds(start_day, end_day)
+    elif start is None or end is None:
+        raise AppError("Choose a period", code="invalid_period")
+    if end <= start or end - start > timedelta(days=367):
         raise AppError("Choose a period of up to a year", code="invalid_period")
     u = svc.usage_summary(ctx.db, location_id, start, end)
     net = ctx.db.scalar(select(func.coalesce(func.sum(Order.subtotal_cents - Order.discount_cents), 0)).where(
-        Order.location_id == location_id, Order.status != OrderStatus.VOIDED, Order.paid_cents > 0,
-        Order.opened_at >= start, Order.opened_at < end)) or 0
+        Order.location_id == location_id, Order.status == OrderStatus.CLOSED,
+        Order.closed_at >= start, Order.closed_at < end)) or 0
     actual = u["usage_cents"] + u["waste_cents"] - u["count_variance_cents"] - u["adjustment_cents"]
     pct = (lambda v: round(v / net * 100, 1) if net else None)
     return FoodCostSummaryOut(net_sales_cents=int(net), **u, food_cost_percent=pct(u["usage_cents"]),

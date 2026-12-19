@@ -18,7 +18,7 @@ from app.models.online import (
     AssistanceRequest, Customer, Delivery, DeliveryIntegration, Notification, PromoCode, PromoRedemption, Storefront,
     TableSession,
 )
-from app.models.orders import Order, OrderItem, OrderItemModifier, OrderTax
+from app.models.orders import ItemRemake, Order, OrderItem, OrderItemModifier, OrderTax
 from app.models.payments import (
     LocationPaymentSettings, MerchantAccount, Payment, PaymentEvent, Refund, TerminalReader, WebhookEvent,
 )
@@ -40,7 +40,8 @@ __all__ = [
     "WebhookEvent", "KitchenPrinter", "KitchenRoute", "KitchenSettings", "KitchenStation", "KitchenTicket",
     "KitchenTicketItem", "PrintJob",
     "Location", "LocationCounter", "Menu", "MenuCategory", "MenuLocation", "Modifier", "ModifierGroup", "Order",
-    "OrderItem", "OrderItemModifier", "OrderTax", "Product", "ProductLocationOverride", "ProductModifierGroup",
+    "ItemRemake", "OrderItem", "OrderItemModifier", "OrderTax",
+    "Product", "ProductLocationOverride", "ProductModifierGroup",
     "ProductVariant", "RefreshToken", "Restaurant", "Role", "TaxCategory", "TaxRate", "TaxRateCategory", "Tenant",
 ]
 

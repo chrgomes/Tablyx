@@ -114,8 +114,16 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | | `GET /analytics/dashboard` · `GET /analytics/sales` with `location_id` (repeatable; none = all), `period`, `start`, `end`, `compare` (`previous`, `last_year`, `custom`, `none`), `compare_start`, `compare_end`, `channel` (repeatable), `employee_id` | `analytics.view` (several locations: `analytics.compare`; `employee_id`: `analytics.labour`) |
 | | `GET /analytics/financial` (same query) | `analytics.financial` |
 | | `GET /analytics/export?report=dashboard\|sales\|financial&format=csv\|xlsx\|pdf` (same query; audited) | `analytics.export` (+ the report's own permission) |
+| | `GET /analytics/kitchen` · `GET /analytics/front-of-house` (same query): `{totals, summary, tables}` | `analytics.view` |
+| | `GET /analytics/menu` · `GET /analytics/inventory` (same query) | `analytics.financial` |
+| | `GET /analytics/labour` (same query) | `analytics.labour` |
+| | `GET /analytics/export?report=…\|kitchen\|menu\|inventory\|front_of_house\|labour` | `analytics.export` (+ the report's own permission) |
+| | `GET /analytics/my-shift` (the caller's own figures for today's business day) | POS session, no analytics permission |
+| Order accuracy | `code` on `POST /orders/{id}/items/{item}/void` and `POST /orders/{id}/void` · `POST /orders/{id}/items/{item}/remake` `{code, note, approval}` (sent items; codes `wrong_item_entered`, `made_incorrectly`, `quality`, `long_wait`, `other`) | POS: `orders.void` or a manager PIN |
 | Settings for analytics | `business_hours` on `POST/PATCH /locations` · `sales_class` on categories and products · `department` on roles · `GET /roles/templates` | `locations.manage` · `menu.manage` · `roles.manage` |
 | | `hourly_rate_cents` on `POST/PATCH /employees` (returned only with `analytics.labour`) | `employees.manage` + `analytics.labour` |
+| | `hired_on`, `ended_on` (dates) on `POST/PATCH /employees`; deactivating sets `ended_on` to today unless given, reactivating clears it | `employees.manage` |
+| | `GET /inventory/food-cost/summary` takes `start_day`/`end_day` (business days, inclusive) or `start`/`end` (times) | `inventory.manage` |
 | Audit | `GET /audit-logs` | `audit.view` |
 | Health | `GET /health` | anon |
 
@@ -128,4 +136,5 @@ requires a cash drawer and none is open on the till.
 
 **Analytics errors:** `location_required` (400) when no location is given without `analytics.compare`;
 `invalid_period` (400) for an unknown, inverted, future or over-a-year range. Money is in cents; percentages have
-one decimal; a KPI whose inputs are missing has `value: null` and a `note`.
+one decimal; a KPI whose inputs are missing has `value: null` and a `note`. Remake errors: `item_not_sent` (409), `order_not_editable` (409, voided
+orders), `invalid_remake_reason` (400). Employee dates: `invalid_dates` (400) when the end is before the start.
