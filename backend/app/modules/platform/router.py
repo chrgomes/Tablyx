@@ -258,6 +258,7 @@ def end_override(tenant_id: uuid.UUID, override_id: uuid.UUID, body: ReasonIn,
     if o.ended_at is not None:
         raise AppError("This override has already ended", code="already_ended")
     o.ended_at = datetime.now(UTC)
+    ctx.db.flush()  # the session does not autoflush: the limits below must no longer count this override
     ctx.audit("platform.override_ended", tenant_id=tenant.id, reason=body.reason,
               data={"override_id": str(o.id), "kind": o.kind})
     out = _detail(ctx, tenant)

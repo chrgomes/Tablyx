@@ -21,7 +21,7 @@ class Staff:
         self.c = new_client()
         self.email = email
         start = ok(self.c.post(f"{API}/platform/auth/login", json={"email": email, "password": PASSWORD}))
-        assert start["status"] == "setup_required" and start["qr_svg"].startswith("<svg")
+        assert start["status"] == "setup_required" and start["qr_image"].startswith("data:image/svg+xml")
         self.secret = start["secret"]
         done = ok(self.c.post(f"{API}/platform/auth/setup",
                               json={"challenge_token": start["challenge_token"], "code": totp.code_at(self.secret)}))
@@ -136,10 +136,12 @@ def test_downgrade_keeps_everything_and_blocks_adding_more(staff: Staff, tenant:
     d = staff.post(f"/platform/tenants/{tid}/overrides",
                    {"kind": "locations", "amount": 1, "reason": "Second site opening, upgrading at renewal"}, 201)
     assert d["limits"][0] == {"kind": "locations", "label": "locations", "used": 1, "allowed": 2}
+    assert d["audit"][0]["action"] == "platform.override_added"  # the response already lists the change
     tenant.patch(f"/locations/{uptown['id']}", {"is_active": True})
     oid = d["overrides"][0]["id"]
     d = staff.post(f"/platform/tenants/{tid}/overrides/{oid}/end", {"reason": "Customer upgraded instead"})
     assert not d["overrides"][0]["active"]
+    assert d["limits"][0]["allowed"] == 1  # the response already reflects the ended override
     sub = tenant.get("/subscription")
     assert sub["plan"]["code"] == "starter" and sub["limits"][0]["allowed"] == 1 and sub["limits"][0]["used"] == 2
     actions = [a["action"] for a in staff.get("/platform/audit", params={"tenant_id": tid})]

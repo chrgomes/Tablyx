@@ -251,7 +251,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/MeOut"
+         "$ref": "#/components/schemas/app__modules__auth__schemas__MeOut"
         }
        }
       }
@@ -11220,7 +11220,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ReasonIn"
+        "$ref": "#/components/schemas/app__modules__catering__schemas__ReasonIn"
        }
       }
      }
@@ -11881,7 +11881,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ReasonIn"
+        "$ref": "#/components/schemas/app__modules__catering__schemas__ReasonIn"
        }
       }
      }
@@ -14011,7 +14011,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/NoteIn"
+        "$ref": "#/components/schemas/app__modules__customers__schemas__NoteIn"
        }
       }
      }
@@ -19506,6 +19506,1152 @@
     }
    }
   },
+  "/api/v1/platform/auth/login": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Login",
+    "description": "Step 1: password. Returns a short-lived challenge for the authenticator code (or for its first setup).",
+    "operationId": "login_api_v1_platform_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LoginOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/auth/setup": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Setup",
+    "description": "Step 2 on first sign-in: confirm the authenticator app. Returns one-time recovery codes, shown only now.",
+    "operationId": "setup_api_v1_platform_auth_setup_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CodeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/auth/verify": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Verify",
+    "description": "Step 2: the authenticator code (each code works once).",
+    "operationId": "verify_api_v1_platform_auth_verify_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CodeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/auth/recover": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Recover",
+    "description": "Step 2 without the phone: a one-time recovery code, used up once accepted.",
+    "operationId": "recover_api_v1_platform_auth_recover_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CodeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/auth/refresh": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Refresh",
+    "description": "Renew the session while the portal is in use (it ends after the idle timeout otherwise).",
+    "operationId": "refresh_api_v1_platform_auth_refresh_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/auth/logout": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Logout",
+    "description": "Signs this user out everywhere.",
+    "operationId": "logout_api_v1_platform_auth_logout_post",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    }
+   }
+  },
+  "/api/v1/platform/auth/me": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Me",
+    "operationId": "me_api_v1_platform_auth_me_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/app__modules__platform__auth__MeOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/auth/password": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Change Password",
+    "operationId": "change_password_api_v1_platform_auth_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasswordIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/overview": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Overview",
+    "description": "Counts for the portal home page.",
+    "operationId": "overview_api_v1_platform_overview_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "List Tenants",
+    "operationId": "list_tenants_api_v1_platform_tenants_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 120
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "plan",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Plan"
+      }
+     },
+     {
+      "name": "attention",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Attention"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Onboard",
+    "operationId": "onboard_api_v1_platform_tenants_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OnboardIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Get Tenant",
+    "operationId": "get_tenant_api_v1_platform_tenants__tenant_id__get",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/plan": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Change Plan",
+    "description": "Move a tenant to another plan. Nothing is removed on a downgrade: a tenant over its new limits keeps what it\nhas and cannot add more; areas outside the plan are hidden, and their data stays.",
+    "operationId": "change_plan_api_v1_platform_tenants__tenant_id__plan_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanChangeIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/overrides": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Add Override",
+    "operationId": "add_override_api_v1_platform_tenants__tenant_id__overrides_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OverrideIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/overrides/{override_id}/end": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "End Override",
+    "operationId": "end_override_api_v1_platform_tenants__tenant_id__overrides__override_id__end_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     },
+     {
+      "name": "override_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Override Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__modules__platform__router__ReasonIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/suspend": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Suspend",
+    "description": "Stops all sign-in, terminals, kitchen screens and online ordering at once. Nothing is deleted.",
+    "operationId": "suspend_api_v1_platform_tenants__tenant_id__suspend_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__modules__platform__router__ReasonIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/reactivate": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Reactivate",
+    "operationId": "reactivate_api_v1_platform_tenants__tenant_id__reactivate_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__modules__platform__router__ReasonIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/notes": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Add Note",
+    "operationId": "add_note_api_v1_platform_tenants__tenant_id__notes_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__modules__platform__router__NoteIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/plans": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "List Plans",
+    "operationId": "list_plans_api_v1_platform_plans_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Create Plan",
+    "operationId": "create_plan_api_v1_platform_plans_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/plans/{code}": {
+   "put": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Update Plan",
+    "description": "Edit a plan. Changes apply to its tenants at once. Retiring (is_active false) keeps existing tenants on it\nbut stops new ones; plans are never deleted.",
+    "operationId": "update_plan_api_v1_platform_plans__code__put",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Code"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanFields"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/audit": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Audit Log",
+    "operationId": "audit_log_api_v1_platform_audit_get",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant Id"
+      }
+     },
+     {
+      "name": "action",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 80
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Action"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/staff": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "List Staff",
+    "operationId": "list_staff_api_v1_platform_staff_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Create Staff",
+    "description": "The new user signs in with this password and sets up their authenticator app on first sign-in.",
+    "operationId": "create_staff_api_v1_platform_staff_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StaffIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/staff/{user_id}": {
+   "patch": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Patch Staff",
+    "operationId": "patch_staff_api_v1_platform_staff__user_id__patch",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StaffPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/staff/{user_id}/reset-two-step": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Reset Two Step",
+    "description": "For a lost phone: the user sets up a new authenticator app at their next sign-in.",
+    "operationId": "reset_two_step_api_v1_platform_staff__user_id__reset_two_step_post",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__modules__platform__router__ReasonIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/subscription": {
+   "get": {
+    "tags": [
+     "subscription"
+    ],
+    "summary": "Subscription",
+    "operationId": "subscription_api_v1_subscription_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -21414,6 +22560,26 @@
      "clocked_in"
     ],
     "title": "ClockStatusOut"
+   },
+   "CodeIn": {
+    "properties": {
+     "challenge_token": {
+      "type": "string",
+      "title": "Challenge Token"
+     },
+     "code": {
+      "type": "string",
+      "maxLength": 20,
+      "minLength": 6,
+      "title": "Code"
+     }
+    },
+    "type": "object",
+    "required": [
+     "challenge_token",
+     "code"
+    ],
+    "title": "CodeIn"
    },
    "ContactIn": {
     "properties": {
@@ -26803,6 +27969,61 @@
     ],
     "title": "LoginIn"
    },
+   "LoginOut": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "code_required",
+       "setup_required"
+      ],
+      "title": "Status"
+     },
+     "challenge_token": {
+      "type": "string",
+      "title": "Challenge Token"
+     },
+     "otpauth_uri": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Otpauth Uri"
+     },
+     "qr_image": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Qr Image"
+     },
+     "secret": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Secret"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "challenge_token"
+    ],
+    "title": "LoginOut"
+   },
    "LoyaltyAdjustIn": {
     "properties": {
      "stamps": {
@@ -26941,138 +28162,6 @@
      "percent"
     ],
     "title": "LoyaltyRewardType"
-   },
-   "MeOut": {
-    "properties": {
-     "employee_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Employee Id"
-     },
-     "first_name": {
-      "type": "string",
-      "title": "First Name"
-     },
-     "last_name": {
-      "type": "string",
-      "title": "Last Name"
-     },
-     "display_name": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Display Name"
-     },
-     "email": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Email"
-     },
-     "role_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Role Id"
-     },
-     "role_name": {
-      "type": "string",
-      "title": "Role Name"
-     },
-     "permissions": {
-      "items": {
-       "type": "string"
-      },
-      "type": "array",
-      "title": "Permissions"
-     },
-     "all_locations": {
-      "type": "boolean",
-      "title": "All Locations"
-     },
-     "location_ids": {
-      "items": {
-       "type": "string",
-       "format": "uuid"
-      },
-      "type": "array",
-      "title": "Location Ids"
-     },
-     "scope": {
-      "type": "string",
-      "enum": [
-       "admin",
-       "pos"
-      ],
-      "title": "Scope"
-     },
-     "tenant_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Tenant Id"
-     },
-     "tenant_name": {
-      "type": "string",
-      "title": "Tenant Name"
-     },
-     "tenant_status": {
-      "type": "string",
-      "title": "Tenant Status"
-     },
-     "location_id": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "uuid"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Location Id"
-     },
-     "device_id": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "uuid"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Device Id"
-     }
-    },
-    "type": "object",
-    "required": [
-     "employee_id",
-     "first_name",
-     "last_name",
-     "display_name",
-     "email",
-     "role_id",
-     "role_name",
-     "permissions",
-     "all_locations",
-     "location_ids",
-     "scope",
-     "tenant_id",
-     "tenant_name",
-     "tenant_status",
-     "location_id",
-     "device_id"
-    ],
-    "title": "MeOut"
    },
    "MenuIn": {
     "properties": {
@@ -27871,26 +28960,6 @@
     ],
     "title": "MovementOut"
    },
-   "NoteIn": {
-    "properties": {
-     "body": {
-      "type": "string",
-      "maxLength": 2000,
-      "minLength": 1,
-      "title": "Body"
-     },
-     "pinned": {
-      "type": "boolean",
-      "title": "Pinned",
-      "default": false
-     }
-    },
-    "type": "object",
-    "required": [
-     "body"
-    ],
-    "title": "NoteIn"
-   },
    "NoteOut": {
     "properties": {
      "id": {
@@ -28043,6 +29112,89 @@
      "skipped"
     ],
     "title": "NotificationStatus"
+   },
+   "OnboardIn": {
+    "properties": {
+     "company_name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Company Name"
+     },
+     "restaurant_name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Restaurant Name"
+     },
+     "owner_first_name": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Owner First Name"
+     },
+     "owner_last_name": {
+      "type": "string",
+      "maxLength": 100,
+      "title": "Owner Last Name",
+      "default": ""
+     },
+     "email": {
+      "type": "string",
+      "format": "email",
+      "title": "Email"
+     },
+     "location_name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Location Name"
+     },
+     "province": {
+      "type": "string",
+      "title": "Province"
+     },
+     "city": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "City"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone",
+      "default": "America/Toronto"
+     },
+     "plan_code": {
+      "type": "string",
+      "title": "Plan Code"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "company_name",
+     "restaurant_name",
+     "owner_first_name",
+     "email",
+     "location_name",
+     "province",
+     "plan_code",
+     "reason"
+    ],
+    "title": "OnboardIn",
+    "description": "A restaurant set up by platform staff. The owner gets a one-time password to sign in with and change."
    },
    "OnlineOrderOut": {
     "properties": {
@@ -29324,6 +30476,68 @@
     ],
     "title": "OverShortRow"
    },
+   "OverrideIn": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "locations",
+       "devices",
+       "staff",
+       "feature"
+      ],
+      "title": "Kind"
+     },
+     "amount": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1000.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount"
+     },
+     "feature": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Feature"
+     },
+     "ends_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends On"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "reason"
+    ],
+    "title": "OverrideIn"
+   },
    "OwnDeliveryStatusIn": {
     "properties": {
      "status": {
@@ -30041,6 +31255,28 @@
      "total"
     ],
     "title": "Page[MovementOut]"
+   },
+   "PasswordIn": {
+    "properties": {
+     "current_password": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Current Password"
+     },
+     "new_password": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 12,
+      "title": "New Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "current_password",
+     "new_password"
+    ],
+    "title": "PasswordIn"
    },
    "PayIn": {
     "properties": {
@@ -31024,6 +32260,270 @@
      "pin"
     ],
     "title": "PinLoginIn"
+   },
+   "PlanChangeIn": {
+    "properties": {
+     "plan_code": {
+      "type": "string",
+      "title": "Plan Code"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "plan_code",
+     "reason"
+    ],
+    "title": "PlanChangeIn"
+   },
+   "PlanFields": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "price_cents": {
+      "type": "integer",
+      "maximum": 10000000.0,
+      "minimum": 0.0,
+      "title": "Price Cents"
+     },
+     "extra_location_price_cents": {
+      "type": "integer",
+      "maximum": 10000000.0,
+      "minimum": 0.0,
+      "title": "Extra Location Price Cents",
+      "default": 0
+     },
+     "included_locations": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Included Locations"
+     },
+     "max_locations": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Locations"
+     },
+     "max_devices": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Devices"
+     },
+     "devices_per_location": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Devices Per Location"
+     },
+     "max_staff": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Staff"
+     },
+     "features": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Features",
+      "default": []
+     },
+     "sort_order": {
+      "type": "integer",
+      "title": "Sort Order",
+      "default": 0
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active",
+      "default": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "price_cents"
+    ],
+    "title": "PlanFields"
+   },
+   "PlanIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "price_cents": {
+      "type": "integer",
+      "maximum": 10000000.0,
+      "minimum": 0.0,
+      "title": "Price Cents"
+     },
+     "extra_location_price_cents": {
+      "type": "integer",
+      "maximum": 10000000.0,
+      "minimum": 0.0,
+      "title": "Extra Location Price Cents",
+      "default": 0
+     },
+     "included_locations": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Included Locations"
+     },
+     "max_locations": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Locations"
+     },
+     "max_devices": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Devices"
+     },
+     "devices_per_location": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Devices Per Location"
+     },
+     "max_staff": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Staff"
+     },
+     "features": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Features",
+      "default": []
+     },
+     "sort_order": {
+      "type": "integer",
+      "title": "Sort Order",
+      "default": 0
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active",
+      "default": true
+     },
+     "code": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,39}$",
+      "title": "Code"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "price_cents",
+     "code"
+    ],
+    "title": "PlanIn"
    },
    "PolicyTier": {
     "properties": {
@@ -34302,21 +35802,6 @@
     ],
     "title": "ReadyOrderOut"
    },
-   "ReasonIn": {
-    "properties": {
-     "reason": {
-      "type": "string",
-      "maxLength": 300,
-      "minLength": 1,
-      "title": "Reason"
-     }
-    },
-    "type": "object",
-    "required": [
-     "reason"
-    ],
-    "title": "ReasonIn"
-   },
    "ReceiveIn": {
     "properties": {
      "location_id": {
@@ -36067,6 +37552,45 @@
     "type": "object",
     "title": "SendIn"
    },
+   "SessionOut": {
+    "properties": {
+     "access_token": {
+      "type": "string",
+      "title": "Access Token"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Expires At"
+     },
+     "scope": {
+      "type": "string",
+      "const": "platform",
+      "title": "Scope",
+      "default": "platform"
+     },
+     "recovery_codes": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recovery Codes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "access_token",
+     "expires_at"
+    ],
+    "title": "SessionOut"
+   },
    "ShiftIn": {
     "properties": {
      "employee_id": {
@@ -36375,6 +37899,44 @@
     ],
     "title": "SplitShare"
    },
+   "StaffIn": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "format": "email",
+      "title": "Email"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "owner",
+       "support",
+       "billing"
+      ],
+      "title": "Role"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 12,
+      "title": "Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "name",
+     "role",
+     "password"
+    ],
+    "title": "StaffIn"
+   },
    "StaffOut": {
     "properties": {
      "id": {
@@ -36393,6 +37955,52 @@
      "name"
     ],
     "title": "StaffOut"
+   },
+   "StaffPatch": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "role": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "owner",
+         "support",
+         "billing"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Role"
+     },
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     }
+    },
+    "type": "object",
+    "title": "StaffPatch"
    },
    "StaffSettingsIn": {
     "properties": {
@@ -40876,6 +42484,191 @@
     ],
     "title": "WasteLine"
    },
+   "app__modules__auth__schemas__MeOut": {
+    "properties": {
+     "employee_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Employee Id"
+     },
+     "first_name": {
+      "type": "string",
+      "title": "First Name"
+     },
+     "last_name": {
+      "type": "string",
+      "title": "Last Name"
+     },
+     "display_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "role_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Role Id"
+     },
+     "role_name": {
+      "type": "string",
+      "title": "Role Name"
+     },
+     "permissions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Permissions"
+     },
+     "all_locations": {
+      "type": "boolean",
+      "title": "All Locations"
+     },
+     "location_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "Location Ids"
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "admin",
+       "pos"
+      ],
+      "title": "Scope"
+     },
+     "tenant_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Tenant Id"
+     },
+     "tenant_name": {
+      "type": "string",
+      "title": "Tenant Name"
+     },
+     "tenant_status": {
+      "type": "string",
+      "title": "Tenant Status"
+     },
+     "location_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location Id"
+     },
+     "device_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Device Id"
+     },
+     "plan_code": {
+      "type": "string",
+      "title": "Plan Code"
+     },
+     "plan_name": {
+      "type": "string",
+      "title": "Plan Name"
+     },
+     "features": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Features"
+     }
+    },
+    "type": "object",
+    "required": [
+     "employee_id",
+     "first_name",
+     "last_name",
+     "display_name",
+     "email",
+     "role_id",
+     "role_name",
+     "permissions",
+     "all_locations",
+     "location_ids",
+     "scope",
+     "tenant_id",
+     "tenant_name",
+     "tenant_status",
+     "location_id",
+     "device_id",
+     "plan_code",
+     "plan_name",
+     "features"
+    ],
+    "title": "MeOut"
+   },
+   "app__modules__catering__schemas__ReasonIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "ReasonIn"
+   },
+   "app__modules__customers__schemas__NoteIn": {
+    "properties": {
+     "body": {
+      "type": "string",
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Body"
+     },
+     "pinned": {
+      "type": "boolean",
+      "title": "Pinned",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "body"
+    ],
+    "title": "NoteIn"
+   },
    "app__modules__online__schemas__TableOut": {
     "properties": {
      "store": {
@@ -40916,6 +42709,73 @@
      "pay_online"
     ],
     "title": "TableOut"
+   },
+   "app__modules__platform__auth__MeOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "permissions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Permissions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "email",
+     "name",
+     "role",
+     "permissions"
+    ],
+    "title": "MeOut"
+   },
+   "app__modules__platform__router__NoteIn": {
+    "properties": {
+     "body": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Body"
+     }
+    },
+    "type": "object",
+    "required": [
+     "body"
+    ],
+    "title": "NoteIn"
+   },
+   "app__modules__platform__router__ReasonIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "ReasonIn"
    },
    "app__modules__tables__router__TableOut": {
     "properties": {

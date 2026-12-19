@@ -429,6 +429,28 @@ Satisfaction, reviews and complaints have no source table and are reported as no
 `analytics_insights` and `analytics_forecasts` have RLS (`tenant_id = app_current_tenant()`). Day closes now look back
 56 days, so new installs build the 8-week baseline.
 
+## Platform administration (Phase 8a)
+
+The platform portal (`/platform`) is for Tablyx staff. It sits outside the tenant model:
+* `platform_users` hold their own accounts, roles (owner, support, billing), encrypted authenticator keys, hashed
+  recovery codes and a `session_epoch` that ends every session when bumped.
+* `plans` is the catalogue: price, limits, `features` (JSONB). `tenants.plan_code` references it.
+* `tenant_overrides` (extra allowances) and `tenant_notes` are tenant data with RLS. The portal reads a tenant's rows
+  by binding that tenant (`set_tenant`) for the request, the same way restaurant requests do.
+* `platform_tenant_overview()` is a `SECURITY DEFINER` function that returns one summary row per tenant (owner,
+  usage counts, orders in 30 days, extra allowances). It is the only cross-tenant read. Only the app role can execute it.
+* `platform_audit_log` is append-only for the app role (SELECT and INSERT only).
+
+**Entitlements** (`modules/platform/entitlements.py`): a tenant's features are its plan's, plus active feature
+overrides. A missing feature withholds its permissions when the principal is loaded (`deps.load_principal`), so
+existing permission checks and the admin app's menus hide the area with no new code. Features without a permission of
+their own (advanced analytics) are checked by `require_feature` on their routes. The background jobs (day close,
+scheduled reports) skip them too. Limits are counted live (active locations, active devices, active employees) by
+`check_limit` before anything is added or reactivated. Nothing ever removes what a tenant already has.
+
+**Suspension** sets the tenant's status. The existing status checks then refuse sign-in, every token of the tenant,
+device sessions (POS, kitchen screens) and the public store. The previous status is kept to restore on reactivation.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

@@ -1,6 +1,6 @@
 // API contracts (mirror of backend Pydantic schemas). Money is integer cents.
 export type Uuid = string;
-export type Scope = 'admin' | 'pos';
+export type Scope = 'admin' | 'pos' | 'platform';
 
 export interface TokenOut { access_token: string; token_type: 'bearer'; expires_at: string; scope: Scope; }
 
@@ -9,6 +9,8 @@ export interface Me {
   role_id: Uuid; role_name: string; permissions: string[]; all_locations: boolean; location_ids: Uuid[];
   scope: Scope; tenant_id: Uuid; tenant_name: string; tenant_status: string;
   location_id: Uuid | null; device_id: Uuid | null;
+  /** Phase 8a: the tenant's plan and the features it includes (areas outside the plan are hidden). */
+  plan_code: string; plan_name: string; features: string[];
 }
 
 export interface ApiErrorBody { error: { code: string; message: string; details: unknown } }

@@ -64,6 +64,7 @@ class PlatformCtx:
     def audit(self, action: str, *, tenant_id: uuid.UUID | None = None, reason: str | None = None,
               data: dict | None = None) -> None:
         record(self.db, action, actor=self.user, tenant_id=tenant_id, reason=reason, data=data, ip=self.ip)
+        self.db.flush()  # no autoflush: a response built after this should already show the entry
 
 
 def record(db: Session, action: str, *, actor: PlatformUser | None = None, tenant_id: uuid.UUID | None = None,
@@ -161,7 +162,7 @@ class LoginOut(Schema):
     status: Literal["code_required", "setup_required"]
     challenge_token: str
     otpauth_uri: str | None = None  # setup only: for the authenticator app
-    qr_svg: str | None = None
+    qr_image: str | None = None  # setup only: the QR code as an SVG data URI, for an <img>
     secret: str | None = None  # setup only: to type in when the QR code cannot be scanned
 
 
@@ -218,7 +219,7 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
         db.commit()
         uri = totp.otpauth_uri(secret, user.email)
         return LoginOut(status="setup_required", challenge_token=_challenge(user, "setup"), otpauth_uri=uri,
-                        qr_svg=segno.make(uri, error="m").svg_inline(scale=5, border=2), secret=secret)
+                        qr_image=segno.make(uri, error="m").svg_data_uri(scale=5, border=2), secret=secret)
     db.commit()
     return LoginOut(status="code_required", challenge_token=_challenge(user, "code"))
 

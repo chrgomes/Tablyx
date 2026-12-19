@@ -2,3 +2,39 @@ html, body { height: 100%; }
 body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 .modal { overflow-y: auto; }
 [role='button'] { cursor: pointer; }
+
+/* Tablyx brand (colours taken from the logo). Orange is paired with navy text: white on orange is too faint. */
+:root {
+  --tx-navy: #03112b;
+  --tx-navy-2: #0c2148;
+  --tx-orange: #ea7f33;
+  --tx-orange-dark: #b55a15;
+}
+.bg-brand { background-color: var(--tx-navy) !important; color: #fff; }
+.bg-brand-2 { background-color: var(--tx-navy-2) !important; color: #fff; }
+.text-brand { color: var(--tx-orange-dark) !important; }
+.brand-logo { display: block; height: 40px; width: auto; }
+.btn-brand {
+  --bs-btn-color: var(--tx-navy); --bs-btn-bg: var(--tx-orange); --bs-btn-border-color: var(--tx-orange);
+  --bs-btn-hover-color: var(--tx-navy); --bs-btn-hover-bg: #f09654; --bs-btn-hover-border-color: #f09654;
+  --bs-btn-active-color: var(--tx-navy); --bs-btn-active-bg: #d9702a; --bs-btn-active-border-color: #d9702a;
+  --bs-btn-disabled-color: var(--tx-navy); --bs-btn-disabled-bg: var(--tx-orange); --bs-btn-disabled-border-color: var(--tx-orange);
+  --bs-btn-focus-shadow-rgb: 234, 127, 51;
+  font-weight: 600;
+}
+.btn-outline-brand {
+  --bs-btn-color: var(--tx-orange-dark); --bs-btn-border-color: var(--tx-orange-dark);
+  --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--tx-orange-dark); --bs-btn-hover-border-color: var(--tx-orange-dark);
+  --bs-btn-active-color: #fff; --bs-btn-active-bg: #9a4c11; --bs-btn-active-border-color: #9a4c11;
+  --bs-btn-focus-shadow-rgb: 181, 90, 21;
+}
+/* Sign-in and sign-up pages: logo on navy, white card, orange accents. */
+.auth-page {
+  min-height: 100vh; background: radial-gradient(ellipse at top, var(--tx-navy-2) 0%, var(--tx-navy) 70%);
+  a:not(.btn) { color: var(--tx-orange-dark); }
+  .auth-logo { height: 48px; width: auto; margin: 0 auto 1.5rem; display: block; }
+  .auth-tagline { color: rgba(255, 255, 255, .7); }
+  .auth-tagline a { color: var(--tx-orange) !important; }
+  .card { border: 0; border-top: 4px solid var(--tx-orange); }
+  .form-control:focus, .form-select:focus { border-color: var(--tx-orange); box-shadow: 0 0 0 .25rem rgba(234, 127, 51, .25); }
+}

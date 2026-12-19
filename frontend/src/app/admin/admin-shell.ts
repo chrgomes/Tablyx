@@ -4,7 +4,7 @@ import { AdminSession } from '../core/admin-session';
 import { Toasts } from '../shared/toast';
 import { AdminContext } from './admin-context';
 
-interface NavItem { path: string; icon: string; label: string; perm?: string; query?: Record<string, string>; }
+interface NavItem { path: string; icon: string; label: string; perm?: string; feature?: string; query?: Record<string, string>; }
 
 @Component({
   selector: 'app-admin-shell',
@@ -56,8 +56,8 @@ export class AdminShell implements OnInit {
   nav: NavItem[] = [
     { path: '/admin', icon: 'bi-speedometer2', label: 'Today' },
     { path: '/admin/reports', icon: 'bi-graph-up', label: 'Reports', perm: 'analytics.view' },
-    { path: '/admin/insights', icon: 'bi-lightbulb', label: 'Insights & forecasts', perm: 'analytics.view' },
-    { path: '/admin/alerts', icon: 'bi-bell', label: 'Alerts', perm: 'analytics.view' },
+    { path: '/admin/insights', icon: 'bi-lightbulb', label: 'Insights & forecasts', perm: 'analytics.view', feature: 'advanced_analytics' },
+    { path: '/admin/alerts', icon: 'bi-bell', label: 'Alerts', perm: 'analytics.view', feature: 'advanced_analytics' },
     { path: '/admin/analytics-settings', icon: 'bi-sliders', label: 'Analytics settings', perm: 'analytics.view' },
     { path: '/admin/orders', icon: 'bi-receipt', label: 'Orders' },
     { path: '/admin/transactions', icon: 'bi-cash-coin', label: 'Transactions', perm: 'payments.view' },
@@ -79,11 +79,12 @@ export class AdminShell implements OnInit {
     { path: '/admin/devices', icon: 'bi-tablet', label: 'Devices', perm: 'devices.manage' },
     { path: '/admin/locations', icon: 'bi-geo-alt', label: 'Locations & taxes' },
     { path: '/admin/business', icon: 'bi-building', label: 'Business' },
+    { path: '/admin/plan', icon: 'bi-stars', label: 'Plan & limits' },
     { path: '/admin/audit', icon: 'bi-clock-history', label: 'Audit log', perm: 'audit.view' },
   ];
   exactOpts = { paths: 'exact', queryParams: 'subset', fragment: 'ignored', matrixParams: 'ignored' } as const;
   subsetOpts = { paths: 'subset', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' } as const;
-  visibleNav = () => this.nav.filter((n) => !n.perm || this.session.has(n.perm));
+  visibleNav = () => this.nav.filter((n) => (!n.perm || this.session.has(n.perm)) && (!n.feature || this.session.hasFeature(n.feature)));
 
   async ngOnInit() {
     try { await this.ctx.load(); } catch (e) { this.toasts.error(e); }

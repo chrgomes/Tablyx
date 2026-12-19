@@ -9,8 +9,10 @@ import { PROVINCES } from '../core/models';
   selector: 'app-register',
   imports: [FormsModule, RouterLink],
   template: `
-    <div class="min-vh-100 py-5 bg-body-tertiary">
-      <div class="card shadow-sm mx-auto" style="max-width: 640px">
+    <div class="auth-page py-5">
+      <div class="mx-auto px-3" style="max-width: 672px">
+      <img class="auth-logo" src="brand/tablyx-logo.png" alt="Tablyx">
+      <div class="card shadow">
         <div class="card-body p-4">
           <h1 class="h4">Create your restaurant account</h1>
           <p class="text-secondary">Start with one restaurant and location. You can add more later.</p>
@@ -56,10 +58,11 @@ import { PROVINCES } from '../core/models';
             </div>
             <p class="small text-secondary mt-4">Default sales taxes for your province are set up automatically and marked
               <em>needs review</em>. Confirm them with your accountant before you start selling.</p>
-            <button class="btn btn-primary w-100" [disabled]="busy() || f.invalid">Create account</button>
+            <button class="btn btn-brand w-100" [disabled]="busy() || f.invalid">Create account</button>
           </form>
           <p class="text-center mt-3 mb-0 small">Already registered? <a routerLink="/admin/login">Sign in</a></p>
         </div>
+      </div>
       </div>
     </div>`,
 })
