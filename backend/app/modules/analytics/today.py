@@ -163,6 +163,13 @@ def today(ctx: Ctx, location_id: uuid.UUID) -> dict:
         if k and allowed(k, p.permissions):
             alerts_now.append({"kind": "kpi_alert", "severity": ev.severity.value, "text": ev.message,
                                "link": "/admin/alerts", "alert_id": ev.id})
+    # unusual day-close results (Phase 7d), last 3 days, until acknowledged
+    from app.modules.analytics import insights
+
+    for i in insights.stored(db, [loc.id], p.permissions, since=r.period.start - timedelta(days=3), open_only=True,
+                             limit=5):
+        alerts_now.append({"kind": "insight", "severity": i.severity.value, "text": i.title,
+                           "detail": i.detail, "link": "/admin/insights", "insight_id": i.id})
     out["attention"] = alerts_now + attention
     # coming up
     upcoming: list[dict] = []

@@ -8,6 +8,13 @@
 * ``saved_reports`` / ``report_schedules``: saved Reports views and their recurring email delivery.
 * ``dashboard_preferences``: each user's cards and default filters. ``saved_comparison_periods``: named date ranges.
 * ``marketing_spend``: monthly marketing spend per location, for customer acquisition cost.
+
+Phase 7d:
+
+* ``analytics_insights``: unusual results found when a business day closes (a KPI far outside its usual range),
+  with the figures behind them. Advice only: nothing is ever changed because of an insight.
+* ``analytics_forecasts``: the sales forecast for each upcoming business day as it stood the day before, kept so
+  forecast accuracy can be measured against what really happened.
 """
 import uuid
 from datetime import date, datetime
@@ -177,3 +184,40 @@ class MarketingSpend(UUIDPk, Timestamps, TenantScoped, Base):
     month: Mapped[date] = mapped_column(Date)
     amount_cents: Mapped[int] = mapped_column(Integer)
     note: Mapped[str | None] = mapped_column(String(200))
+
+
+class Insight(UUIDPk, TenantScoped, Base):
+    """An unusual day-close result at a location: one per business day, kind and subject (a KPI key)."""
+    __tablename__ = "analytics_insights"
+    __table_args__ = (
+        UniqueConstraint("location_id", "business_day", "kind", "subject", name="uq_analytics_insights_day"),
+        Index("ix_analytics_insights_created", "tenant_id", "created_at"),
+    )
+    location_id: Mapped[uuid.UUID] = fk("locations.id", ondelete="CASCADE", index=False)
+    business_day: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(40))  # kpi_anomaly
+    subject: Mapped[str] = mapped_column(String(80))  # the KPI key
+    severity: Mapped[AlertSeverity] = mapped_column(str_enum(AlertSeverity))
+    title: Mapped[str] = mapped_column(String(200))
+    detail: Mapped[str] = mapped_column(String(1000))  # the data behind it, in words
+    evidence: Mapped[dict] = mapped_column(JSONB, default=dict)  # the figures
+    permission: Mapped[str | None] = mapped_column(String(40))  # what a user needs to see it
+    drill: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    acknowledged_by_employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL",
+                                                               index=False)
+
+
+class Forecast(TenantScoped, Base):
+    """The forecast for a coming business day, as made at the close of the day before it (overwritten until then)."""
+    __tablename__ = "analytics_forecasts"
+    location_id: Mapped[uuid.UUID] = pk_fk("locations.id")
+    kind: Mapped[str] = mapped_column(String(30), primary_key=True)  # net_sales
+    business_day: Mapped[date] = mapped_column(Date, primary_key=True)
+    value: Mapped[Decimal] = mapped_column(VALUE)
+    low: Mapped[Decimal] = mapped_column(VALUE)
+    high: Mapped[Decimal] = mapped_column(VALUE)
+    method: Mapped[str] = mapped_column(String(60))
+    made_on: Mapped[date] = mapped_column(Date)  # the last business day of history it used
+    made_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -1,5 +1,7 @@
 """Day close (Phase 7c): after a location's closing time (plus a grace period for late payments) the background
 worker records the business day as closed, stores each KPI's value for it, and checks the day-close alert rules.
+For the latest closed day it also looks for unusual results (Phase 7d ``insights``) and stores the forecast for the
+coming days (``forecast.store``).
 Once the next business day has begun the values are recomputed once more, quietly, so late corrections are kept
 (``final``). Live alert rules are checked here too, every few minutes, against today so far.
 
@@ -12,12 +14,12 @@ from sqlalchemy.orm import Session
 from app.core.deps import utcnow
 from app.models import DayClose, KpiMeasurement, Location
 from app.models.enums import AlertScope
-from app.modules.analytics import alerts, kpis
+from app.modules.analytics import alerts, forecast, insights, kpis
 from app.modules.analytics.business_day import Hours
 from app.modules.analytics.facts import Catalog, Facts, Window, collect
 
 GRACE = timedelta(hours=2)  # after closing time, for late payments and closing duties
-BACKFILL_DAYS = 14
+BACKFILL_DAYS = 56  # 8 weeks: the baseline for day-close insights (7d)
 LIVE_EVERY = timedelta(minutes=5)
 ALL_PERMS = frozenset(k.permission for k in kpis.KPIS.values() if k.permission)
 
@@ -84,6 +86,9 @@ def close_location(db: Session, loc: Location, now: datetime, catalog: Catalog |
         day, vals = latest
         for rule in alerts.rules_for(db, loc, AlertScope.DAY_CLOSE):
             alerts.evaluate(db, rule, loc, day, vals.get(rule.kpi_key, (None, None))[0], now)
+        db.flush()
+        insights.detect(db, loc, day, vals, now)  # 7d: unusual results against the location's usual days
+        forecast.store(db, loc, day, now)  # 7d: the day-ahead forecast, to measure accuracy later
     return n
 
 
