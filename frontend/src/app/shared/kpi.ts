@@ -99,7 +99,7 @@ export const moneyTick = (v: number | string) => `$${(Number(v) / 100).toLocaleS
             <thead class="sticky-top"><tr>@for (c of t.columns; track c.key) { <th [class.text-end]="c.unit !== 'text'">{{ c.label }}</th> }</tr></thead>
             <tbody>@for (r of t.rows; track $index) {
               <tr>@for (c of t.columns; track c.key) {
-                <td [class.text-end]="c.unit !== 'text'" [class]="tone(c.key, r[c.key])">{{ cell(r[c.key], c.unit) }}</td>
+                <td [class.text-end]="c.unit !== 'text'" [class.text-nowrap]="c.unit === 'date'" [class]="tone(c.key, r[c.key])">{{ cell(r[c.key], c.unit) }}</td>
               }</tr>
             }</tbody>
           </table></div>

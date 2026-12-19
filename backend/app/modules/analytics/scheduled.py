@@ -18,7 +18,7 @@ from app.core.errors import AppError
 from app.core.permissions import P
 from app.models import AlertEvent, Location, ReportSchedule, SavedReport
 from app.models.enums import OrderChannel, ScheduleFrequency
-from app.modules.analytics import alerts, exports, kpis, operations, service
+from app.modules.analytics import alerts, customers, exports, insights, kpis, operations, service
 from app.modules.analytics.business_day import Hours
 from app.modules.analytics.facts import Catalog, Filters, collect
 from app.modules.analytics.operations import col, table
@@ -33,11 +33,12 @@ SUMMARY_KEYS = ["net_sales", "transactions", "average_transaction", "guests", "l
 TITLES = {"dashboard": "KPI dashboard", "sales": "Sales report", "financial": "Financial performance (estimates)",
           "kitchen": "Kitchen performance", "menu": "Menu engineering", "inventory": "Inventory and food cost",
           "front_of_house": "Front of house", "labour": "Labour: scheduled vs actual",
-          "locations": "Locations comparison", "daily_summary": "Daily summary"}
+          "locations": "Locations comparison", "daily_summary": "Daily summary",
+          "customers": "Customer analytics"}
 # what each report needs beyond analytics.view
 REPORT_PERMS: dict[str, list[str]] = {"financial": [P.ANALYTICS_FINANCIAL], "menu": [P.ANALYTICS_FINANCIAL],
                                       "inventory": [P.ANALYTICS_FINANCIAL], "labour": [P.ANALYTICS_LABOUR],
-                                      "locations": [P.ANALYTICS_COMPARE]}
+                                      "locations": [P.ANALYTICS_COMPARE], "customers": [P.ANALYTICS_CUSTOMERS]}
 SCHEDULE_PERIOD = {ScheduleFrequency.DAILY: "yesterday", ScheduleFrequency.WEEKLY: "last_week",
                    ScheduleFrequency.MONTHLY: "last_month"}
 
@@ -83,9 +84,13 @@ def daily_summary(ctx: Ctx, location_ids: tuple[uuid.UUID, ...]) -> dict:
         fired = ctx.db.scalars(select(AlertEvent).where(
             AlertEvent.location_id == loc.id, AlertEvent.fired_at >= r.generated_at - timedelta(days=1))
             .order_by(AlertEvent.fired_at)).all()
+        unusual = [i for i in insights.stored(ctx.db, [loc.id], ctx.principal.permissions, since=day)
+                   if i.business_day == day]
         out_locs.append({"id": loc.id, "name": loc.name, "business_day": day, "cards": cards,
                          "open": Hours.of(loc).is_open_day(day),
-                         "alerts": [{"message": a.message, "severity": a.severity.value} for a in fired]})
+                         "alerts": [{"message": a.message, "severity": a.severity.value} for a in fired],
+                         "insights": [{"title": i.title, "detail": i.detail, "severity": i.severity.value}
+                                      for i in unusual]})
         for c in cards:
             rows.append({"location": loc.name, "kpi": c["label"], "value": alerts.fmt(c["value"], c["unit"]),
                          "previous": alerts.fmt(c["previous"], c["unit"]), "change": c["change_percent"],
@@ -119,6 +124,8 @@ def summary_text(data: dict) -> str:
             lines.append(s)
         for a in loc["alerts"]:
             lines.append(f"  Alert ({a['severity']}): {a['message']}")
+        for i in loc.get("insights") or []:
+            lines.append(f"  Unusual: {i['detail']}")
         lines.append("")
     return "\n".join(lines)
 
@@ -150,7 +157,7 @@ def build(ctx: Ctx, report: str, q: service.Query) -> tuple[service.Run | None, 
 
 
 REPORTS = {"dashboard": service.dashboard, "sales": service.sales, "financial": service.financial,
-           **operations.REPORTS, "locations": locations}
+           **operations.REPORTS, "locations": locations, "customers": customers.report}
 
 
 # ---------- schedules ----------

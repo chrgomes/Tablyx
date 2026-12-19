@@ -383,6 +383,52 @@ self-describing table shape, so the page and the exports render it generically. 
 `marketing_spend` (one row per location and calendar month) over the window's local days and counts new customers
 (first closed order in the window, at that location) for `customer_acquisition_cost`.
 
+## Insights, forecasts and customer analytics (Phase 7d)
+
+Plain statistics calculated in the platform: no outside AI service, no data leaves Tablyx. Everything is advice. No
+code path in 7d writes to prices, schedules, purchase orders or settings.
+
+**Forecasts** (`analytics/forecast.py`):
+* `history` reads net sales per open business day with the same functions as the Net sales KPI (`facts._sales`,
+  `facts._refunds`), plus sales per weekday and local hour.
+* `predict` is a recency-weighted (0.8ⁱ) average of the same weekday over the last 8 weeks. Each value is first
+  clipped to 50–150% of their median. It needs at least 3 past same weekdays, otherwise it returns nothing.
+* `backtest` forecasts each of the last 28 open days from the days before it. It compares the error (Σ|a−f| ÷ Σa)
+  with "same day last week", and the 10th/90th percentiles of relative errors give the range (±30% with fewer than
+  8 days).
+* At each day close `store` writes the next 7 days into `analytics_forecasts`, overwriting until the day begins. So
+  the row left for a day is the forecast made the day before. `accuracy` compares those rows with the stored
+  `net_sales` measurement.
+* Staffing: forecast ÷ the `sales_per_labour_hour` target (or the last 28 days' actual), against published `shifts`.
+* Inventory: usage per dollar of sales (sale stock movements, 28 days) × forecast sales, against on-hand, reorder
+  point and the supplier's lead time.
+
+**Insights** (`analytics/insights.py`):
+* Day-close anomalies: `closing.close_location` calls `detect` for the latest closed day. Each watched KPI is compared
+  with the previous 28 closed days in `kpi_measurements` (net sales: the same weekday, 8 weeks). It is flagged when
+  |x − median| ≥ 3 × 1.4826 × MAD **and** at least a minimum difference. Flags are stored once per location, day and
+  KPI (`uq_analytics_insights_day`), with the KPI's permission. The app role cannot delete them. They appear on
+  Today and in the daily summary until acknowledged.
+* `live` works out patterns per request:
+  * sales trend (28 vs 28 days);
+  * weekday pattern, consistent in at least 75% of weeks, with its daypart;
+  * cost of goods and labour % against the previous 28 days, with the largest driver (recipe usage, waste or
+    inventory variance);
+  * waste;
+  * kitchen bottlenecks (items over-represented in late tickets; station-hours late ≥ 40%);
+  * voids, discounts and refunds per employee as a share of the sales they served, against the colleagues' median;
+  * stock running out at forecast usage;
+  * menu engineering plowhorses and dogs.
+* Each check runs only if the caller has its permission.
+
+**Customers** (`analytics/customers.py`): orders with a `customer_id` in the report's windows. New = first closed order
+ever (any location) inside the window, the same rule as the `new_customers` KPI. Retention uses the comparison
+period. Loyalty comes from `loyalty_accounts` and `loyalty_events`, promo codes from `promo_redemptions`.
+Satisfaction, reviews and complaints have no source table and are reported as not tracked.
+
+`analytics_insights` and `analytics_forecasts` have RLS (`tenant_id = app_current_tenant()`). Day closes now look back
+56 days, so new installs build the 8-week baseline.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

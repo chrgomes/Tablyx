@@ -52,7 +52,7 @@ export interface ReportTable {
   key: string; title: string; columns: { key: string; label: string; unit: CellUnit }[];
   rows: Record<string, string | number | null>[]; note: string | null;
 }
-export interface OpsReport extends ReportMeta { totals: KpiCard[]; summary: Figure[]; tables: ReportTable[]; }
+export interface OpsReport extends ReportMeta { totals: KpiCard[]; summary: Figure[]; tables: ReportTable[]; note?: string | null; }
 
 /** The signed-in employee's own shift (POS). */
 export interface MyShift {
@@ -82,7 +82,10 @@ export function cellText(v: string | number | null | undefined, unit: CellUnit):
   return kpiText(v as number | null, unit);
 }
 
-export interface Attention { kind: string; severity: 'critical' | 'warning' | 'info'; text: string; link: string; alert_id?: Uuid; }
+export interface Attention {
+  kind: string; severity: 'critical' | 'warning' | 'info'; text: string; link: string; alert_id?: Uuid;
+  insight_id?: Uuid; detail?: string; // 7d: an unusual day-close result, with the data behind it
+}
 export interface Upcoming { kind: 'online' | 'catering'; at: string; title: string; detail: string; status: string; link: string; }
 export interface Today {
   location: { id: Uuid; name: string; timezone: string };
@@ -152,5 +155,32 @@ export interface MarketingSpend { id: Uuid; location_id: Uuid; month: string; am
 export const REPORT_NAMES: Record<string, string> = {
   dashboard: 'KPI dashboard', sales: 'Sales', financial: 'Financial', kitchen: 'Kitchen', menu: 'Menu engineering', inventory: 'Inventory',
   front_of_house: 'Front of house', labour: 'Labour', locations: 'Locations comparison', daily_summary: 'Daily summary',
+  customers: 'Customer analytics',
 };
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/** Phase 7d: insights and forecasts. Advice only: nothing is changed automatically. */
+export interface Evidence { label: string; value: number | null; unit: CellUnit | 'points'; }
+export interface Insight {
+  id: Uuid | null; kind: string; severity: 'critical' | 'warning' | 'info'; title: string; detail: string;
+  evidence: Evidence[] | Record<string, unknown>; drill: string | null; stored: boolean; subject?: string;
+  business_day?: string; location?: string | null; acknowledged_at?: string | null;
+}
+interface ForecastMeta { location: { id: Uuid; name: string }; today: string; generated_at: string; advice_only: string; }
+export interface InsightsResponse extends ForecastMeta {
+  summary: { business_day: string; parts: { text: string; permission: string | null }[]; note: string } | null;
+  anomalies: Insight[]; insights: Insight[]; method: string;
+}
+export interface ForecastDay {
+  day: string; weekday: string; open: boolean; forecast_cents: number | null; low_cents: number | null; high_cents: number | null;
+  same_day_last_week_cents: number | null; basis: string;
+}
+export interface SalesForecast extends ForecastMeta {
+  method: string; enough_history: boolean; note: string | null; history_days: number;
+  backtest: { days: number; error_percent: number | null; naive_error_percent: number | null; bias_percent: number | null; beats_naive: boolean | null;
+    range_low_percent: number; range_high_percent: number; rough_range: boolean };
+  accuracy: { days: number; error_percent: number | null; within_range_percent: number | null; rows: { day: string; forecast_cents: number; actual_cents: number }[] };
+  days: ForecastDay[]; actual: { day: string; net_cents: number }[]; profiles: Record<string, { hour: number; share_percent: number }[]>;
+  summary: Figure[]; tables: ReportTable[];
+}
+export interface ForecastReport extends ForecastMeta { summary: Figure[]; tables: ReportTable[]; note?: string | null; day?: string; basis?: string; }

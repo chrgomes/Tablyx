@@ -17558,6 +17558,578 @@
     }
    }
   },
+  "/api/v1/analytics/customers": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Customer Analytics",
+    "description": "New and returning customers, repeat rate, retention, spend, loyalty and promo codes (Phase 7d).",
+    "operationId": "customer_analytics_api_v1_analytics_customers_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "description": "One or more locations; none = all (needs analytics.compare)",
+       "default": [],
+       "title": "Location Id"
+      },
+      "description": "One or more locations; none = all (needs analytics.compare)"
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "today",
+        "yesterday",
+        "this_week",
+        "last_week",
+        "last_7_days",
+        "last_14_days",
+        "last_30_days",
+        "this_month",
+        "last_month",
+        "this_quarter",
+        "this_year",
+        "custom"
+       ],
+       "type": "string",
+       "default": "last_7_days",
+       "title": "Period"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "name": "compare",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "previous",
+        "last_year",
+        "custom",
+        "none"
+       ],
+       "type": "string",
+       "default": "previous",
+       "title": "Compare"
+      }
+     },
+     {
+      "name": "compare_start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare Start"
+      }
+     },
+     {
+      "name": "compare_end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare End"
+      }
+     },
+     {
+      "name": "channel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/OrderChannel"
+       },
+       "default": [],
+       "title": "Channel"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The server on the order (needs analytics.labour)",
+       "title": "Employee Id"
+      },
+      "description": "The server on the order (needs analytics.labour)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/forecast/sales": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Sales Forecast",
+    "description": "Net sales for the coming business days with ranges, the back-test against \"same day last week\" and the\naccuracy of earlier day-ahead forecasts.",
+    "operationId": "sales_forecast_api_v1_analytics_forecast_sales_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 28,
+       "minimum": 1,
+       "default": 14,
+       "title": "Days"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/forecast/staffing": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Staffing Forecast",
+    "description": "Labour hours the forecast calls for against the published schedule, per day and per hour.",
+    "operationId": "staffing_forecast_api_v1_analytics_forecast_staffing_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "day",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Day"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/forecast/inventory": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Inventory Forecast",
+    "description": "Stock items' forecast usage against stock on hand (needs analytics.financial or inventory.manage).",
+    "operationId": "inventory_forecast_api_v1_analytics_forecast_inventory_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 14,
+       "minimum": 1,
+       "default": 7,
+       "title": "Days"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/forecast/export": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Forecast Export",
+    "operationId": "forecast_export_api_v1_analytics_forecast_export_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "sales",
+        "staffing",
+        "inventory"
+       ],
+       "type": "string",
+       "default": "sales",
+       "title": "Kind"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "csv",
+        "xlsx",
+        "pdf"
+       ],
+       "type": "string",
+       "default": "csv",
+       "title": "Format"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/insights": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Business Insights",
+    "description": "Patterns in the location's own data, each with the figures behind it, and the day-close anomalies of the\nlast 14 days. Only what the caller's permissions cover.",
+    "operationId": "business_insights_api_v1_analytics_insights_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/insights/anomalies": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Anomalies",
+    "description": "Stored day-close anomalies at the caller's locations, newest first.",
+    "operationId": "anomalies_api_v1_analytics_insights_anomalies_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "default": [],
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "include_acknowledged",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Include Acknowledged"
+      }
+     },
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 366,
+       "minimum": 1,
+       "default": 30,
+       "title": "Days"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/insights/{insight_id}/acknowledge": {
+   "post": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Acknowledge Insight",
+    "operationId": "acknowledge_insight_api_v1_analytics_insights__insight_id__acknowledge_post",
+    "parameters": [
+     {
+      "name": "insight_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Insight Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/analytics/my-shift": {
    "get": {
     "tags": [
@@ -17600,7 +18172,8 @@
         "inventory",
         "front_of_house",
         "labour",
-        "locations"
+        "locations",
+        "customers"
        ],
        "type": "string",
        "default": "sales",

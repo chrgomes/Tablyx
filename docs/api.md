@@ -131,6 +131,13 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | | `GET /analytics/alert-rules` · `POST /analytics/alert-rules` · `PUT/DELETE /analytics/alert-rules/{id}` | `analytics.view` · changes: `analytics.manage` |
 | | `GET /analytics/alerts?status=open\|unacknowledged\|all&location_id=` · `POST /analytics/alerts/{id}/acknowledge` | `analytics.view` + location access |
 | | `GET /analytics/measurements?location_id=&kpi_key=&start=&end=` (stored day-close values) | `analytics.view` + the KPI's permission |
+| Insights & forecasts (7d) | `GET /analytics/forecast/sales?location_id=&days=` (1–28; ranges, back-test against "same day last week", stored day-ahead accuracy) | `analytics.view` + location access |
+| | `GET /analytics/forecast/staffing?location_id=&day=` (suggested vs scheduled hours per day and per hour) | `analytics.labour` |
+| | `GET /analytics/forecast/inventory?location_id=&days=` (usage forecast, days of cover, suggested order; never creates a purchase order) | `analytics.view` + (`analytics.financial` or `inventory.manage`; costs only with `analytics.financial`) |
+| | `GET /analytics/forecast/export?location_id=&kind=sales\|staffing\|inventory&format=csv\|xlsx\|pdf` (audited) | `analytics.export` + the forecast's own permission |
+| | `GET /analytics/insights?location_id=` (patterns with their data, the last business day in words, day-close anomalies of the last 14 days; each shown only with its permission) | `analytics.view` |
+| | `GET /analytics/insights/anomalies?location_id=&include_acknowledged=&days=` · `POST /analytics/insights/{id}/acknowledge` (audited) | `analytics.view` + location access + the KPI's permission |
+| Customer analytics (7d) | `GET /analytics/customers` (report query): new and returning, repeat rate, retention, visits, spend, spend to date, loyalty, promo codes, completeness · `export?report=customers` | `analytics.customers` |
 | Order accuracy | `code` on `POST /orders/{id}/items/{item}/void` and `POST /orders/{id}/void` · `POST /orders/{id}/items/{item}/remake` `{code, note, approval}` (sent items; codes `wrong_item_entered`, `made_incorrectly`, `quality`, `long_wait`, `other`) | POS: `orders.void` or a manager PIN |
 | Settings for analytics | `business_hours` on `POST/PATCH /locations` · `sales_class` on categories and products · `department` on roles · `GET /roles/templates` | `locations.manage` · `menu.manage` · `roles.manage` |
 | | `hourly_rate_cents` on `POST/PATCH /employees` (returned only with `analytics.labour`) | `employees.manage` + `analytics.labour` |

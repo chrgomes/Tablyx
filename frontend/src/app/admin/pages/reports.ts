@@ -12,7 +12,7 @@ import { Toasts } from '../../shared/toast';
 import { AdminContext } from '../admin-context';
 
 type Tab = 'overview' | 'sales' | 'financial' | Ops;
-type Ops = 'kitchen' | 'menu' | 'inventory' | 'foh' | 'labour' | 'locations';
+type Ops = 'kitchen' | 'menu' | 'inventory' | 'foh' | 'labour' | 'locations' | 'customers';
 const OPS: Record<Ops, { path: string; report: string; label: string; perm: string }> = {
   kitchen: { path: '/analytics/kitchen', report: 'kitchen', label: 'Kitchen', perm: 'analytics.view' },
   menu: { path: '/analytics/menu', report: 'menu', label: 'Menu engineering', perm: 'analytics.financial' },
@@ -20,6 +20,7 @@ const OPS: Record<Ops, { path: string; report: string; label: string; perm: stri
   foh: { path: '/analytics/front-of-house', report: 'front_of_house', label: 'Front of house', perm: 'analytics.view' },
   labour: { path: '/analytics/labour', report: 'labour', label: 'Labour', perm: 'analytics.labour' },
   locations: { path: '/analytics/locations', report: 'locations', label: 'Locations', perm: 'analytics.compare' },
+  customers: { path: '/analytics/customers', report: 'customers', label: 'Customers', perm: 'analytics.customers' },
 };
 const TAB_REPORT: Record<string, string> = { overview: 'dashboard', sales: 'sales', financial: 'financial' };
 
@@ -255,6 +256,7 @@ const TAB_REPORT: Record<string, string> = { overview: 'dashboard', sales: 'sale
             <div class="card mb-3"><div class="card-header py-2"><strong>{{ ch.title }}</strong></div>
               <div class="card-body"><app-chart [config]="ch.config" [height]="ch.height" [label]="ch.title" /></div></div>
           }
+          @if (o.note) { <div class="alert alert-light border small" data-testid="report-note"><i class="bi bi-info-circle me-1"></i>{{ o.note }}</div> }
           <app-report-tables [summary]="o.summary" [tables]="o.tables" />
         }
       }
@@ -511,6 +513,15 @@ export class ReportsPage {
             { label: 'Scheduled', data: rows.map((r) => num(r['scheduled_hours'])), backgroundColor: SERIES.compare },
             { label: 'Actual', data: rows.map((r) => num(r['actual_hours'])), backgroundColor: SERIES.current }] },
           options: { indexAxis: 'y' } } };
+      }
+      case 'customers': {
+        const rows = table('weeks');
+        if (!rows.length) return null;
+        return { title: 'New and returning customers by week', height: 220, config: { type: 'bar',
+          data: { labels: rows.map((r) => String(r['week'])), datasets: [
+            { label: 'New', data: rows.map((r) => num(r['new'])), backgroundColor: SERIES.current },
+            { label: 'Returning', data: rows.map((r) => num(r['returning'])), backgroundColor: PALETTE[1] }] },
+          options: { scales: { x: { stacked: true }, y: { stacked: true, ticks: { precision: 0 } } } } } };
       }
       default: return null;
     }

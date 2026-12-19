@@ -1,6 +1,6 @@
 from app.models.analytics import (
-    AlertEvent, AlertRule, DashboardPreference, DayClose, KpiMeasurement, KpiSetting, KpiTarget, MarketingSpend,
-    ReportSchedule, SavedComparisonPeriod, SavedReport,
+    AlertEvent, AlertRule, DashboardPreference, DayClose, Forecast, Insight, KpiMeasurement, KpiSetting, KpiTarget,
+    MarketingSpend, ReportSchedule, SavedComparisonPeriod, SavedReport,
 )
 from app.models.audit import AuditLog
 from app.models.base import Base
@@ -33,8 +33,8 @@ from app.models.workforce import (
 from app.models.tenancy import Location, LocationCounter, Restaurant, TaxCategory, TaxRate, TaxRateCategory, Tenant
 
 __all__ = [
-    "AlertEvent", "AlertRule", "DashboardPreference", "DayClose", "KpiMeasurement", "KpiSetting", "KpiTarget",
-    "MarketingSpend", "ReportSchedule", "SavedComparisonPeriod", "SavedReport",
+    "AlertEvent", "AlertRule", "DashboardPreference", "DayClose", "Forecast", "Insight", "KpiMeasurement", "KpiSetting",
+    "KpiTarget", "MarketingSpend", "ReportSchedule", "SavedComparisonPeriod", "SavedReport",
     "CustomerAddress", "CustomerNote", "LoyaltyAccount", "LoyaltyEvent", "LoyaltyProgram",
     "InventoryItem", "InventoryStock", "PurchaseOrder", "PurchaseOrderLine", "RecipeLine", "StockMovement",
     "Supplier", "CashDrawerMovement", "CashDrawerSession", "Shift", "StaffSettings", "TimeBreak", "TimeEntry",
