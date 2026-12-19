@@ -147,7 +147,8 @@ def test_cash_drawer_blind_count_and_over_short(staff):
     assert d["status"] == "open" and d["expected_cents"] is None  # blind
     term.post("/pos/drawer/open", {"opening_float_cents": 20000}, 409)
     r = pay_cash(term, o, tip=100, tendered=2000)  # 9.04 + 1.00 tip kept
-    kept = r["payment"]["amount_cents"] + 100
+    assert r["payment"]["rounding_cents"] == 1  # 10.04 in cash is 10.05 (no pennies)
+    kept = r["payment"]["amount_cents"] + 100 + r["payment"]["rounding_cents"]
     term.post("/pos/drawer/cash", {"kind": "pay_in", "amount_cents": 5000, "reason": "Change top-up"})
     err = term.post("/pos/drawer/cash", {"kind": "pay_out", "amount_cents": 2500, "reason": "Milk run"}, 403)
     assert err["error"]["code"] == "approval_required"

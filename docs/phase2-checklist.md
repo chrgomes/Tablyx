@@ -16,6 +16,7 @@ Decisions (confirmed with the product owner):
 | Reader registration, pairing, status, default reader per terminal | Done | `/readers`, admin **Payments** and **Devices** |
 | Payment initiation, success, decline, pending, timeout, cancel (void) | Done | `payments/service.py`, POS checkout |
 | Cash with tendered amount and change | Done | POS checkout |
+| Cash rounding to the nearest 5¢ (no pennies) | Done | cash payments and cash refunds; the bill is settled in full, the rounding is recorded on the payment and shown on the receipt |
 | Tips (location presets plus custom) | Done | location payment settings, POS checkout |
 | Split payments and split bills (even, by seat, by items, custom amount) | Done | `POST /orders/{id}/split`, POS checkout |
 | Refunds and partial refunds (manager approval; Interac in person on the reader) | Done | `/payments/{id}/refunds`, POS ticket, admin **Transactions** |

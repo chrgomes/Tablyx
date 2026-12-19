@@ -37,6 +37,10 @@ import { MoneyPipe } from './money';
         <hr>
         @for (p of r.payments; track $index) {
           <div class="row2"><span>{{ label(p) }} @if (p.split_label) { ({{ p.split_label }}) }</span><span>{{ p.amount_cents + p.tip_cents | money }}</span></div>
+          @if (p.method === 'cash' && p.rounding_cents) {
+            <div class="row2 ps-3"><span>Cash rounding</span><span>{{ p.rounding_cents > 0 ? '+' : '-' }}{{ abs(p.rounding_cents) | money }}</span></div>
+            <div class="row2 ps-3"><span>Cash total</span><span>{{ p.amount_cents + p.tip_cents + p.rounding_cents | money }}</span></div>
+          }
           @if (p.method === 'cash' && p.change_cents) {
             <div class="row2 ps-3"><span>Cash tendered</span><span>{{ p.tendered_cents | money }}</span></div>
             <div class="row2 ps-3"><span>Change</span><span>{{ p.change_cents | money }}</span></div>
@@ -63,6 +67,7 @@ import { MoneyPipe } from './money';
     }`,
 })
 export class ReceiptView {
+  abs = Math.abs;
   receipt = input<Receipt | null>(null);
   label = paymentLabel;
 }

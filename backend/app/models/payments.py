@@ -80,6 +80,7 @@ class Payment(UUIDPk, Timestamps, TenantScoped, Base):
         UniqueConstraint("provider", "provider_ref"),
         CheckConstraint("amount_cents > 0", name="amount_pos"),
         CheckConstraint("tip_cents >= 0", name="tip_nonneg"),
+        CheckConstraint("rounding_cents BETWEEN -2 AND 2", name="rounding_bounds"),
         CheckConstraint("refunded_cents >= 0 AND refunded_cents <= amount_cents + tip_cents", name="refund_bounds"),
         Index("ix_payments_location_created", "location_id", "created_at"),
     )
@@ -93,6 +94,9 @@ class Payment(UUIDPk, Timestamps, TenantScoped, Base):
     refunded_cents: Mapped[int] = mapped_column(BigInteger, default=0)  # of amount + tip
     tendered_cents: Mapped[int | None] = mapped_column(BigInteger)  # cash
     change_cents: Mapped[int | None] = mapped_column(BigInteger)  # cash
+    # Cash only: Canada has no pennies, so the cash total is rounded to the nearest 5 cents. The bill is settled
+    # with amount_cents; the drawer receives charged_cents + rounding_cents.
+    rounding_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     idempotency_key: Mapped[str] = mapped_column(String(80))
     split_label: Mapped[str | None] = mapped_column(String(60))  # e.g. "1 of 3", "Seat 2"
 
@@ -125,18 +129,25 @@ class Payment(UUIDPk, Timestamps, TenantScoped, Base):
     def charged_cents(self) -> int:
         return self.amount_cents + self.tip_cents
 
+    @property
+    def cash_cents(self) -> int | None:
+        """Cash actually taken (after rounding); None for other methods."""
+        return self.charged_cents + self.rounding_cents if self.method == PaymentMethod.CASH else None
+
 
 class Refund(UUIDPk, Timestamps, TenantScoped, Base):
     __tablename__ = "refunds"
     __table_args__ = (
         UniqueConstraint("tenant_id", "idempotency_key"),
         CheckConstraint("amount_cents > 0", name="amount_pos"),
+        CheckConstraint("rounding_cents BETWEEN -2 AND 2", name="rounding_bounds"),
     )
     payment_id: Mapped[uuid.UUID] = fk("payments.id", ondelete="RESTRICT")
     order_id: Mapped[uuid.UUID] = fk("orders.id", ondelete="RESTRICT")
     amount_cents: Mapped[int] = mapped_column(BigInteger)
     state: Mapped[RefundState] = mapped_column(str_enum(RefundState), default=RefundState.PENDING)
     reason: Mapped[str] = mapped_column(String(200))
+    rounding_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # cash handed back
     idempotency_key: Mapped[str] = mapped_column(String(80))
     provider_ref: Mapped[str | None] = mapped_column(String(64))  # re_... (or reader action)
     reader_id: Mapped[uuid.UUID | None] = fk("terminal_readers.id", nullable=True, ondelete="SET NULL")

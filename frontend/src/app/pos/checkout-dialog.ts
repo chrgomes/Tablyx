@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Api, toApiError } from '../core/api';
 import { Order, Payment, PaymentResult, PosPaymentConfig, SplitShare } from '../core/models';
 import { Modal } from '../shared/modal';
-import { MoneyPipe, toCents } from '../shared/money';
+import { MoneyPipe, cashRound, toCents } from '../shared/money';
 import { Toasts } from '../shared/toast';
 
 type Step = 'amount' | 'tip' | 'method' | 'cash' | 'card' | 'done';
@@ -67,7 +67,7 @@ const POLL_MS = 2000;
             <div class="text-center mb-3"><div class="text-secondary">{{ label() ?? 'Amount' }} @if (tip()) { + tip {{ tip() | money }} }</div>
               <div class="big" data-test="charge">{{ amount() + tip() | money }}</div></div>
             <div class="row g-3">
-              <div class="col-6"><button class="btn btn-success w-100 py-4 fs-4" [disabled]="!config()!.cash_enabled" (click)="step.set('cash')">
+              <div class="col-6"><button class="btn btn-success w-100 py-4 fs-4" [disabled]="!config()!.cash_enabled" (click)="startCash()">
                 <i class="bi bi-cash-stack d-block fs-1"></i>Cash</button></div>
               <div class="col-6"><button class="btn w-100 py-4 fs-4" [class]="config()!.card_enabled ? 'btn-primary' : 'btn-outline-secondary'" [disabled]="!config()!.card_enabled || busy()" (click)="payCard()">
                 <i class="bi bi-credit-card d-block fs-1"></i>Card</button></div>
@@ -80,14 +80,15 @@ const POLL_MS = 2000;
             }
           }
           @case ('cash') {
-            <div class="text-center mb-2"><div class="text-secondary">Cash due</div><div class="big">{{ amount() + tip() | money }}</div></div>
+            <div class="text-center mb-2"><div class="text-secondary">Cash due</div><div class="big" data-test="cash-due">{{ cashDue() | money }}</div>
+              @if (cashDue() !== amount() + tip()) { <div class="small text-secondary" data-test="cash-rounding">{{ amount() + tip() | money }} rounded to the nearest 5¢ ({{ cashDue() - amount() - tip() > 0 ? '+' : '−' }}{{ abs(cashDue() - amount() - tip()) }}¢)</div> }</div>
             <div class="d-grid gap-2 mb-3" style="grid-template-columns: repeat(3, 1fr)">
               @for (t of tenderOptions(); track t) { <button class="btn btn-outline-success opt fs-5" [class.active]="tendered === t" (click)="tendered = t">{{ t | money }}</button> }
             </div>
             <div class="input-group mb-3"><span class="input-group-text">Cash received $</span>
               <input class="form-control form-control-lg" type="number" min="0" step="0.01" [ngModel]="tendered / 100" (ngModelChange)="tendered = toCents($event)" aria-label="Cash received"></div>
-            <div class="alert text-center fs-4 mb-0" [class]="tendered >= amount() + tip() ? 'alert-success' : 'alert-warning'">
-              @if (tendered >= amount() + tip()) { Change: <strong data-test="change">{{ tendered - amount() - tip() | money }}</strong> } @else { Not enough cash }</div>
+            <div class="alert text-center fs-4 mb-0" [class]="tendered >= cashDue() ? 'alert-success' : 'alert-warning'">
+              @if (tendered >= cashDue()) { Change: <strong data-test="change">{{ tendered - cashDue() | money }}</strong> } @else { Not enough cash }</div>
           }
           @case ('card') {
             @if (payment(); as p) {
@@ -132,7 +133,7 @@ const POLL_MS = 2000;
           @case ('method') { <button class="btn btn-secondary ms-auto" (click)="back()">Back</button> }
           @case ('cash') {
             <button class="btn btn-secondary ms-auto" (click)="step.set('method')">Back</button>
-            <button class="btn btn-success btn-lg" [disabled]="busy() || tendered < amount() + tip()" (click)="payCash()">Take cash</button>
+            <button class="btn btn-success btn-lg" [disabled]="busy() || tendered < cashDue()" (click)="payCash()">Take cash</button>
           }
           @case ('card') {
             @if (inFlight()) { <button class="btn btn-outline-danger ms-auto" [disabled]="busy()" (click)="cancelCard()">Cancel payment</button> }
@@ -181,8 +182,10 @@ export class CheckoutDialog implements OnInit, OnDestroy {
   inFlight = computed(() => ['pending', 'processing'].includes(this.payment()?.state ?? ''));
   simulated = computed(() => !!this.config()?.test_mode && !!this.config()?.readers.find((r) => r.id === this.payment()?.reader_id)?.is_simulated);
   title = computed(() => `Payment · Order #${this.order().order_number}`);
+  cashDue = computed(() => cashRound(this.amount() + this.tip()));
+  abs = Math.abs;
   tenderOptions = computed(() => {
-    const due = this.amount() + this.tip();
+    const due = this.cashDue();
     const opts = new Set<number>([due]);
     for (const step of [500, 1000, 2000, 5000, 10000]) opts.add(Math.ceil(due / step) * step);
     return [...opts].sort((a, b) => a - b).slice(0, 6);
@@ -215,9 +218,10 @@ export class CheckoutDialog implements OnInit, OnDestroy {
   chooseTip(cents: number) {
     if (cents < 0 || cents > this.amount()) { this.toasts.show('Tip cannot be more than the amount', 'warning'); return; }
     this.tip.set(cents);
-    this.tendered = this.amount() + cents;
+    this.tendered = cashRound(this.amount() + cents);
     this.step.set('method');
   }
+  startCash() { if (this.tendered < this.cashDue()) this.tendered = this.cashDue(); this.step.set('cash'); }
   back() { this.step.set(this.config()!.tips_enabled ? 'tip' : 'amount'); }
 
   private body(method: 'cash' | 'card_present') {

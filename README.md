@@ -58,6 +58,7 @@ alembic -x url=postgresql+psycopg://pos_owner:pos_owner@localhost:5432/restauran
 pytest                                                 # runs against restaurant_pos_test
 uvicorn app.main:app --reload --port 8000              # API docs: http://localhost:8000/api/v1/docs
 python scripts/seed_demo.py --email owner@example.com  # demo restaurant, menu, tables, staff PINs
+python scripts/reset_demo.py --yes                     # LOCAL dev only: wipe all data and recreate the demo
 ```
 
 ### 3. Frontend

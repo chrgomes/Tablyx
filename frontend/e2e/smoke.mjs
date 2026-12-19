@@ -218,9 +218,10 @@ if (!(await cardBtn.isDisabled())) throw new Error('card should be unavailable w
 await snap('07-pos-pay-method');
 await dlg.getByRole('button', { name: /Cash/ }).click();
 await dlg.getByRole('button', { name: '$25.00' }).click();
-await dlg.locator('[data-test=change]').getByText('$4.27').waitFor();
+await dlg.locator('[data-test=cash-due]').getByText('$20.75').waitFor();  // no pennies: 20.73 in cash is 20.75
+await dlg.locator('[data-test=change]').getByText('$4.25').waitFor();
 await dlg.getByRole('button', { name: 'Take cash' }).click();
-await dlg.locator('[data-test=change-due]').getByText('$4.27').waitFor();
+await dlg.locator('[data-test=change-due]').getByText('$4.25').waitFor();
 await snap('08-pos-paid-change');
 
 step('guest 2 pays the rest in cash, no tip');
@@ -236,7 +237,7 @@ step('print the receipt');
 await dlg.getByRole('button', { name: /Receipt/ }).click();
 const receipt = page.locator('[data-test=receipt]');
 await receipt.getByText('$36.05').first().waitFor();
-for (const t of ['Tip', 'Cash tendered', '1 of 2']) await receipt.getByText(t).first().waitFor();
+for (const t of ['Tip', 'Cash tendered', 'Cash rounding', '1 of 2']) await receipt.getByText(t).first().waitFor();
 await snap('09-receipt');
 
 step('the paid order is closed and the table is free again');

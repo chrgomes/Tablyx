@@ -77,7 +77,8 @@ const PAGE = 50;
         <dl class="row small mb-3">
           <dt class="col-4">Method</dt><dd class="col-8">{{ label(t) }} @if (t.entry_mode) { · {{ t.entry_mode }} }</dd>
           <dt class="col-4">Amount</dt><dd class="col-8">{{ t.amount_cents | money }} @if (t.tip_cents) { + tip {{ t.tip_cents | money }} }</dd>
-          @if (t.method === 'cash') { <dt class="col-4">Tendered / change</dt><dd class="col-8">{{ t.tendered_cents | money }} / {{ t.change_cents | money }}</dd> }
+          @if (t.method === 'cash') { <dt class="col-4">Tendered / change</dt><dd class="col-8">{{ t.tendered_cents | money }} / {{ t.change_cents | money }}</dd>
+            @if (t.rounding_cents) { <dt class="col-4">Cash rounding</dt><dd class="col-8">{{ t.rounding_cents > 0 ? '+' : '−' }}{{ t.rounding_cents > 0 ? t.rounding_cents : -t.rounding_cents }}¢ (cash taken {{ t.amount_cents + t.tip_cents + t.rounding_cents | money }})</dd> } }
           <dt class="col-4">Status</dt><dd class="col-8">{{ stateText(t.state) }} @if (t.failure_message) { — {{ t.failure_message }} }</dd>
           @if (t.provider_ref) { <dt class="col-4">Stripe reference</dt><dd class="col-8"><code>{{ t.provider_ref }}</code> @if (t.livemode === false) { <span class="badge text-bg-warning">test</span> }</dd> }
           <dt class="col-4">Taken by</dt><dd class="col-8">{{ t.employee_name ?? '—' }}</dd>
