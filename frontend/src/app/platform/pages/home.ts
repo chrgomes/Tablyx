@@ -17,6 +17,10 @@ import { FLAG_TEXT, Overview, STATUS_BADGE } from '../platform-models';
       <div class="row g-3 mb-4">
         <div class="col-6 col-lg-3"><a class="card h-100 text-decoration-none" routerLink="/platform/tenants"><div class="card-body">
           <div class="small text-secondary">Restaurants</div><div class="fs-3 fw-semibold" data-testid="tenant-count">{{ o.tenants }}</div></div></a></div>
+        <div class="col-6 col-lg-3"><a class="card h-100 text-decoration-none" routerLink="/platform/tenants" [queryParams]="{ beta: 'true' }"><div class="card-body">
+          <div class="small text-secondary">Beta testers</div><div class="fs-3 fw-semibold" data-testid="beta-count">{{ o.beta }}</div></div></a></div>
+        <div class="col-6 col-lg-3"><a class="card h-100 text-decoration-none" routerLink="/platform/feedback"><div class="card-body">
+          <div class="small text-secondary">Feedback to read</div><div class="fs-3 fw-semibold" data-testid="feedback-count">{{ o.open_feedback }}</div></div></a></div>
         @for (s of statuses; track s) {
           <div class="col-6 col-lg-3"><a class="card h-100 text-decoration-none" routerLink="/platform/tenants" [queryParams]="{ status: s }"><div class="card-body">
             <div class="small text-secondary text-capitalize">{{ s }}</div><div class="fs-3 fw-semibold">{{ o.by_status[s] ?? 0 }}</div></div></a></div>
@@ -53,7 +57,7 @@ export class PlatformHomePage {
   private api = inject(Api).platform;
   private toasts = inject(Toasts);
   o = signal<Overview | null>(null);
-  statuses = ['active', 'trial', 'suspended'];
+  statuses = ['active', 'trial'];
   badge = STATUS_BADGE;
   flagText = FLAG_TEXT;
   plans = () => Object.entries(this.o()?.by_plan ?? {});

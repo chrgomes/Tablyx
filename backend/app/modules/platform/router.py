@@ -30,6 +30,7 @@ from app.models import (
     PlatformAuditLog,
     PlatformUser,
     Tenant,
+    TenantFeedback,
     TenantNote,
     TenantOverride,
 )
@@ -44,6 +45,7 @@ from app.modules.tenants.service import create_tenant
 router = APIRouter(prefix="/platform", tags=["platform"])
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)]
 INACTIVE_DAYS = 14
+BETA_ENDING_DAYS = 14  # flag beta testers whose free period ends this soon
 
 
 # ======================= tenants =======================
@@ -75,6 +77,8 @@ def _flags(row, limits: dict, now: datetime) -> list[str]:  # noqa: ANN001
     if row.status in ("trial", "active") and old_enough and (
             row.last_order_at is None or row.last_order_at < now - timedelta(days=INACTIVE_DAYS)):
         flags.append("inactive")
+    if row.beta_until and now.date() <= row.beta_until <= now.date() + timedelta(days=BETA_ENDING_DAYS):
+        flags.append("beta_ending")
     return list(dict.fromkeys(flags))
 
 
@@ -88,6 +92,7 @@ def _tenant_row(row, plans: dict[str, Plan], now: datetime) -> dict:  # noqa: AN
         "usage": {k: {"used": getattr(row, k), "allowed": limits[k]} for k in LIMIT_KINDS},
         "has_overrides": bool(row.extra_locations or row.extra_devices or row.extra_staff),
         "orders_30d": row.orders_30d, "last_order_at": row.last_order_at, "flags": _flags(row, limits, now),
+        "beta_until": row.beta_until,
     }
 
 
@@ -103,13 +108,17 @@ def overview(ctx: PlatformCtx = Depends(platform("tenants.view"))):
         by_status[r["status"]] = by_status.get(r["status"], 0) + 1
         by_plan[r["plan_code"]] += 1
     attention = [r for r in rows if r["flags"]]
+    open_feedback = ctx.db.scalar(text("SELECT count(*) FROM platform_feedback(true, 500)"))
+    ctx.db.rollback()
     return {"tenants": len(rows), "by_status": by_status, "by_plan": by_plan, "attention": len(attention),
+            "beta": sum(1 for r in rows if r["beta_until"] and r["beta_until"] >= now.date()),
+            "open_feedback": open_feedback,
             "attention_tenants": sorted(attention, key=lambda r: r["name"].lower())[:10]}
 
 
 @router.get("/tenants")
 def list_tenants(q: str | None = Query(default=None, max_length=120), status: str | None = None,
-                 plan: str | None = None, attention: bool = False,
+                 plan: str | None = None, attention: bool = False, beta: bool = False,
                  ctx: PlatformCtx = Depends(platform("tenants.view"))):
     now = datetime.now(UTC)
     plans = _plans(ctx.db)
@@ -121,7 +130,7 @@ def list_tenants(q: str | None = Query(default=None, max_length=120), status: st
         if needle and needle not in " ".join(filter(None, (r.name, r.slug, r.owner_email, r.owner_name))).lower():
             continue
         row = _tenant_row(r, plans, now)
-        if attention and not row["flags"]:
+        if attention and not row["flags"] or beta and not row["beta_until"]:
             continue
         out.append(row)
     return sorted(out, key=lambda r: r["name"].lower())
@@ -149,7 +158,7 @@ def _detail(ctx: PlatformCtx, tenant: Tenant) -> dict:
     return {
         "id": tenant.id, "name": tenant.name, "slug": tenant.slug, "status": tenant.status.value,
         "created_at": tenant.created_at, "suspended_at": tenant.suspended_at,
-        "suspension_reason": tenant.suspension_reason, "timezone": tenant.timezone,
+        "suspension_reason": tenant.suspension_reason, "timezone": tenant.timezone, "beta_until": tenant.beta_until,
         "owner": owner, **ent.as_dict(),
         "features_all": [{"code": c, "label": label, "included": c in ent.features} for c, (label, _) in
                          FEATURES.items()],
@@ -160,7 +169,15 @@ def _detail(ctx: PlatformCtx, tenant: Tenant) -> dict:
         "locations": [{"id": loc.id, "name": loc.name, "city": loc.city, "province": loc.province,
                        "is_active": loc.is_active} for loc in db.scalars(select(Location).order_by(Location.name))],
         "audit": _audit_rows(db, tenant_id=tenant.id, limit=50) if ctx.has("audit.view") else None,
+        "feedback": [_feedback_out(f) for f in db.scalars(
+            select(TenantFeedback).order_by(TenantFeedback.created_at.desc()).limit(50))],
     }
+
+
+def _feedback_out(f) -> dict:  # noqa: ANN001  (a TenantFeedback or a platform_feedback() row)
+    return {"id": f.id, "tenant_id": f.tenant_id, "tenant_name": getattr(f, "tenant_name", None),
+            "author_name": f.author_name, "page": f.page, "app": f.app, "message": f.message,
+            "created_at": f.created_at, "handled_at": f.handled_at, "handled_by_name": f.handled_by_name}
 
 
 def _owner_rows(db: Session) -> list[dict]:
@@ -297,6 +314,49 @@ def reactivate(tenant_id: uuid.UUID, body: ReasonIn, ctx: PlatformCtx = Depends(
     return out
 
 
+class BetaIn(Schema):
+    beta_until: date | None  # empty ends the beta (the tenant then follows the normal plan and billing)
+    reason: Reason
+
+
+@router.post("/tenants/{tenant_id}/beta")
+def set_beta(tenant_id: uuid.UUID, body: BetaIn, ctx: PlatformCtx = Depends(platform("tenants.plan"))):
+    """Mark a tenant as a beta tester free until a date, move the date, or end the beta."""
+    tenant = _bind(ctx, tenant_id, lock=True)
+    old = tenant.beta_until
+    tenant.beta_until = body.beta_until
+    ctx.audit("platform.beta_changed", tenant_id=tenant.id, reason=body.reason,
+              data={"from": old.isoformat() if old else None,
+                    "to": body.beta_until.isoformat() if body.beta_until else None})
+    out = _detail(ctx, tenant)
+    ctx.db.commit()
+    return out
+
+
+@router.get("/feedback")
+def list_feedback(open: bool = False, limit: int = Query(default=200, ge=1, le=500),
+                  ctx: PlatformCtx = Depends(platform("tenants.view"))):
+    """Feedback from every restaurant, newest first (``open``: only what nobody has handled yet)."""
+    rows = ctx.db.execute(text("SELECT * FROM platform_feedback(:o, :n)"), {"o": open, "n": limit}).all()
+    ctx.db.rollback()
+    return [_feedback_out(r) for r in rows]
+
+
+@router.post("/tenants/{tenant_id}/feedback/{feedback_id}/handled")
+def feedback_handled(tenant_id: uuid.UUID, feedback_id: uuid.UUID,
+                     ctx: PlatformCtx = Depends(platform("tenants.notes"))):
+    tenant = _bind(ctx, tenant_id)
+    f = ctx.db.get(TenantFeedback, feedback_id)
+    if f is None:
+        raise NotFound("Feedback not found")
+    if f.handled_at is None:
+        f.handled_at, f.handled_by_name = datetime.now(UTC), ctx.user.name
+        ctx.audit("platform.feedback_handled", tenant_id=tenant.id, data={"feedback_id": str(f.id)})
+    out = _feedback_out(f)
+    ctx.db.commit()
+    return out
+
+
 class NoteIn(Schema):
     body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 
@@ -325,6 +385,7 @@ class OnboardIn(Schema):
     city: str | None = Field(default=None, max_length=120)
     timezone: str = "America/Toronto"
     plan_code: str
+    beta_until: date | None = None  # a beta tester, free until this date
     reason: Reason
 
     @field_validator("province")
@@ -342,9 +403,10 @@ def onboard(body: OnboardIn, ctx: PlatformCtx = Depends(platform("tenants.status
     if plan is None or not plan.is_active:
         raise AppError("Choose an active plan", code="plan_unavailable")
     temp = secrets.token_urlsafe(12)
-    data = RegisterTenantIn(**body.model_dump(exclude={"plan_code", "reason"}), password=temp)
+    data = RegisterTenantIn(**body.model_dump(exclude={"plan_code", "reason", "beta_until"}), password=temp)
     try:
         tenant, owner = create_tenant(ctx.db, data, plan_code=plan.code)
+        tenant.beta_until = body.beta_until
         from app.core.audit import record as tenant_record
 
         tenant_record(ctx.db, "tenant.onboarded_by_platform", entity_type="tenant", entity_id=tenant.id,

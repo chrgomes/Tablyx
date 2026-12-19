@@ -44,6 +44,7 @@ PERMS: dict[str, tuple[str, ...]] = {
     "plans.manage": ("owner", "billing"),
     "staff.manage": ("owner",),
     "audit.view": ("owner",),
+    "invites.manage": ("owner", "support"),  # beta tester invites (8a.1)
 }
 CHALLENGE_MINUTES = 5
 RECOVERY_CODES = 10
@@ -68,8 +69,10 @@ class PlatformCtx:
 
 
 def record(db: Session, action: str, *, actor: PlatformUser | None = None, tenant_id: uuid.UUID | None = None,
-           reason: str | None = None, data: dict | None = None, ip: str | None = None) -> None:
-    db.add(PlatformAuditLog(actor_id=actor.id if actor else None, actor_name=actor.name if actor else "command line",
+           reason: str | None = None, data: dict | None = None, ip: str | None = None,
+           actor_name: str | None = None) -> None:
+    db.add(PlatformAuditLog(actor_id=actor.id if actor else None,
+                            actor_name=actor.name if actor else actor_name or "command line",
                             tenant_id=tenant_id, action=action, reason=reason, data=data, ip_address=ip))
 
 

@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AdminSession } from '../core/admin-session';
+import { FeedbackButton } from '../shared/feedback-button';
 import { Toasts } from '../shared/toast';
 import { AdminContext } from './admin-context';
 
@@ -8,7 +9,7 @@ interface NavItem { path: string; icon: string; label: string; perm?: string; fe
 
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FeedbackButton],
   template: `
     <nav class="navbar navbar-dark bg-dark sticky-top px-3">
       <button class="btn btn-dark d-lg-none me-2" (click)="open.set(!open())" aria-label="Menu"><i class="bi bi-list fs-4"></i></button>
@@ -19,6 +20,7 @@ interface NavItem { path: string; icon: string; label: string; perm?: string; fe
           @for (l of ctx.locations(); track l.id) { <option [value]="l.id">{{ l.name }}</option> }
         </select>
       }
+      <app-feedback-button [me]="session.me()" scope="admin" />
       <a class="btn btn-sm btn-outline-light me-2" routerLink="/pos"><i class="bi bi-tablet-landscape me-1"></i>POS</a>
       <div class="text-light small me-2 d-none d-md-block">{{ session.me()?.first_name }} · {{ session.me()?.role_name }}</div>
       <button class="btn btn-sm btn-outline-light" (click)="logout()" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></button>

@@ -17,7 +17,7 @@ def subscription(ctx: Ctx = Depends(get_ctx)):
     ent = entitlements.load(ctx.db, tenant)
     plans = ctx.db.scalars(select(Plan).where(Plan.is_active.is_(True)).order_by(Plan.sort_order)).all()
     return {
-        **ent.as_dict(), "status": tenant.status.value,
+        **ent.as_dict(), "status": tenant.status.value, "beta_until": tenant.beta_until,
         "feature_labels": {c: label for c, (label, _) in FEATURES.items()},
         "plans": [{"code": p.code, "name": p.name, "description": p.description, "price_cents": p.price_cents,
                    "extra_location_price_cents": p.extra_location_price_cents,

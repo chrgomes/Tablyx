@@ -1,10 +1,11 @@
 import json
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -39,6 +40,8 @@ class Tenant(UUIDPk, Timestamps, Base):
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     suspension_reason: Mapped[str | None] = mapped_column(String(500))
     status_before_suspension: Mapped[str | None] = mapped_column(String(32))
+    # beta tester (8a.1): free until this date; billing (8b) starts after it
+    beta_until: Mapped[date | None] = mapped_column(Date)
     country: Mapped[str] = mapped_column(String(2), default="CA")
     currency: Mapped[str] = mapped_column(String(3), default="CAD")
     timezone: Mapped[str] = mapped_column(String(64), default="America/Toronto")

@@ -11,6 +11,8 @@ export interface Me {
   location_id: Uuid | null; device_id: Uuid | null;
   /** Phase 8a: the tenant's plan and the features it includes (areas outside the plan are hidden). */
   plan_code: string; plan_name: string; features: string[];
+  /** Phase 8a.1: a beta tester, free until this date (shows the Send feedback button). */
+  beta_until?: string | null;
 }
 
 export interface ApiErrorBody { error: { code: string; message: string; details: unknown } }

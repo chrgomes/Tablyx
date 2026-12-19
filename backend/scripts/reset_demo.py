@@ -49,10 +49,12 @@ def main() -> None:
             "AND tablename NOT IN ('alembic_version', 'plans')")]
         conn.execute("TRUNCATE " + ", ".join(f'"{t}"' for t in tables) + " RESTART IDENTITY CASCADE")
         reset_plans(conn)
+        invite = demo_invite(conn)
     print(f"Emptied {len(tables)} tables.")
 
     seed = Path(__file__).with_name("seed_demo.py")
-    subprocess.run([sys.executable, str(seed), "--base", args.base, "--email", EMAIL, "--password", PASSWORD],
+    subprocess.run([sys.executable, str(seed), "--base", args.base, "--email", EMAIL, "--password", PASSWORD,
+                    "--invite", invite],
                    check=True, env=os.environ)
 
     c = httpx.Client(base_url=f"{args.base}/api/v1", timeout=30)
@@ -73,6 +75,20 @@ def main() -> None:
 
     create(PLATFORM_EMAIL, "Demo Platform Owner", "owner", PLATFORM_PASSWORD)
     print(f"Platform portal: /platform, {PLATFORM_EMAIL} / {PLATFORM_PASSWORD} (set up an authenticator app)")
+
+
+def demo_invite(conn) -> str:  # noqa: ANN001
+    """A one-off beta invite for the demo sign-up: the demo restaurant is a beta tester (free for 90 days)."""
+    import secrets
+    from datetime import date, timedelta
+
+    from app.core.security import sha256_hex
+
+    token = secrets.token_urlsafe(24)
+    conn.execute("INSERT INTO beta_invites (token_hash, plan_code, free_until, expires_at, note, created_by_name) "
+                 "VALUES (%s, 'group', %s, now() + interval '1 hour', 'Demo reset', 'reset_demo.py')",
+                 [sha256_hex(token), date.today() + timedelta(days=90)])
+    return token
 
 
 def reset_plans(conn) -> None:  # noqa: ANN001

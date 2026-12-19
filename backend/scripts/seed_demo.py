@@ -17,6 +17,7 @@ def main() -> None:
     ap.add_argument("--base", default="http://localhost:8000")
     ap.add_argument("--email", default=f"owner+{uuid.uuid4().hex[:6]}@example.com")
     ap.add_argument("--password", default="demo-password-123")
+    ap.add_argument("--invite", help="beta invite token (needed while sign-up is by invitation)")
     args = ap.parse_args()
     c = httpx.Client(base_url=f"{args.base}/api/v1", timeout=30)
 
@@ -30,7 +31,7 @@ def main() -> None:
         "company_name": "Northern Table Hospitality", "restaurant_name": "Maple & Ember", "owner_first_name": "Olivia",
         "owner_last_name": "Tremblay", "email": args.email, "password": args.password,
         "location_name": "King Street", "province": "ON", "city": "Toronto", "address_line1": "100 King St W",
-        "postal_code": "M5X 1A9"})
+        "postal_code": "M5X 1A9", "invite": args.invite})
     c.headers["Authorization"] = f"Bearer {tok['access_token']}"
     rest = call("GET", "/restaurants")[0]["id"]
     # Sample registration number in CRA format so receipts show where it goes; replace with the real one.

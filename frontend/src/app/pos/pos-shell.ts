@@ -12,12 +12,13 @@ import { PosSession } from '../core/pos-session';
 import { PinPad } from '../shared/pin-pad';
 import { PrinterRelayButton } from '../shared/printer-relay';
 import { PrintRelay } from '../core/print-relay';
+import { FeedbackButton } from '../shared/feedback-button';
 import { Toasts } from '../shared/toast';
 import { PosStore } from './pos-store';
 
 @Component({
   selector: 'app-pos-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton, FormsModule, Modal, MoneyPipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton, FormsModule, Modal, MoneyPipe, FeedbackButton],
   template: `
     @if (!session.deviceChecked()) {
       <div class="vh-100 d-flex align-items-center justify-content-center"><span class="spinner-border"></span></div>
@@ -122,6 +123,7 @@ import { PosStore } from './pos-store';
               </div>
             }
           </div>
+          <app-feedback-button [me]="session.me()" scope="pos" btnClass="btn btn-outline-light me-2" />
           <button class="btn btn-outline-light" (click)="lock()" aria-label="Lock"><i class="bi bi-lock"></i><span class="d-none d-md-inline ms-1">Lock</span></button>
         </nav>
         @if (clockStatus()?.required && !clockStatus()!.clocked_in) {

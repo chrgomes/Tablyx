@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Api } from '../../core/api';
@@ -12,14 +13,14 @@ interface PlanOption {
 }
 interface Subscription {
   plan: { code: string; name: string; price_cents: number }; features: string[]; limits: LimitUse[]; status: string;
-  feature_labels: Record<string, string>; plans: PlanOption[];
+  feature_labels: Record<string, string>; plans: PlanOption[]; beta_until: string | null;
 }
 
 /** The restaurant's plan (Phase 8a): usage against its limits, its features, and the other plans. Until online billing
  *  arrives (8b), plan changes are made by Tablyx. */
 @Component({
   selector: 'app-plan',
-  imports: [LimitBars, MoneyPipe],
+  imports: [LimitBars, MoneyPipe, DatePipe],
   template: `
     <h1 class="h4 mb-3">Plan & limits</h1>
     @if (s(); as s) {
@@ -32,6 +33,10 @@ interface Subscription {
           <div class="small text-secondary">Your plan</div>
           <div class="fs-4 fw-semibold" data-testid="current-plan">{{ s.plan.name }}</div>
           <div class="small text-secondary mb-3 text-capitalize">{{ s.status }}</div>
+          @if (s.beta_until) {
+            <div class="alert alert-info py-2 small" data-testid="beta-note"><i class="bi bi-stars me-1"></i><strong>Beta tester:</strong>
+              free until {{ s.beta_until | date: 'longDate' }}. Thank you for helping us test Tablyx.</div>
+          }
           <app-limit-bars [limits]="s.limits" />
         </div></div></div>
         <div class="col-lg-7"><div class="card h-100"><div class="card-body">

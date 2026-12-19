@@ -11,7 +11,7 @@
      "auth"
     ],
     "summary": "Register Tenant",
-    "description": "Self-service sign-up: creates a tenant (trial) with its first restaurant, location and owner.",
+    "description": "Self-service sign-up: creates a tenant (trial) with its first restaurant, location and owner. While sign-up is\nby invitation (``signup_mode`` invite), it needs a valid beta invite; the invite decides the plan and marks the\ntenant as a beta tester until its \"free until\" date.",
     "operationId": "register_tenant_api_v1_auth_register_post",
     "requestBody": {
      "content": {
@@ -19852,6 +19852,16 @@
        "default": false,
        "title": "Attention"
       }
+     },
+     {
+      "name": "beta",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Beta"
+      }
      }
     ],
     "responses": {
@@ -20199,6 +20209,163 @@
       }
      }
     },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/beta": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Set Beta",
+    "description": "Mark a tenant as a beta tester free until a date, move the date, or end the beta.",
+    "operationId": "set_beta_api_v1_platform_tenants__tenant_id__beta_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BetaIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/feedback": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "List Feedback",
+    "description": "Feedback from every restaurant, newest first (``open``: only what nobody has handled yet).",
+    "operationId": "list_feedback_api_v1_platform_feedback_get",
+    "parameters": [
+     {
+      "name": "open",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Open"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 200,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/feedback/{feedback_id}/handled": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Feedback Handled",
+    "operationId": "feedback_handled_api_v1_platform_tenants__tenant_id__feedback__feedback_id__handled_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     },
+     {
+      "name": "feedback_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Feedback Id"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -20646,6 +20813,261 @@
       "content": {
        "application/json": {
         "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/invites": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "List Invites",
+    "operationId": "list_invites_api_v1_platform_invites_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "pending",
+          "used",
+          "expired",
+          "revoked"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 200,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Create Invite",
+    "description": "Make a single-use invite. The token comes back only here: the portal shows the link once.",
+    "operationId": "create_invite_api_v1_platform_invites_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InviteIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/invites/{invite_id}/revoke": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Revoke Invite",
+    "operationId": "revoke_invite_api_v1_platform_invites__invite_id__revoke_post",
+    "parameters": [
+     {
+      "name": "invite_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Invite Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RevokeIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/signup": {
+   "get": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Signup Mode",
+    "description": "Whether anyone can sign up (\"open\") or only with a beta invite (\"invite\"), for the sign-up page.",
+    "operationId": "signup_mode_api_v1_auth_signup_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/invites/{token}": {
+   "get": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Read Invite",
+    "description": "What the sign-up page shows for an invite link (and the email it is tied to, to fill in).",
+    "operationId": "read_invite_api_v1_auth_invites__token__get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 100,
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/feedback": {
+   "post": {
+    "tags": [
+     "feedback"
+    ],
+    "summary": "Send Feedback",
+    "operationId": "send_feedback_api_v1_feedback_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FeedbackIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
        }
       }
      }
@@ -21218,6 +21640,34 @@
      "total"
     ],
     "title": "AuditPage"
+   },
+   "BetaIn": {
+    "properties": {
+     "beta_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Beta Until"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "beta_until",
+     "reason"
+    ],
+    "title": "BetaIn"
    },
    "BoardEntry": {
     "properties": {
@@ -26134,6 +26584,33 @@
     "title": "ExpoOrderOut",
     "description": "One order on the expo screen, with every station's ticket for it."
    },
+   "FeedbackIn": {
+    "properties": {
+     "message": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 3,
+      "title": "Message"
+     },
+     "page": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page"
+     }
+    },
+    "type": "object",
+    "required": [
+     "message"
+    ],
+    "title": "FeedbackIn"
+   },
    "FoodCostSummaryOut": {
     "properties": {
      "net_sales_cents": {
@@ -26526,6 +27003,56 @@
      "is_active"
     ],
     "title": "InventoryItemOut"
+   },
+   "InviteIn": {
+    "properties": {
+     "email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "email"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "plan_code": {
+      "type": "string",
+      "title": "Plan Code",
+      "default": "group"
+     },
+     "free_until": {
+      "type": "string",
+      "format": "date",
+      "title": "Free Until"
+     },
+     "valid_days": {
+      "type": "integer",
+      "maximum": 90.0,
+      "minimum": 1.0,
+      "title": "Valid Days",
+      "default": 14
+     }
+    },
+    "type": "object",
+    "required": [
+     "free_until"
+    ],
+    "title": "InviteIn"
    },
    "ItemIn": {
     "properties": {
@@ -29174,6 +29701,18 @@
      "plan_code": {
       "type": "string",
       "title": "Plan Code"
+     },
+     "beta_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Beta Until"
      },
      "reason": {
       "type": "string",
@@ -36365,6 +36904,18 @@
       "type": "string",
       "title": "Timezone",
       "default": "America/Toronto"
+     },
+     "invite": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invite"
      }
     },
     "type": "object",
@@ -36903,6 +37454,21 @@
     },
     "type": "object",
     "title": "RestaurantPatch"
+   },
+   "RevokeIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "RevokeIn"
    },
    "RoleIn": {
     "properties": {
@@ -42608,6 +43174,18 @@
       },
       "type": "array",
       "title": "Features"
+     },
+     "beta_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Beta Until"
      }
     },
     "type": "object",

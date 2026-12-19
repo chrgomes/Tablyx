@@ -23,7 +23,15 @@ from app.models.online import (
     TableSession,
 )
 from app.models.orders import ItemRemake, Order, OrderItem, OrderItemModifier, OrderTax
-from app.models.platform import Plan, PlatformAuditLog, PlatformUser, TenantNote, TenantOverride
+from app.models.platform import (
+    BetaInvite,
+    Plan,
+    PlatformAuditLog,
+    PlatformUser,
+    TenantFeedback,
+    TenantNote,
+    TenantOverride,
+)
 from app.models.payments import (
     LocationPaymentSettings, MerchantAccount, Payment, PaymentEvent, Refund, TerminalReader, WebhookEvent,
 )
@@ -34,7 +42,7 @@ from app.models.workforce import (
 from app.models.tenancy import Location, LocationCounter, Restaurant, TaxCategory, TaxRate, TaxRateCategory, Tenant
 
 __all__ = [
-    "Plan", "PlatformAuditLog", "PlatformUser", "TenantNote", "TenantOverride",
+    "BetaInvite", "Plan", "PlatformAuditLog", "PlatformUser", "TenantFeedback", "TenantNote", "TenantOverride",
     "AlertEvent", "AlertRule", "DashboardPreference", "DayClose", "Forecast", "Insight", "KpiMeasurement", "KpiSetting",
     "KpiTarget", "MarketingSpend", "ReportSchedule", "SavedComparisonPeriod", "SavedReport",
     "CustomerAddress", "CustomerNote", "LoyaltyAccount", "LoyaltyEvent", "LoyaltyProgram",

@@ -51,6 +51,8 @@ export class PlatformShell {
   nav: NavItem[] = [
     { path: '/platform', icon: 'bi-house', label: 'Home', exact: true },
     { path: '/platform/tenants', icon: 'bi-shop', label: 'Restaurants' },
+    { path: '/platform/invites', icon: 'bi-envelope-paper', label: 'Beta invites', perm: 'invites.manage' },
+    { path: '/platform/feedback', icon: 'bi-chat-left-text', label: 'Feedback' },
     { path: '/platform/plans', icon: 'bi-stars', label: 'Plans' },
     { path: '/platform/staff', icon: 'bi-people', label: 'Platform staff', perm: 'staff.manage' },
     { path: '/platform/audit', icon: 'bi-clock-history', label: 'Audit log', perm: 'audit.view' },

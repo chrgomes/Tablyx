@@ -8,7 +8,7 @@ import { LimitBars } from '../../shared/limit-bars';
 import { Modal } from '../../shared/modal';
 import { MoneyPipe } from '../../shared/money';
 import { Toasts } from '../../shared/toast';
-import { Override, Plan, STATUS_BADGE, TenantDetail } from '../platform-models';
+import { FeedbackRow, Override, Plan, STATUS_BADGE, TenantDetail } from '../platform-models';
 
 interface Ask { title: string; text: string; confirm: string; danger?: boolean; run: (reason: string) => Promise<TenantDetail>; done: string; }
 
@@ -22,7 +22,8 @@ interface Ask { title: string; text: string; confirm: string; danger?: boolean; 
     @if (t(); as t) {
       <div class="d-flex flex-wrap align-items-start gap-2 mt-2 mb-3">
         <div class="me-auto">
-          <h1 class="h4 mb-1">{{ t.name }} <span class="badge align-middle fs-6" [class]="badge[t.status]" data-testid="status">{{ t.status }}</span></h1>
+          <h1 class="h4 mb-1">{{ t.name }} <span class="badge align-middle fs-6" [class]="badge[t.status]" data-testid="status">{{ t.status }}</span>
+            @if (t.beta_until) { <span class="badge align-middle fs-6 bg-brand-2 ms-1" data-testid="beta-badge">Beta tester</span> }</h1>
           <div class="small text-secondary">{{ t.slug }} · since {{ t.created_at | date: 'mediumDate' }} · {{ t.timezone }}
             @if (t.owner) { · owner {{ t.owner.name }} ({{ t.owner.email }}) }</div>
         </div>
@@ -99,6 +100,33 @@ interface Ask { title: string; text: string; confirm: string; danger?: boolean; 
         </div>
 
         <div class="col-xl-5">
+          <div class="card mb-3" data-testid="beta"><div class="card-header bg-white fw-semibold">Beta tester</div>
+            <div class="card-body small">
+              @if (t.beta_until) { <p class="mb-2">Free on {{ t.plan.name }} until <strong data-testid="beta-until">{{ t.beta_until | date: 'mediumDate' }}</strong>.
+                After that it follows the normal plan and billing.</p> }
+              @else { <p class="mb-2 text-secondary">Not a beta tester.</p> }
+              @if (session.can('tenants.plan')) {
+                <form class="row g-2 align-items-end" (ngSubmit)="saveBeta()" #bf="ngForm">
+                  <div class="col-sm-5"><label class="form-label small" for="bu">Free until</label>
+                    <input id="bu" type="date" class="form-control form-control-sm" name="beta_until" [(ngModel)]="betaUntil" [min]="today" required></div>
+                  <div class="col-sm-7"><label class="form-label small" for="br">Reason</label>
+                    <input id="br" class="form-control form-control-sm" name="reason" [(ngModel)]="betaReason" required minlength="5"></div>
+                  <div class="col-12 d-flex gap-2">
+                    <button class="btn btn-sm btn-brand" [disabled]="busy() || bf.invalid">{{ t.beta_until ? 'Change date' : 'Make beta tester' }}</button>
+                    @if (t.beta_until) { <button type="button" class="btn btn-sm btn-outline-danger" (click)="endBeta()" data-action="end-beta">End beta</button> }
+                  </div>
+                </form>
+              }
+            </div></div>
+          <div class="card mb-3"><div class="card-header bg-white fw-semibold">Feedback</div>
+            <ul class="list-group list-group-flush" data-testid="tenant-feedback">
+              @for (f of t.feedback; track f.id) {
+                <li class="list-group-item small" [class.bg-light]="f.handled_at"><div style="white-space: pre-wrap">{{ f.message }}</div>
+                  <div class="d-flex align-items-center"><span class="text-secondary me-auto">{{ f.author_name }} · {{ f.app === 'pos' ? 'POS' : 'Admin' }} · {{ f.created_at | date: 'short' }}</span>
+                    @if (f.handled_at) { <span class="text-success"><i class="bi bi-check2"></i> {{ f.handled_by_name }}</span> }
+                    @else if (session.can('tenants.notes')) { <button class="btn btn-sm btn-link text-brand p-0" (click)="handled(f)">Mark handled</button> }</div></li>
+              } @empty { <li class="list-group-item small text-secondary">No feedback.</li> }
+            </ul></div>
           <div class="card mb-3"><div class="card-header bg-white fw-semibold">Notes</div>
             <form class="card-body border-bottom" (ngSubmit)="addNote()" #nf="ngForm">
               <textarea class="form-control form-control-sm mb-2" rows="2" name="note" [(ngModel)]="note" required maxlength="4000"
@@ -157,11 +185,11 @@ export class TenantPage implements OnInit {
   askReason = '';
   badge = STATUS_BADGE;
   today = new Date().toISOString().slice(0, 10);
-  newPlan = ''; planReason = ''; note = '';
+  newPlan = ''; planReason = ''; note = ''; betaUntil = ''; betaReason = '';
   ov = this.blankOverride();
 
   ngOnInit() {
-    this.api.get<TenantDetail>(`/platform/tenants/${this.id()}`).then((t) => this.t.set(t)).catch((e) => this.error.set(toApiError(e).message));
+    this.api.get<TenantDetail>(`/platform/tenants/${this.id()}`).then((t) => { this.t.set(t); this.betaUntil = t.beta_until ?? ''; }).catch((e) => this.error.set(toApiError(e).message));
     this.api.get<{ plans: Plan[] }>('/platform/plans').then((r) => this.plans.set(r.plans)).catch(() => undefined);
   }
 
@@ -207,6 +235,23 @@ export class TenantPage implements OnInit {
   reactivate() {
     this.open({ title: `Reactivate ${this.t()?.name}`, confirm: 'Reactivate', text: 'The restaurant goes back to the status it had before the suspension.',
       run: (reason) => this.api.post<TenantDetail>(`/platform/tenants/${this.id()}/reactivate`, { reason }), done: 'Restaurant reactivated' });
+  }
+
+  async saveBeta() {
+    if (await this.act(() => this.api.post<TenantDetail>(`/platform/tenants/${this.id()}/beta`, { beta_until: this.betaUntil, reason: this.betaReason }), 'Beta date saved')) this.betaReason = '';
+  }
+
+  endBeta() {
+    this.open({ title: 'End the beta', confirm: 'End beta', danger: true,
+      text: 'The restaurant stops being a beta tester now and follows its plan and normal billing.',
+      run: (reason) => this.api.post<TenantDetail>(`/platform/tenants/${this.id()}/beta`, { beta_until: null, reason }), done: 'Beta ended' });
+  }
+
+  async handled(f: FeedbackRow) {
+    try {
+      const h = await this.api.post<FeedbackRow>(`/platform/tenants/${this.id()}/feedback/${f.id}/handled`);
+      this.t.update((t) => t ? { ...t, feedback: t.feedback.map((x) => x.id === h.id ? { ...x, ...h } : x) } : t);
+    } catch (e) { this.toasts.error(e); }
   }
 
   private open(a: Ask) { this.askReason = ''; this.ask.set(a); }

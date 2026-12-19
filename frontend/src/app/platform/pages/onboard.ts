@@ -42,6 +42,8 @@ const ZONE: Record<string, string> = {
           <div class="col-md-4"><label class="form-label" for="oe">Owner email</label><input id="oe" class="form-control" type="email" name="email" [(ngModel)]="m.email" required email></div>
           <div class="col-md-4"><label class="form-label" for="opl">Plan</label>
             <select id="opl" class="form-select" name="plan_code" [(ngModel)]="m.plan_code" required>@for (p of plans(); track p.code) { <option [value]="p.code">{{ p.name }}</option> }</select></div>
+          <div class="col-md-4"><label class="form-label" for="obu">Beta tester, free until (optional)</label>
+            <input id="obu" class="form-control" type="date" name="beta_until" [(ngModel)]="m.beta_until"></div>
           <div class="col-md-8"><label class="form-label" for="ors">Reason (recorded in the audit log)</label>
             <input id="ors" class="form-control" name="reason" [(ngModel)]="m.reason" required minlength="5" placeholder="e.g. Signed contract, sales call 12 Dec"></div>
         </div>
@@ -58,7 +60,7 @@ export class OnboardPage {
   done = signal<{ id: string; name: string; owner_email: string; temporary_password: string } | null>(null);
   origin = location.origin;
   m = { company_name: '', restaurant_name: '', location_name: '', province: 'ON', city: '', owner_first_name: '', owner_last_name: '',
-    email: '', plan_code: 'growth', reason: '' };
+    email: '', plan_code: 'growth', reason: '', beta_until: '' };
 
   constructor() {
     this.api.get<{ plans: Plan[] }>('/platform/plans').then((r) => this.plans.set(r.plans.filter((p) => p.is_active)))
@@ -67,7 +69,7 @@ export class OnboardPage {
 
   async save() {
     this.busy.set(true); this.error.set(null);
-    try { this.done.set(await this.api.post('/platform/tenants', { ...this.m, city: this.m.city || null, timezone: ZONE[this.m.province] ?? 'America/Toronto' })); }
+    try { this.done.set(await this.api.post('/platform/tenants', { ...this.m, city: this.m.city || null, beta_until: this.m.beta_until || null, timezone: ZONE[this.m.province] ?? 'America/Toronto' })); }
     catch (e) { const err = toApiError(e); this.error.set(err.code === 'validation_error' ? 'Check the fields: ' + err.message : err.message); }
     finally { this.busy.set(false); }
   }

@@ -1,5 +1,6 @@
 """Application configuration, loaded from environment variables (prefix POS_)."""
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -71,6 +72,8 @@ class Settings(BaseSettings):
     # SaaS administration (Phase 8). New sign-ups start on this plan; platform staff sessions end after this many
     # idle minutes.
     signup_plan: str = "growth"
+    # "invite": sign-up needs a beta invite link (8a.1); "open": anyone can sign up (a trial on signup_plan)
+    signup_mode: Literal["invite", "open"] = "invite"
     platform_session_minutes: int = 30
 
     login_max_failures: int = 5

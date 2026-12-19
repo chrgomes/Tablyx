@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import EmailStr, Field, StringConstraints, field_validator
@@ -23,6 +23,7 @@ class RegisterTenantIn(Schema):
     address_line1: str | None = Field(default=None, max_length=200)
     postal_code: str | None = Field(default=None, max_length=10)
     timezone: str = "America/Toronto"
+    invite: str | None = Field(default=None, max_length=100)  # a beta invite token (8a.1)
 
     @field_validator("province")
     @classmethod
@@ -69,3 +70,4 @@ class MeOut(Schema):
     plan_code: str
     plan_name: str
     features: list[str]
+    beta_until: date | None = None  # a beta tester, free until this date (8a.1)

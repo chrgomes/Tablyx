@@ -35,3 +35,5 @@ class RateLimiter:
 login_limiter = RateLimiter(limit=10, window_seconds=60)
 register_limiter = RateLimiter(limit=5, window_seconds=300)
 pin_limiter = RateLimiter(limit=20, window_seconds=60)
+invite_lookup_limiter = RateLimiter(limit=30, window_seconds=60)
+feedback_limiter = RateLimiter(limit=10, window_seconds=600)

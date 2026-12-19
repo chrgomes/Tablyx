@@ -8,13 +8,20 @@ os.environ.setdefault("POS_MIGRATION_DATABASE_URL",
 os.environ["POS_COOKIE_SECURE"] = "false"  # the test client talks plain http
 # Existing tests use every feature; plan limits and features are tested explicitly (test_platform_8a.py).
 os.environ.setdefault("POS_SIGNUP_PLAN", "group")
+os.environ.setdefault("POS_SIGNUP_MODE", "open")  # most tests sign up freely; the invite tests switch it
 os.environ.setdefault("POS_DATA_ENCRYPTION_KEY", "tUyQDpWaXzyFjexBm7ZzfMV3jtOuDRhrxgAX9TtL0K0=")  # test-only key
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import bindparam, create_engine, text  # noqa: E402
 
-from app.core.ratelimit import login_limiter, pin_limiter, register_limiter  # noqa: E402
+from app.core.ratelimit import (  # noqa: E402
+    feedback_limiter,
+    invite_lookup_limiter,
+    login_limiter,
+    pin_limiter,
+    register_limiter,
+)
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
 from app.modules.platform.auth import platform_login_limiter  # noqa: E402
@@ -30,7 +37,8 @@ def clean_db():
     with owner_engine.begin() as c:
         c.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
         reset_plans(c)
-    for limiter in (login_limiter, pin_limiter, register_limiter, platform_login_limiter):
+    for limiter in (login_limiter, pin_limiter, register_limiter, platform_login_limiter, invite_lookup_limiter,
+                    feedback_limiter):
         limiter.reset()
     yield
 

@@ -25,6 +25,8 @@ import { FLAG_TEXT, LimitKind, STATUS_BADGE, TenantRow } from '../platform-model
       <div class="col-md-3 d-flex align-items-center gap-3">
         <div class="form-check mb-0"><input id="att" class="form-check-input" type="checkbox" name="attention" [(ngModel)]="attention" (change)="apply()">
           <label class="form-check-label" for="att">Needs attention</label></div>
+        <div class="form-check mb-0"><input id="bet" class="form-check-input" type="checkbox" name="beta" [(ngModel)]="beta" (change)="apply()">
+          <label class="form-check-label" for="bet">Beta</label></div>
         <button class="btn btn-outline-brand ms-auto">Search</button>
       </div>
     </form>
@@ -36,6 +38,7 @@ import { FLAG_TEXT, LimitKind, STATUS_BADGE, TenantRow } from '../platform-model
           @for (t of rows(); track t.id) {
             <tr role="button" (click)="open(t)" [attr.data-tenant]="t.slug">
               <td><a class="fw-semibold text-decoration-none text-reset" [routerLink]="['/platform/tenants', t.id]">{{ t.name }}</a>
+                @if (t.beta_until) { <span class="badge bg-brand-2 ms-1" [title]="'Free until ' + t.beta_until">Beta</span> }
                 <div class="small text-secondary">{{ t.owner_name }} · {{ t.owner_email }} · since {{ t.created_at | date: 'mediumDate' }}</div></td>
               <td><span class="badge" [class]="badge[t.status]">{{ t.status }}</span></td>
               <td>{{ t.plan_name }} @if (t.has_overrides) { <i class="bi bi-plus-circle text-brand" title="Has extra allowances"></i> }</td>
@@ -64,25 +67,25 @@ export class TenantsPage {
   kinds: LimitKind[] = ['locations', 'devices', 'staff'];
   badge = STATUS_BADGE;
   flagText = FLAG_TEXT;
-  q = ''; status = ''; plan = ''; attention = false;
+  q = ''; status = ''; plan = ''; attention = false; beta = false;
 
   constructor() {
     const p = this.route.snapshot.queryParamMap;
     this.q = p.get('q') ?? ''; this.status = p.get('status') ?? ''; this.plan = p.get('plan') ?? '';
-    this.attention = p.get('attention') === 'true';
+    this.attention = p.get('attention') === 'true'; this.beta = p.get('beta') === 'true';
     this.api.get<{ plans: { code: string }[] }>('/platform/plans').then((r) => (this.planCodes = r.plans.map((x) => x.code))).catch(() => undefined);
     void this.load();
   }
 
   apply() {
     this.router.navigate([], { queryParams: { q: this.q || null, status: this.status || null, plan: this.plan || null,
-      attention: this.attention ? 'true' : null }, replaceUrl: true });
+      attention: this.attention ? 'true' : null, beta: this.beta ? 'true' : null }, replaceUrl: true });
     void this.load();
   }
 
   async load() {
     this.loading.set(true);
-    try { this.rows.set(await this.api.get<TenantRow[]>('/platform/tenants', { q: this.q, status: this.status, plan: this.plan, attention: this.attention || null })); }
+    try { this.rows.set(await this.api.get<TenantRow[]>('/platform/tenants', { q: this.q, status: this.status, plan: this.plan, attention: this.attention || null, beta: this.beta || null })); }
     catch (e) { this.toasts.error(e); } finally { this.loading.set(false); }
   }
 

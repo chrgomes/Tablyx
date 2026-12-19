@@ -451,6 +451,11 @@ scheduled reports) skip them too. Limits are counted live (active locations, act
 **Suspension** sets the tenant's status. The existing status checks then refuse sign-in, every token of the tenant,
 device sessions (POS, kitchen screens) and the public store. The previous status is kept to restore on reactivation.
 
+**Beta (8a.1):** sign-up is invite-only while `signup_mode` is `invite`. `beta_invites` (platform data) stores only a
+SHA-256 hash of each invite token. Sign-up locks the invite row and marks it used in the same transaction that creates
+the tenant, which gets the invite's plan and `beta_until`. `tenant_feedback` is tenant data with RLS; the portal reads
+it across tenants through the `platform_feedback()` `SECURITY DEFINER` function.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

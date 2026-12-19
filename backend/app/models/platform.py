@@ -7,7 +7,18 @@ like every other tenant table; the platform API binds its session to one tenant 
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Index, Integer, String, Text, func, text
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -86,4 +97,37 @@ class TenantNote(UUIDPk, TenantScoped, Base):
     body: Mapped[str] = mapped_column(Text)
     author_id: Mapped[uuid.UUID | None] = fk("platform_users.id", nullable=True, ondelete="SET NULL")
     author_name: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class BetaInvite(UUIDPk, Timestamps, Base):
+    """A single-use invite link to sign up as a beta tester (Phase 8a.1). Only a hash of the token is stored; the link
+    is shown once, when it is made. Platform table: no tenant_id until it is used."""
+
+    __tablename__ = "beta_invites"
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    email: Mapped[str | None] = mapped_column(String(254))  # when set, only this address can use it
+    note: Mapped[str | None] = mapped_column(String(300))
+    plan_code: Mapped[str] = mapped_column(String(40), ForeignKey("plans.code"))
+    free_until: Mapped[date] = mapped_column(Date)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[uuid.UUID | None] = fk("platform_users.id", nullable=True, ondelete="SET NULL")
+    created_by_name: Mapped[str | None] = mapped_column(String(120))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    used_tenant_id: Mapped[uuid.UUID | None] = fk("tenants.id", nullable=True, ondelete="SET NULL")
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoke_reason: Mapped[str | None] = mapped_column(String(500))
+
+
+class TenantFeedback(UUIDPk, TenantScoped, Base):
+    """A message sent from the restaurant's own apps with the feedback button (Phase 8a.1)."""
+
+    __tablename__ = "tenant_feedback"
+    employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL")
+    author_name: Mapped[str | None] = mapped_column(String(200))
+    page: Mapped[str | None] = mapped_column(String(300))  # where in the app it was sent from
+    app: Mapped[str] = mapped_column(String(10))  # admin | pos
+    message: Mapped[str] = mapped_column(Text)
+    handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    handled_by_name: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
