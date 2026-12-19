@@ -23,7 +23,12 @@ import { CellUnit, Figure, KpiCard, ReportTable, cellText, kpiText } from '../co
             <span class="text-secondary">vs {{ text(k.previous) }}</span>
           </div>
         }
-        <div class="small text-secondary">Target —</div>
+        @if (k.target !== null) {
+          <div class="small" data-target [class.text-success]="k.target_status === 'met'" [class.text-danger]="k.target_status === 'missed'" [class.text-secondary]="!k.target_status">
+            @if (k.target_status === 'met') { <i class="bi bi-check-circle me-1"></i> } @else if (k.target_status === 'missed') { <i class="bi bi-x-circle me-1"></i> }
+            Target {{ text(k.target) }}{{ k.target_status ? ' · ' + k.target_status : '' }}
+          </div>
+        } @else { <div class="small text-secondary">No target</div> }
         @if (k.note) { <div class="small text-warning-emphasis mt-1"><i class="bi bi-exclamation-triangle me-1"></i>{{ k.note }}</div> }
         @else if (k.completeness_percent !== null && k.completeness_percent < 100) { <div class="small text-secondary mt-1">{{ k.completeness_percent }}% of data present</div> }
         @if (k.drill) { <a class="small" [routerLink]="k.drill">View records</a> }

@@ -142,6 +142,9 @@ class Terminal:
     def patch(self, path, json, status=200):
         return ok(self.client.patch(API + path, json=json, headers=self.h), status)
 
+    def put(self, path, json, status=200):
+        return ok(self.client.put(API + path, json=json, headers=self.h), status)
+
     def delete(self, path, status=200):
         return ok(self.client.delete(API + path, headers=self.h), status)
 

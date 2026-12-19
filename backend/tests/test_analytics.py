@@ -268,7 +268,7 @@ def test_labour_cost_and_missing_rate(shop):
         t.post("/staff/time-entries", {"employee_id": emp["id"], "location_id": t.location_id,
                                        "clock_in_at": (now - timedelta(minutes=90)).isoformat(),
                                        "clock_out_at": (now - timedelta(minutes=30)).isoformat()}, 201)
-    d = report(t, "/analytics/financial")
+    d = report(t, "/analytics/financial", period="last_7_days")  # the shifts may straddle today's opening time
     c = cards(d, "totals")
     assert c["labour_hours"]["value"] == pytest.approx(2.0, abs=0.01)
     assert c["labour_cost"]["value"] == 2000

@@ -340,3 +340,26 @@ class VoidCode(StrEnum):
 
 ERROR_CODES = frozenset({VoidCode.WRONG_ITEM_ENTERED, VoidCode.MADE_INCORRECTLY, VoidCode.QUALITY,
                          VoidCode.LONG_WAIT})
+
+
+# ---------- Phase 7c: targets, alerts, scheduled reports ----------
+class AlertCondition(StrEnum):
+    BELOW = "below"
+    ABOVE = "above"
+
+
+class AlertScope(StrEnum):
+    DAY_CLOSE = "day_close"  # the closed business day's value, checked once when the day closes
+    LIVE = "live"  # today so far, checked every few minutes
+
+
+class AlertSeverity(StrEnum):
+    INFO = "info"
+    WARNING = "warning"
+    CRITICAL = "critical"
+
+
+class ScheduleFrequency(StrEnum):
+    DAILY = "daily"  # the previous business day
+    WEEKLY = "weekly"  # the previous Monday-to-Sunday week
+    MONTHLY = "monthly"  # the previous calendar month

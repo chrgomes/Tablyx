@@ -41,10 +41,9 @@ def _kpi_rows(cards: list[dict], with_compare: bool) -> Section:
 def sections(report: str, data: dict) -> list[Section]:
     cmp = data.get("comparison") is not None
     out: list[Section] = []
-    if report == "dashboard":
-        out.append(_kpi_rows(data["cards"], cmp))
-    else:
-        out.append(_kpi_rows(data["totals"], cmp))
+    cards = data["cards"] if report == "dashboard" else data.get("totals")
+    if cards:
+        out.append(_kpi_rows(cards, cmp))
     if "daily" in data:
         hdr = ["Business day", "Orders", "Net sales"] + (["Compared day", "Compared net sales"] if cmp else [])
         rows = [[d["day"], d["orders"], d["net_cents"]] + ([d.get("compare_day"), d.get("compare_net_cents")]

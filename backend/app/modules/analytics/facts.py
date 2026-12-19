@@ -19,7 +19,7 @@ Rules (documented in docs/phase7a-checklist.md):
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import Numeric, case, cast, func, select
@@ -156,6 +156,11 @@ class Facts:
     remade_quantity: int = 0
     sent_voids: int = 0  # items voided after they were sent
     sent_voids_coded: int = 0  # ... with a reason code
+
+    # marketing (7c)
+    marketing_cents: float = 0.0  # monthly spend, prorated to the days in the period
+    marketing_missing: set[str] = field(default_factory=set)  # "Location, Month YYYY" without a spend entry
+    new_customers: int = 0  # customers whose first closed order fell in the period
 
     business_days: int = 0  # open days in the period (up to now)
     filtered: bool = False
@@ -388,6 +393,35 @@ def _accuracy(db: Session, w: Window, f: Filters, out: Facts) -> None:
     out.sent_voids_coded += b
 
 
+def _marketing(db: Session, w: Window, hours: Hours, out: Facts) -> None:
+    """Marketing spend is entered per month: each month counts in proportion to its days in the window."""
+    from app.models import MarketingSpend
+
+    if w.end <= w.start:
+        return
+    first, last = hours.day_of(w.start), hours.day_of(w.end - timedelta(microseconds=1))
+    spend = {m: a for m, a in db.execute(select(MarketingSpend.month, MarketingSpend.amount_cents).where(
+        MarketingSpend.location_id == w.location.id, MarketingSpend.month >= first.replace(day=1),
+        MarketingSpend.month <= last))}
+    d = first
+    while d <= last:
+        month = d.replace(day=1)
+        nxt = (month + timedelta(days=32)).replace(day=1)
+        upto = min(last, nxt - timedelta(days=1))
+        days_in_month = (nxt - month).days
+        if month in spend:
+            out.marketing_cents += spend[month] * ((upto - d).days + 1) / days_in_month
+        else:
+            out.marketing_missing.add(f"{w.location.name}, {month.strftime('%B %Y')}")
+        d = upto + timedelta(days=1)
+    first_orders = (select(Order.customer_id, Order.location_id, Order.closed_at)
+                    .where(Order.status == OrderStatus.CLOSED, Order.customer_id.is_not(None))
+                    .order_by(Order.customer_id, Order.closed_at).distinct(Order.customer_id).subquery())
+    out.new_customers += db.scalar(select(func.count()).select_from(first_orders).where(
+        first_orders.c.location_id == w.location.id, first_orders.c.closed_at >= w.start,
+        first_orders.c.closed_at < w.end)) or 0
+
+
 def collect(db: Session, windows: list[Window], f: Filters = Filters(), *, catalog: Catalog | None = None,
             business_days: int = 0) -> Facts:
     cat = catalog or Catalog.load(db)
@@ -402,6 +436,7 @@ def collect(db: Session, windows: list[Window], f: Filters = Filters(), *, catal
         _kitchen(db, w, f, out)
         _accuracy(db, w, f, out)
         _labour(db, w, f, out)
-        if not f.any:  # the stock ledger is not split by channel or server
+        if not f.any:  # the stock ledger and marketing spend are not split by channel or server
             _stock(db, w, cat, out)
+            _marketing(db, w, hours, out)
     return out

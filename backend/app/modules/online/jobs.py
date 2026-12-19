@@ -42,7 +42,13 @@ def run_once() -> dict[str, int]:
 
 async def loop() -> None:
     interval = max(5, get_settings().jobs_interval_seconds)
+    from app.modules.analytics import jobs as analytics_jobs
+
     while True:
+        try:  # day close, alerts and scheduled reports (Phase 7c, about once a minute); emails queue in the outbox
+            await asyncio.to_thread(analytics_jobs.run_once)
+        except Exception:  # noqa: BLE001
+            log.exception("analytics jobs")
         try:
             await asyncio.to_thread(run_once)
         except Exception:  # noqa: BLE001

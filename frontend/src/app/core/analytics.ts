@@ -5,10 +5,13 @@ export type KpiUnit = 'cents' | 'count' | 'percent' | 'minutes' | 'hours';
 export interface KpiCard {
   key: string; label: string; unit: KpiUnit; better: 'up' | 'down' | null; value: number | null; previous: number | null;
   change_percent: number | null; trend: 'up' | 'down' | 'flat' | null; status: 'good' | 'bad' | 'neutral' | null;
-  target: number | null; available: boolean; tracked: boolean; explanation: string; completeness_percent: number | null;
+  target: number | null; target_status: 'met' | 'missed' | null; available: boolean; tracked: boolean; explanation: string; completeness_percent: number | null;
   note: string | null; drill: string | null;
 }
-export interface KpiDefinition { key: string; label: string; unit: KpiUnit; better: string | null; explanation: string; }
+export interface KpiDefinition {
+  key: string; label: string; default_label: string; unit: KpiUnit; better: string | null; explanation: string; permission: string | null;
+  tracked: boolean; hidden: boolean; position: number | null; per_day: boolean; primary: boolean;
+}
 
 export interface ReportMeta {
   locations: { id: Uuid; name: string }[];
@@ -79,7 +82,7 @@ export function cellText(v: string | number | null | undefined, unit: CellUnit):
   return kpiText(v as number | null, unit);
 }
 
-export interface Attention { kind: string; severity: 'critical' | 'warning' | 'info'; text: string; link: string; }
+export interface Attention { kind: string; severity: 'critical' | 'warning' | 'info'; text: string; link: string; alert_id?: Uuid; }
 export interface Upcoming { kind: 'online' | 'catering'; at: string; title: string; detail: string; status: string; link: string; }
 export interface Today {
   location: { id: Uuid; name: string; timezone: string };
@@ -121,3 +124,33 @@ export function kpiText(v: number | null | undefined, unit: KpiUnit): string {
 }
 
 export const dollars = (cents: number) => (cents / 100).toLocaleString('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 });
+
+/** Phase 7c: targets, alerts, saved views and schedules, comparison periods, marketing spend. */
+export interface KpiTarget { id: Uuid; kpi_key: string; location_id: Uuid | null; value: number; unit: KpiUnit; per_day: boolean; updated_at: string; updated_by: string | null; }
+export interface TargetChange { at: string; kpi_key: string; label: string; unit: KpiUnit; location_id: Uuid | null; old: number | null; new: number | null; by: string; removed: boolean; }
+export interface Person { id: Uuid; name: string; email?: string; role?: string; }
+export interface AlertRule {
+  id: Uuid; name: string; kpi_key: string; kpi_label: string; unit: KpiUnit; location_id: Uuid | null; condition: 'below' | 'above';
+  threshold: number; scope: 'day_close' | 'live'; severity: 'info' | 'warning' | 'critical'; email: boolean; recipients: Person[];
+  is_active: boolean; checked_at: string | null;
+}
+export interface AlertEvent {
+  id: Uuid; rule_id: Uuid; rule_name: string; scope: string | null; location_id: Uuid; location_name: string; business_day: string;
+  kpi_key: string; kpi_label: string; unit: KpiUnit; value: number | null; last_value: number | null; threshold: number;
+  severity: 'info' | 'warning' | 'critical'; message: string; fired_at: string; resolved_at: string | null;
+  acknowledged_at: string | null; acknowledged_by: string | null;
+}
+export interface SavedQuery { location_ids: Uuid[]; preset: string; start?: string | null; end?: string | null; compare: string; channels: string[]; employee_id?: Uuid | null; }
+export interface Schedule {
+  id: Uuid; saved_report_id: Uuid; frequency: 'daily' | 'weekly' | 'monthly'; weekday: number | null; day_of_month: number | null;
+  send_hour: number; format: 'pdf' | 'xlsx' | 'csv' | 'none'; recipients: Person[]; is_active: boolean; next_run_at: string;
+  last_run_at: string | null; last_error: string | null; created_by: string;
+}
+export interface SavedReport { id: Uuid; name: string; report: string; query: SavedQuery; shared: boolean; owner: string; mine: boolean; updated_at: string; schedules: Schedule[]; }
+export interface ComparisonPeriod { id: Uuid; name: string; start_day: string; end_day: string; }
+export interface MarketingSpend { id: Uuid; location_id: Uuid; month: string; amount_cents: number; note: string | null; }
+export const REPORT_NAMES: Record<string, string> = {
+  dashboard: 'KPI dashboard', sales: 'Sales', financial: 'Financial', kitchen: 'Kitchen', menu: 'Menu engineering', inventory: 'Inventory',
+  front_of_house: 'Front of house', labour: 'Labour', locations: 'Locations comparison', daily_summary: 'Daily summary',
+};
+export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

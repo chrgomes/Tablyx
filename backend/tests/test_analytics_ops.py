@@ -167,7 +167,7 @@ def test_kitchen_times_by_station_and_item(shop):
         for tid, mins in zip(ids, (8, 20), strict=True):  # o1 took 8 minutes, o2 20 (late after 12)
             c.execute(text("UPDATE kitchen_tickets SET status = 'done', fired_at = :f, done_at = :d WHERE id = :i"),
                       {"f": now - timedelta(minutes=mins), "d": now, "i": tid})
-    d = report(t, "kitchen")
+    d = report(t, "kitchen", period="last_7_days")  # any time of day
     st = rows(d, "stations")
     assert len(st) == 1 and st[0]["station"] == "Kitchen"
     assert st[0]["tickets"] == 2 and st[0]["average_minutes"] == 14.0 and st[0]["late"] == 1
