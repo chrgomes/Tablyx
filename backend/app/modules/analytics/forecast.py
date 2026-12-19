@@ -290,8 +290,9 @@ def sales(ctx: Ctx, location_id: uuid.UUID, days: int = HORIZON) -> dict:
                 col("day", "Business day", "date"), col("weekday", "Weekday"),
                 col("forecast_cents", "Forecast", "cents"), col("low_cents", "Low", "cents"),
                 col("high_cents", "High", "cents"), col("same_day_last_week_cents", "Same day last week", "cents"),
-                col("basis", "Based on")], rows, f"{METHOD}. Net sales, as on the KPI dashboard. Holidays and "
-                                                  "local events are not known to the forecast. Estimates, not results.")]}
+                col("basis", "Based on")], rows,
+                f"{METHOD}. Net sales, as on the KPI dashboard. Holidays and local events are not known to the "
+                "forecast. Estimates, not results.")]}
 
 
 def _pct(v: float | None) -> float | None:
