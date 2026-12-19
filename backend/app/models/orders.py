@@ -24,6 +24,7 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
         UniqueConstraint("location_id", "order_number"),
         CheckConstraint("total_cents >= 0", name="total_nonneg"),
         Index("ix_orders_online_state_fire_at", "online_state", "fire_at"),
+        Index("ix_orders_location_closed", "location_id", "closed_at"),  # sales reports (Phase 7)
     )
     location_id: Mapped[uuid.UUID] = fk("locations.id", ondelete="RESTRICT")
     order_number: Mapped[int] = mapped_column(Integer)

@@ -996,6 +996,32 @@
     }
    }
   },
+  "/api/v1/roles/templates": {
+   "get": {
+    "tags": [
+     "employees"
+    ],
+    "summary": "Role Templates",
+    "description": "Starting points for new roles: the form is filled in from one, then saved as a normal role.",
+    "operationId": "role_templates_api_v1_roles_templates_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/RoleTemplateOut"
+         },
+         "type": "array",
+         "title": "Response Role Templates Api V1 Roles Templates Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/roles": {
    "get": {
     "tags": [
@@ -15674,6 +15700,840 @@
     }
    }
   },
+  "/api/v1/analytics/kpis": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Kpi Definitions",
+    "description": "What each KPI means and how it is calculated (only the ones this user may see).",
+    "operationId": "kpi_definitions_api_v1_analytics_kpis_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/today": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Today",
+    "operationId": "today_api_v1_analytics_today_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/dashboard": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Dashboard",
+    "operationId": "dashboard_api_v1_analytics_dashboard_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "description": "One or more locations; none = all (needs analytics.compare)",
+       "default": [],
+       "title": "Location Id"
+      },
+      "description": "One or more locations; none = all (needs analytics.compare)"
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "today",
+        "yesterday",
+        "this_week",
+        "last_week",
+        "last_7_days",
+        "last_14_days",
+        "last_30_days",
+        "this_month",
+        "last_month",
+        "this_quarter",
+        "this_year",
+        "custom"
+       ],
+       "type": "string",
+       "default": "last_7_days",
+       "title": "Period"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "name": "compare",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "previous",
+        "last_year",
+        "custom",
+        "none"
+       ],
+       "type": "string",
+       "default": "previous",
+       "title": "Compare"
+      }
+     },
+     {
+      "name": "compare_start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare Start"
+      }
+     },
+     {
+      "name": "compare_end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare End"
+      }
+     },
+     {
+      "name": "channel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/OrderChannel"
+       },
+       "default": [],
+       "title": "Channel"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The server on the order (needs analytics.labour)",
+       "title": "Employee Id"
+      },
+      "description": "The server on the order (needs analytics.labour)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/sales": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Sales",
+    "operationId": "sales_api_v1_analytics_sales_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "description": "One or more locations; none = all (needs analytics.compare)",
+       "default": [],
+       "title": "Location Id"
+      },
+      "description": "One or more locations; none = all (needs analytics.compare)"
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "today",
+        "yesterday",
+        "this_week",
+        "last_week",
+        "last_7_days",
+        "last_14_days",
+        "last_30_days",
+        "this_month",
+        "last_month",
+        "this_quarter",
+        "this_year",
+        "custom"
+       ],
+       "type": "string",
+       "default": "last_7_days",
+       "title": "Period"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "name": "compare",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "previous",
+        "last_year",
+        "custom",
+        "none"
+       ],
+       "type": "string",
+       "default": "previous",
+       "title": "Compare"
+      }
+     },
+     {
+      "name": "compare_start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare Start"
+      }
+     },
+     {
+      "name": "compare_end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare End"
+      }
+     },
+     {
+      "name": "channel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/OrderChannel"
+       },
+       "default": [],
+       "title": "Channel"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The server on the order (needs analytics.labour)",
+       "title": "Employee Id"
+      },
+      "description": "The server on the order (needs analytics.labour)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/financial": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Financial",
+    "operationId": "financial_api_v1_analytics_financial_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "description": "One or more locations; none = all (needs analytics.compare)",
+       "default": [],
+       "title": "Location Id"
+      },
+      "description": "One or more locations; none = all (needs analytics.compare)"
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "today",
+        "yesterday",
+        "this_week",
+        "last_week",
+        "last_7_days",
+        "last_14_days",
+        "last_30_days",
+        "this_month",
+        "last_month",
+        "this_quarter",
+        "this_year",
+        "custom"
+       ],
+       "type": "string",
+       "default": "last_7_days",
+       "title": "Period"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "name": "compare",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "previous",
+        "last_year",
+        "custom",
+        "none"
+       ],
+       "type": "string",
+       "default": "previous",
+       "title": "Compare"
+      }
+     },
+     {
+      "name": "compare_start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare Start"
+      }
+     },
+     {
+      "name": "compare_end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare End"
+      }
+     },
+     {
+      "name": "channel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/OrderChannel"
+       },
+       "default": [],
+       "title": "Channel"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The server on the order (needs analytics.labour)",
+       "title": "Employee Id"
+      },
+      "description": "The server on the order (needs analytics.labour)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analytics/export": {
+   "get": {
+    "tags": [
+     "analytics"
+    ],
+    "summary": "Export",
+    "operationId": "export_api_v1_analytics_export_get",
+    "parameters": [
+     {
+      "name": "report",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "dashboard",
+        "sales",
+        "financial"
+       ],
+       "type": "string",
+       "default": "sales",
+       "title": "Report"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "csv",
+        "xlsx",
+        "pdf"
+       ],
+       "type": "string",
+       "default": "csv",
+       "title": "Format"
+      }
+     },
+     {
+      "name": "location_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "description": "One or more locations; none = all (needs analytics.compare)",
+       "default": [],
+       "title": "Location Id"
+      },
+      "description": "One or more locations; none = all (needs analytics.compare)"
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "today",
+        "yesterday",
+        "this_week",
+        "last_week",
+        "last_7_days",
+        "last_14_days",
+        "last_30_days",
+        "this_month",
+        "last_month",
+        "this_quarter",
+        "this_year",
+        "custom"
+       ],
+       "type": "string",
+       "default": "last_7_days",
+       "title": "Period"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "name": "compare",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "previous",
+        "last_year",
+        "custom",
+        "none"
+       ],
+       "type": "string",
+       "default": "previous",
+       "title": "Compare"
+      }
+     },
+     {
+      "name": "compare_start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare Start"
+      }
+     },
+     {
+      "name": "compare_end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Compare End"
+      }
+     },
+     {
+      "name": "channel",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/OrderChannel"
+       },
+       "default": [],
+       "title": "Channel"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The server on the order (needs analytics.labour)",
+       "title": "Employee Id"
+      },
+      "description": "The server on the order (needs analytics.labour)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -16675,6 +17535,10 @@
       "title": "Is Active",
       "default": true
      },
+     "sales_class": {
+      "$ref": "#/components/schemas/SalesClass",
+      "default": "food"
+     },
      "product_ids": {
       "items": {
        "type": "string",
@@ -16747,6 +17611,9 @@
       "type": "boolean",
       "title": "Is Active"
      },
+     "sales_class": {
+      "$ref": "#/components/schemas/SalesClass"
+     },
      "product_ids": {
       "items": {
        "type": "string",
@@ -16767,6 +17634,7 @@
      "color",
      "sort_order",
      "is_active",
+     "sales_class",
      "product_ids"
     ],
     "title": "CategoryOut"
@@ -16830,6 +17698,16 @@
        }
       ],
       "title": "Is Active"
+     },
+     "sales_class": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SalesClass"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "product_ids": {
       "anyOf": [
@@ -18855,6 +19733,16 @@
     ],
     "title": "DeliveryStatus"
    },
+   "Department": {
+    "type": "string",
+    "enum": [
+     "front_of_house",
+     "back_of_house",
+     "management"
+    ],
+    "title": "Department",
+    "description": "Where a role works, for labour and staffing reports (Phase 7)."
+   },
    "DeviceCategory": {
     "type": "string",
     "enum": [
@@ -19648,6 +20536,19 @@
       "type": "boolean",
       "title": "Is Active",
       "default": true
+     },
+     "hourly_rate_cents": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 100000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hourly Rate Cents"
      }
     },
     "type": "object",
@@ -19751,6 +20652,17 @@
        }
       ],
       "title": "Last Login At"
+     },
+     "hourly_rate_cents": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hourly Rate Cents"
      }
     },
     "type": "object",
@@ -19885,6 +20797,19 @@
        }
       ],
       "title": "Is Active"
+     },
+     "hourly_rate_cents": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 100000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hourly Rate Cents"
      }
     },
     "type": "object",
@@ -22391,6 +23316,18 @@
       "type": "boolean",
       "title": "Seed Default Taxes",
       "default": true
+     },
+     "business_hours": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Business Hours"
      }
     },
     "type": "object",
@@ -22495,6 +23432,11 @@
       "type": "string",
       "title": "Timezone"
      },
+     "business_hours": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Business Hours"
+     },
      "is_active": {
       "type": "boolean",
       "title": "Is Active"
@@ -22509,6 +23451,7 @@
      "name",
      "province",
      "timezone",
+     "business_hours",
      "is_active"
     ],
     "title": "LocationOut"
@@ -22683,6 +23626,18 @@
        }
       ],
       "title": "Is Active"
+     },
+     "business_hours": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Business Hours"
      }
     },
     "type": "object",
@@ -27683,6 +28638,16 @@
       "title": "Sort Order",
       "default": 0
      },
+     "sales_class": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SalesClass"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "variants": {
       "items": {
        "$ref": "#/components/schemas/VariantIn"
@@ -27841,6 +28806,16 @@
      "sort_order": {
       "type": "integer",
       "title": "Sort Order"
+     },
+     "sales_class": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SalesClass"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "variants": {
       "items": {
@@ -28063,6 +29038,16 @@
        }
       ],
       "title": "Sort Order"
+     },
+     "sales_class": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SalesClass"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "variants": {
       "anyOf": [
@@ -31240,6 +32225,16 @@
       "type": "boolean",
       "title": "All Locations",
       "default": false
+     },
+     "department": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Department"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -31294,6 +32289,16 @@
      "is_system": {
       "type": "boolean",
       "title": "Is System"
+     },
+     "department": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Department"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "employee_count": {
       "type": "integer",
@@ -31365,10 +32370,55 @@
        }
       ],
       "title": "All Locations"
+     },
+     "department": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Department"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
     "title": "RolePatch"
+   },
+   "RoleTemplateOut": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "permissions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Permissions"
+     },
+     "all_locations": {
+      "type": "boolean",
+      "title": "All Locations"
+     },
+     "department": {
+      "$ref": "#/components/schemas/Department"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "description",
+     "permissions",
+     "all_locations",
+     "department"
+    ],
+    "title": "RoleTemplateOut"
    },
    "RouteIn": {
     "properties": {
@@ -31475,6 +32525,17 @@
      "routes"
     ],
     "title": "RoutesIn"
+   },
+   "SalesClass": {
+    "type": "string",
+    "enum": [
+     "food",
+     "beverage",
+     "alcohol",
+     "other"
+    ],
+    "title": "SalesClass",
+    "description": "What a product counts as in sales and cost reporting (Phase 7)."
    },
    "SegmentCount": {
     "properties": {

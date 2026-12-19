@@ -5,7 +5,8 @@ from sqlalchemy import BigInteger, Boolean, DateTime, Index, Integer, String, Un
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk, pk_fk
+from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk, pk_fk, str_enum
+from app.models.enums import Department
 
 
 class Role(UUIDPk, Timestamps, TenantScoped, Base):
@@ -16,6 +17,7 @@ class Role(UUIDPk, Timestamps, TenantScoped, Base):
     permissions: Mapped[list[str]] = mapped_column(ARRAY(String(60)), default=list, server_default=text("'{}'"))
     all_locations: Mapped[bool] = mapped_column(Boolean, default=False)
     is_system: Mapped[bool] = mapped_column(Boolean, default=False)
+    department: Mapped[Department | None] = mapped_column(str_enum(Department))  # labour reports (Phase 7)
 
 
 class Employee(UUIDPk, Timestamps, TenantScoped, Base):

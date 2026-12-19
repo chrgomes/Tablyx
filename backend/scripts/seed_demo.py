@@ -50,6 +50,8 @@ def main() -> None:
     milk = group("Milk", 0, 1, [{"name": "Oat milk", "price_delta_cents": 75}, {"name": "Almond milk", "price_delta_cents": 75}])
 
     def product(name, cents, cat="food", **kw):
+        if cat == "alcohol":  # reports split food, beverage and alcohol sales (Phase 7)
+            kw.setdefault("sales_class", "alcohol")
         return call("POST", "/products", json={"restaurant_id": rest, "tax_category_id": cats[cat], "name": name,
                                                "base_price_cents": cents, **kw})["id"]
 
@@ -78,7 +80,8 @@ def main() -> None:
     for i, (name, color, ids) in enumerate([("Starters", "#f0ad4e", starters), ("Mains", "#d9534f", mains),
                                             ("Drinks", "#5bc0de", drinks), ("Desserts", "#9b59b6", desserts)]):
         category[name] = call("POST", f"/menus/{menu}/categories",
-                              json={"name": name, "color": color, "sort_order": i, "product_ids": ids})["id"]
+                              json={"name": name, "color": color, "sort_order": i, "product_ids": ids,
+                                    "sales_class": "beverage" if name == "Drinks" else "food"})["id"]
     seed_kitchen(call, loc, category, fryer=[starters[0], mains[3]], no_kitchen=[drinks[2], drinks[3]])
 
     dining = call("POST", f"/locations/{loc}/floor-areas", json={"name": "Dining room"})["id"]

@@ -32,6 +32,11 @@ class P(StrEnum):
     STAFF_MANAGE = "staff.manage"
     CASH_DRAWER = "cash.drawer"
     CASH_MANAGE = "cash.manage"
+    ANALYTICS_VIEW = "analytics.view"
+    ANALYTICS_FINANCIAL = "analytics.financial"
+    ANALYTICS_LABOUR = "analytics.labour"
+    ANALYTICS_EXPORT = "analytics.export"
+    ANALYTICS_COMPARE = "analytics.compare"
 
 
 PERMISSION_DESCRIPTIONS: dict[str, str] = {
@@ -64,6 +69,11 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     P.STAFF_MANAGE: "Edit timesheets, schedules, tips and staff settings; view staff performance",
     P.CASH_DRAWER: "Open and close a cash drawer, pay in and pay out",
     P.CASH_MANAGE: "View all cash drawers, expected cash and over/short",
+    P.ANALYTICS_VIEW: "View the Today dashboard and sales and operational reports",
+    P.ANALYTICS_FINANCIAL: "View food, labour and prime cost, gross profit and margins",
+    P.ANALYTICS_LABOUR: "View labour hours and cost and sales by employee",
+    P.ANALYTICS_EXPORT: "Export reports as CSV, Excel or PDF",
+    P.ANALYTICS_COMPARE: "Combine and compare several locations in reports",
 }
 
 ALL_PERMISSIONS = [p.value for p in P]
@@ -78,4 +88,30 @@ SYSTEM_ROLES: dict[str, tuple[list[str], bool]] = {
     "Server": ([P.POS_ACCESS, P.ORDERS_CREATE, P.PAYMENTS_TAKE, P.CUSTOMERS_VIEW, P.CASH_DRAWER], False),
     "Cashier": ([P.POS_ACCESS, P.ORDERS_CREATE, P.PAYMENTS_TAKE, P.CUSTOMERS_VIEW, P.CASH_DRAWER], False),
     "Kitchen": ([P.POS_ACCESS, P.INVENTORY_COUNT], False),
+}
+
+SYSTEM_ROLE_DEPARTMENTS = {"Owner": "management", "Manager": "management", "Server": "front_of_house",
+                           "Cashier": "front_of_house", "Kitchen": "back_of_house"}
+
+_MANAGER = SYSTEM_ROLES["Manager"][0]
+_ANALYTICS = [P.ANALYTICS_VIEW, P.ANALYTICS_FINANCIAL, P.ANALYTICS_LABOUR, P.ANALYTICS_EXPORT, P.ANALYTICS_COMPARE]
+
+# Starting points for new roles (Phase 7). Creating a role from a template copies these values; the copy can then be
+# edited like any role. name -> (description, permissions, all_locations, department)
+ROLE_TEMPLATES: dict[str, tuple[str, list[str], bool, str]] = {
+    "General manager": (
+        "Runs assigned locations: financial and operational reports, staff, food and labour cost",
+        list(_MANAGER), False, "management"),
+    "Assistant manager": (
+        "Daily sales and operations, kitchen and front of house, schedules, stock counts and closing reports",
+        [P.POS_ACCESS, P.ORDERS_CREATE, P.ORDERS_VIEW_ALL, P.ORDERS_VOID, P.ORDERS_DISCOUNT, P.ORDERS_TRANSFER,
+         P.PAYMENTS_TAKE, P.PAYMENTS_REFUND, P.PAYMENTS_VIEW, P.CUSTOMERS_VIEW, P.INVENTORY_COUNT, P.CASH_DRAWER,
+         P.CASH_MANAGE, P.STAFF_MANAGE, P.ANALYTICS_VIEW, P.ANALYTICS_EXPORT], False, "management"),
+    "Kitchen manager": (
+        "Kitchen performance, recipes, inventory, waste and purchasing",
+        [P.POS_ACCESS, P.KITCHEN_MANAGE, P.INVENTORY_MANAGE, P.INVENTORY_COUNT, P.ANALYTICS_VIEW, P.ANALYTICS_EXPORT],
+        False, "back_of_house"),
+    "Multi-location admin": (
+        "Consolidated reports and location comparisons across all locations, without operating rights",
+        [P.ORDERS_VIEW_ALL, P.PAYMENTS_VIEW, *_ANALYTICS], True, "management"),
 }

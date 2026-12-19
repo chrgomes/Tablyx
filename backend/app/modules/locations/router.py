@@ -12,6 +12,7 @@ from app.core.errors import AppError, Conflict
 from app.core.permissions import P
 from app.core.schemas import Name, Schema, Stamped
 from app.models import Location, Product, Restaurant, TaxCategory, TaxRate, TaxRateCategory
+from app.modules.analytics.business_day import validate_business_hours
 from app.modules.common import apply_patch, get_or_404, sync_links
 from app.modules.locations.service import seed_location_taxes
 from app.modules.locations.tax_defaults import PROVINCES
@@ -36,6 +37,10 @@ class LocationFields(Schema):
     phone: str | None = Field(default=None, max_length=40)
 
 
+def _hours(v: dict | None) -> dict | None:
+    return None if v is None else validate_business_hours(v)
+
+
 class LocationIn(LocationFields):
     restaurant_id: uuid.UUID
     name: Name
@@ -43,8 +48,10 @@ class LocationIn(LocationFields):
     timezone: str = "America/Toronto"
     is_active: bool = True
     seed_default_taxes: bool = True
+    business_hours: dict | None = None  # None = the default hours
 
     _p = field_validator("province")(classmethod(lambda cls, v: _province(v)))
+    _h = field_validator("business_hours")(classmethod(lambda cls, v: _hours(v)))
 
 
 class LocationPatch(LocationFields):
@@ -52,8 +59,10 @@ class LocationPatch(LocationFields):
     province: str | None = None
     timezone: str | None = None
     is_active: bool | None = None
+    business_hours: dict | None = None
 
     _p = field_validator("province")(classmethod(lambda cls, v: _province(v)))
+    _h = field_validator("business_hours")(classmethod(lambda cls, v: _hours(v)))
 
 
 class LocationOut(Stamped, LocationFields):
@@ -61,6 +70,7 @@ class LocationOut(Stamped, LocationFields):
     name: str
     province: str
     timezone: str
+    business_hours: dict
     is_active: bool
 
 
@@ -126,7 +136,9 @@ def create_location(body: LocationIn, ctx: Ctx = Depends(require(P.LOCATIONS_MAN
     if not ctx.principal.all_locations:
         raise AppError("Only users with access to all locations can create locations", code="location_denied")
     get_or_404(ctx.db, Restaurant, body.restaurant_id, "Restaurant")
-    loc = Location(**body.model_dump(exclude={"seed_default_taxes"}))
+    loc = Location(**body.model_dump(exclude={"seed_default_taxes", "business_hours"}))
+    if body.business_hours:
+        loc.business_hours = body.business_hours
     ctx.db.add(loc)
     ctx.db.flush()
     if body.seed_default_taxes:
@@ -147,7 +159,10 @@ def get_location(location_id: uuid.UUID, ctx: Ctx = Depends(get_ctx)):
 def patch_location(location_id: uuid.UUID, body: LocationPatch, ctx: Ctx = Depends(require(P.LOCATIONS_MANAGE))):
     ctx.principal.require_location(location_id)
     loc = get_or_404(ctx.db, Location, location_id, "Location")
-    changes = apply_patch(loc, body.model_dump(exclude_unset=True))
+    changes = apply_patch(loc, body.model_dump(exclude_unset=True, exclude={"business_hours"}))
+    if body.business_hours is not None and body.business_hours != loc.business_hours:
+        changes["business_hours"] = [loc.business_hours, body.business_hours]
+        loc.business_hours = body.business_hours
     audit(ctx, "location.updated", entity_type="location", entity_id=loc.id, data=changes, location_id=loc.id)
     ctx.db.commit()
     return loc

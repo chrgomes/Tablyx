@@ -10,7 +10,7 @@ import { AdminContext } from '../admin-context';
 
 interface EmpForm {
   id?: string; first_name: string; last_name: string; display_name: string; email: string; phone: string;
-  password: string; pin: string; role_id: string; location_ids: string[]; is_active: boolean; has_pin?: boolean;
+  password: string; pin: string; role_id: string; location_ids: string[]; is_active: boolean; has_pin?: boolean; rate: number | null;
 }
 
 @Component({
@@ -51,6 +51,11 @@ interface EmpForm {
             <select id="ef4" class="form-select" name="role" [(ngModel)]="form.role_id" (ngModelChange)="roleId.set($event)" required>
               @for (r of ctx.roles(); track r.id) { <option [value]="r.id">{{ r.name }}</option> }</select></div>
           <div class="col-md-6"><label class="form-label" for="ef5">Phone</label><input id="ef5" class="form-control" name="ph" [(ngModel)]="form.phone"></div>
+          @if (canPay) {
+            <div class="col-md-6"><label class="form-label" for="efr">Hourly rate ($)</label>
+              <input id="efr" class="form-control" type="number" min="0" step="0.01" name="rate" [(ngModel)]="form.rate">
+              <div class="form-text">Used for labour cost in reports. Visible only to roles with labour analytics.</div></div>
+          }
           <div class="col-12"><span class="form-label d-block">Locations</span>
             @if (selectedRole()?.all_locations) { <div class="small text-secondary">This role has access to all locations.</div> }
             @else {
@@ -87,6 +92,7 @@ export class EmployeesPage implements OnInit {
   showInactive = signal(false);
   busy = signal(false);
   form: EmpForm | null = null;
+  canPay = inject(AdminSession).has('analytics.labour');
   roleId = signal('');
   selectedRole = computed(() => this.ctx.roles().find((r) => r.id === this.roleId()));
 
@@ -106,9 +112,10 @@ export class EmployeesPage implements OnInit {
     const serverRole = this.ctx.roles().find((r) => r.name === 'Server')?.id ?? this.ctx.roles()[0]?.id ?? '';
     this.form = e
       ? { id: e.id, first_name: e.first_name, last_name: e.last_name, display_name: e.display_name ?? '', email: e.email ?? '',
-          phone: e.phone ?? '', password: '', pin: '', role_id: e.role_id, location_ids: [...e.location_ids], is_active: e.is_active, has_pin: e.has_pin }
+          phone: e.phone ?? '', password: '', pin: '', role_id: e.role_id, location_ids: [...e.location_ids], is_active: e.is_active, has_pin: e.has_pin,
+          rate: e.hourly_rate_cents === null || e.hourly_rate_cents === undefined ? null : e.hourly_rate_cents / 100 }
       : { first_name: '', last_name: '', display_name: '', email: '', phone: '', password: '', pin: '', role_id: serverRole,
-          location_ids: this.ctx.location() ? [this.ctx.location()!.id] : [], is_active: true };
+          location_ids: this.ctx.location() ? [this.ctx.location()!.id] : [], is_active: true, rate: null };
     this.roleId.set(this.form.role_id);
   }
 
@@ -128,6 +135,7 @@ export class EmployeesPage implements OnInit {
       role_id: f.role_id, location_ids: this.selectedRole()?.all_locations ? [] : f.location_ids,
     };
     if (f.password) body['password'] = f.password;
+    if (this.canPay) body['hourly_rate_cents'] = f.rate === null || `${f.rate}` === '' ? null : Math.round(Number(f.rate) * 100);
     try {
       if (f.id) {
         await this.api.patch(`/employees/${f.id}`, { ...body, is_active: f.is_active });

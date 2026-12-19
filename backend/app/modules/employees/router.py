@@ -9,10 +9,11 @@ from sqlalchemy.exc import IntegrityError
 from app.core.audit import audit
 from app.core.deps import Ctx, Principal, get_ctx, require
 from app.core.errors import AppError, Conflict, Forbidden
-from app.core.permissions import ALL_PERMISSIONS, PERMISSION_DESCRIPTIONS, P
+from app.core.permissions import ALL_PERMISSIONS, PERMISSION_DESCRIPTIONS, ROLE_TEMPLATES, P
 from app.core.schemas import Pin, Schema, ShortName, Stamped
 from app.core.security import hash_password, pin_lookup_key
 from app.models import Employee, EmployeeLocation, Location, Role
+from app.models.enums import Department
 from app.modules.auth.schemas import Password
 from app.modules.common import apply_patch, get_or_404, sync_links
 
@@ -39,6 +40,7 @@ class RoleIn(Schema):
     description: str | None = Field(default=None, max_length=300)
     permissions: list[str] = []
     all_locations: bool = False
+    department: Department | None = None
     _v = field_validator("permissions")(classmethod(lambda cls, v: _valid_perms(v)))
 
 
@@ -47,6 +49,7 @@ class RolePatch(Schema):
     description: str | None = Field(default=None, max_length=300)
     permissions: list[str] | None = None
     all_locations: bool | None = None
+    department: Department | None = None
     _v = field_validator("permissions")(classmethod(lambda cls, v: _valid_perms(v)))
 
 
@@ -56,7 +59,16 @@ class RoleOut(Stamped):
     permissions: list[str]
     all_locations: bool
     is_system: bool
+    department: Department | None = None
     employee_count: int = 0
+
+
+class RoleTemplateOut(Schema):
+    name: str
+    description: str
+    permissions: list[str]
+    all_locations: bool
+    department: Department
 
 
 class EmployeeIn(Schema):
@@ -70,6 +82,7 @@ class EmployeeIn(Schema):
     role_id: uuid.UUID
     location_ids: list[uuid.UUID] = []
     is_active: bool = True
+    hourly_rate_cents: int | None = Field(default=None, ge=0, le=100_000)  # labour cost; needs analytics.labour
 
 
 class EmployeePatch(Schema):
@@ -82,6 +95,7 @@ class EmployeePatch(Schema):
     role_id: uuid.UUID | None = None
     location_ids: list[uuid.UUID] | None = None
     is_active: bool | None = None
+    hourly_rate_cents: int | None = Field(default=None, ge=0, le=100_000)
 
 
 class EmployeeOut(Stamped):
@@ -96,13 +110,15 @@ class EmployeeOut(Stamped):
     has_pin: bool
     has_password: bool
     last_login_at: datetime | None
+    hourly_rate_cents: int | None = None  # only shown to users with analytics.labour
 
     @classmethod
-    def of(cls, e: Employee) -> "EmployeeOut":
+    def of(cls, e: Employee, p: Principal | None = None) -> "EmployeeOut":
         return cls.model_validate({**{k: getattr(e, k) for k in (
             "id", "created_at", "updated_at", "first_name", "last_name", "display_name", "email", "phone",
             "role_id", "location_ids", "is_active", "has_pin", "last_login_at")},
-            "has_password": e.password_hash is not None})
+            "has_password": e.password_hash is not None,
+            "hourly_rate_cents": e.hourly_rate_cents if p is not None and p.has(P.ANALYTICS_LABOUR) else None})
 
 
 class PinIn(Schema):
@@ -153,6 +169,13 @@ def _would_leave_no_owner(ctx: Ctx, e: Employee, new_role: Role | None, deactiva
 @router.get("/permissions", response_model=list[PermissionOut])
 def list_permissions(_: Ctx = Depends(get_ctx)):
     return [PermissionOut(code=c, description=PERMISSION_DESCRIPTIONS[c]) for c in ALL_PERMISSIONS]
+
+
+@router.get("/roles/templates", response_model=list[RoleTemplateOut])
+def role_templates(_: Ctx = Depends(require(P.ROLES_MANAGE))):
+    """Starting points for new roles: the form is filled in from one, then saved as a normal role."""
+    return [RoleTemplateOut(name=n, description=d, permissions=sorted(str(p) for p in perms), all_locations=a,
+                            department=Department(dep)) for n, (d, perms, a, dep) in ROLE_TEMPLATES.items()]
 
 
 @router.get("/roles", response_model=list[RoleOut])
@@ -224,7 +247,7 @@ def list_employees(location_id: uuid.UUID | None = None, include_inactive: bool 
             continue
         if not p.all_locations and not (locs & p.location_ids):
             continue
-        out.append(EmployeeOut.of(e))
+        out.append(EmployeeOut.of(e, p))
     return out
 
 
@@ -237,11 +260,14 @@ def create_employee(body: EmployeeIn, ctx: Ctx = Depends(require(P.EMPLOYEES_MAN
     _check_locations(ctx, body.location_ids)
     if body.password and not body.email:
         raise AppError("A password requires an email address", code="email_required")
+    if body.hourly_rate_cents is not None:
+        ctx.principal.require(P.ANALYTICS_LABOUR)
     e = Employee(
         role_id=role.id, first_name=body.first_name, last_name=body.last_name, display_name=body.display_name,
         email=body.email.lower() if body.email else None, phone=body.phone, is_active=body.is_active,
         password_hash=hash_password(body.password) if body.password else None,
         pin_lookup=pin_lookup_key(ctx.tenant_id, body.pin) if body.pin else None,
+        hourly_rate_cents=body.hourly_rate_cents,
     )
     e.location_links = [EmployeeLocation(location_id=lid) for lid in dict.fromkeys(body.location_ids)]
     ctx.db.add(e)
@@ -253,7 +279,7 @@ def create_employee(body: EmployeeIn, ctx: Ctx = Depends(require(P.EMPLOYEES_MAN
           data={"name": f"{e.first_name} {e.last_name}".strip(), "role": role.name})
     ctx.db.commit()
     ctx.db.refresh(e)
-    return EmployeeOut.of(e)
+    return EmployeeOut.of(e, ctx.principal)
 
 
 def _dup_message(exc: IntegrityError) -> str:
@@ -269,7 +295,7 @@ def _dup_message(exc: IntegrityError) -> str:
 def get_employee(employee_id: uuid.UUID, ctx: Ctx = Depends(require(P.EMPLOYEES_MANAGE))):
     e = get_or_404(ctx.db, Employee, employee_id, "Employee")
     _guard_manage_employee(ctx, e)
-    return EmployeeOut.of(e)
+    return EmployeeOut.of(e, ctx.principal)
 
 
 @router.patch("/employees/{employee_id}", response_model=EmployeeOut)
@@ -288,6 +314,12 @@ def patch_employee(employee_id: uuid.UUID, body: EmployeePatch, ctx: Ctx = Depen
         raise AppError("At least one active owner-level account is required", code="last_owner")
 
     changes: dict = {}
+    if "hourly_rate_cents" in data:
+        ctx.principal.require(P.ANALYTICS_LABOUR)
+        if data["hourly_rate_cents"] != e.hourly_rate_cents:
+            e.hourly_rate_cents = data["hourly_rate_cents"]
+            changes["hourly_rate"] = "changed"  # the amount itself stays out of the audit log
+        del data["hourly_rate_cents"]
     if "location_ids" in data and data["location_ids"] is not None:
         _check_locations(ctx, data["location_ids"])
         sync_links(e.location_links, data["location_ids"], "location_id", lambda lid: EmployeeLocation(location_id=lid))
@@ -312,7 +344,7 @@ def patch_employee(employee_id: uuid.UUID, body: EmployeePatch, ctx: Ctx = Depen
     audit(ctx, "employee.updated", entity_type="employee", entity_id=e.id, data=changes)
     ctx.db.commit()
     ctx.db.refresh(e)
-    return EmployeeOut.of(e)
+    return EmployeeOut.of(e, ctx.principal)
 
 
 @router.put("/employees/{employee_id}/pin", status_code=204)

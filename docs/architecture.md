@@ -294,6 +294,34 @@ refunds, pay-ins, pay-outs, tip-outs). The payment service checks for an open dr
 required) and records the movement after. Closing is a blind count: staff enter what they counted; the expected
 amount and the over/short appear afterwards and on the manager's report per employee.
 
+## Analytics (Phase 7a)
+
+**One engine.** `app/modules/analytics` has four layers: `business_day` (a location's business hours: which business
+day a moment belongs to, the UTC bounds of a range of business days, reporting periods and comparison periods),
+`facts` (collects the raw totals for a set of location windows in a few grouped queries on the operational tables:
+closed orders, items, refunds, voids, payments, time entries, stock movements and kitchen tickets), `kpis` (every
+KPI defined once over those facts: label, formula, unit, better direction, permission, completeness) and `service`
+/ `today` / `exports` (shape the facts into the dashboard, reports and files). The dashboard, the report tables and
+the CSV, Excel and PDF exports all read the same `kpis` cards, so they cannot disagree.
+
+**Business days.** `locations.business_hours` (JSONB, weekday → `[open, close]` or null) defines each day. A day
+starts at its opening (on a closed day, at midnight or when the previous day's late hours end); anything before the
+next opening belongs to it. Sales are placed by `orders.closed_at`, refunds by `succeeded_at`, voids by `voided_at`,
+labour by `clock_in_at`. Times are converted with the location's time zone, so DST days have 23 or 25 hours.
+
+**Live queries.** Figures are calculated on request (with `ix_orders_location_closed`); nothing is copied. A period
+that includes the day in progress is compared at the same elapsed time of day. Summary tables, targets and
+scheduled reports arrive with the worker in 7c.
+
+**Classes and departments.** `menu_categories.sales_class` and an optional `products.sales_class` override split
+sales into food, beverage, alcohol and other; `roles.department` groups labour.
+
+**Access.** `analytics.view` (dashboard and sales), `analytics.financial` (cost, margin and labour-cost KPIs and the
+financial report), `analytics.labour` (by-server figures, labour by department, hourly rates), `analytics.export`,
+`analytics.compare` (several or all locations combined). KPIs a user may not see are left out of the response, not
+sent empty; locations are checked with the same per-location rules as the rest of the API, and row-level security
+keeps every query inside the tenant.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

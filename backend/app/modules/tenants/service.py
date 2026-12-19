@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import set_tenant
-from app.core.permissions import SYSTEM_ROLES
+from app.core.permissions import SYSTEM_ROLE_DEPARTMENTS, SYSTEM_ROLES
 from app.core.security import hash_password
 from app.models import Employee, Location, Restaurant, Role, TaxCategory, Tenant
 from app.modules.locations.service import seed_location_taxes
@@ -31,7 +31,8 @@ def create_tenant(db: Session, data) -> tuple[Tenant, Employee]:  # noqa: ANN001
         db.add(TaxCategory(code=code, name=name, description=desc))
     roles = {}
     for name, (perms, all_locations) in SYSTEM_ROLES.items():
-        roles[name] = Role(name=name, permissions=list(perms), all_locations=all_locations, is_system=True)
+        roles[name] = Role(name=name, permissions=list(perms), all_locations=all_locations, is_system=True,
+                           department=SYSTEM_ROLE_DEPARTMENTS.get(name))
         db.add(roles[name])
     restaurant = Restaurant(name=data.restaurant_name, legal_name=data.company_name)
     db.add(restaurant)

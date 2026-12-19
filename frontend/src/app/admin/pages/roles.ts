@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../../core/api';
-import { Permission, Role } from '../../core/models';
+import { Department, Permission, Role, RoleTemplate } from '../../core/models';
 import { Modal } from '../../shared/modal';
 import { Toasts } from '../../shared/toast';
 import { AdminContext } from '../admin-context';
@@ -21,7 +21,8 @@ import { AdminContext } from '../admin-context';
             <div class="card-body">
               <div class="d-flex mb-2"><h2 class="h5 me-auto">{{ r.name }}</h2>
                 @if (r.is_system) { <span class="badge text-bg-light align-self-start">System</span> }</div>
-              <div class="small text-secondary mb-2">{{ r.employee_count }} employee(s) · {{ r.all_locations ? 'All locations' : 'Assigned locations' }}</div>
+              <div class="small text-secondary mb-2">{{ r.employee_count }} employee(s) · {{ r.all_locations ? 'All locations' : 'Assigned locations' }}
+                @if (r.department) { · {{ departments[r.department] }} }</div>
               <div class="d-flex flex-wrap gap-1">@for (p of r.permissions; track p) { <span class="badge text-bg-secondary fw-normal">{{ p }}</span> }</div>
             </div>
             @if (r.name !== 'Owner' || !r.is_system) {
@@ -34,12 +35,27 @@ import { AdminContext } from '../admin-context';
     @if (form) {
       <app-modal [title]="form.id ? 'Edit role' : 'Add role'" size="lg" (closed)="form = null">
         <form id="rf" (ngSubmit)="save()">
+          @if (!form.id && templates().length) {
+            <div class="mb-3"><label class="form-label" for="rt">Start from a template</label>
+              <select id="rt" class="form-select" name="template" [ngModel]="''" (ngModelChange)="useTemplate($event)">
+                <option value="">Blank role</option>
+                @for (t of templates(); track t.name) { <option [value]="t.name">{{ t.name }}</option> }
+              </select>
+              @if (templateNote) { <div class="form-text">{{ templateNote }}</div> }
+            </div>
+          }
           <div class="row g-3 mb-3">
             <div class="col-md-6"><label class="form-label" for="rn">Name</label>
               <input id="rn" class="form-control" name="name" [(ngModel)]="form.name" required [disabled]="!!form.is_system"></div>
             <div class="col-md-6 d-flex align-items-end"><div class="form-check">
               <input id="ral" class="form-check-input" type="checkbox" name="all" [(ngModel)]="form.all_locations">
               <label class="form-check-label" for="ral">Access to all locations</label></div></div>
+            <div class="col-md-6"><label class="form-label" for="rd">Department</label>
+              <select id="rd" class="form-select" name="department" [(ngModel)]="form.department">
+                <option [ngValue]="null">None</option>
+                @for (d of departmentList; track d[0]) { <option [ngValue]="d[0]">{{ d[1] }}</option> }
+              </select>
+              <div class="form-text">Groups labour hours and cost in reports.</div></div>
           </div>
           <table class="table table-sm align-middle">
             <tbody>
@@ -61,13 +77,31 @@ export class RolesPage implements OnInit {
   private toasts = inject(Toasts);
   ctx = inject(AdminContext);
   permissions = signal<Permission[]>([]);
-  form: { id?: string; name: string; permissions: string[]; all_locations: boolean; is_system?: boolean } | null = null;
+  templates = signal<RoleTemplate[]>([]);
+  departments: Record<Department, string> = { front_of_house: 'Front of house', back_of_house: 'Back of house', management: 'Management' };
+  departmentList = Object.entries(this.departments) as [Department, string][];
+  form: { id?: string; name: string; permissions: string[]; all_locations: boolean; is_system?: boolean; department: Department | null } | null = null;
+  templateNote = '';
 
-  async ngOnInit() { this.permissions.set(await this.api.get<Permission[]>('/permissions')); }
+  async ngOnInit() {
+    const [perms, templates] = await Promise.all([
+      this.api.get<Permission[]>('/permissions'), this.api.get<RoleTemplate[]>('/roles/templates').catch(() => [] as RoleTemplate[]),
+    ]);
+    this.permissions.set(perms);
+    this.templates.set(templates);
+  }
 
   edit(r?: Role) {
-    this.form = r ? { id: r.id, name: r.name, permissions: [...r.permissions], all_locations: r.all_locations, is_system: r.is_system }
-      : { name: '', permissions: ['pos.access', 'orders.create'], all_locations: false };
+    this.templateNote = '';
+    this.form = r ? { id: r.id, name: r.name, permissions: [...r.permissions], all_locations: r.all_locations, is_system: r.is_system, department: r.department }
+      : { name: '', permissions: ['pos.access', 'orders.create'], all_locations: false, department: null };
+  }
+  useTemplate(name: string) {
+    const t = this.templates().find((x) => x.name === name);
+    if (!this.form || this.form.id) return;
+    if (!t) { this.edit(); return; }
+    this.form = { name: t.name, permissions: [...t.permissions], all_locations: t.all_locations, department: t.department };
+    this.templateNote = t.description + ' Adjust anything before saving.';
   }
   toggle(code: string) {
     if (!this.form) return;
@@ -78,7 +112,7 @@ export class RolesPage implements OnInit {
     if (!this.form) return;
     const { id, is_system, ...body } = this.form;
     try {
-      if (id) await this.api.patch(`/roles/${id}`, is_system ? { permissions: body.permissions, all_locations: body.all_locations } : body);
+      if (id) await this.api.patch(`/roles/${id}`, is_system ? { permissions: body.permissions, all_locations: body.all_locations, department: body.department } : body);
       else await this.api.post('/roles', body);
       this.form = null;
       await this.ctx.load(true);

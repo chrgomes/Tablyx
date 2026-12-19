@@ -15,7 +15,7 @@ interface OverrideRow { location_id: string; enabled: boolean; price: number | n
 interface ProductForm {
   id?: string; name: string; short_name: string; description: string; sku: string; price: number | null; tax_category_id: string;
   color: string; image_url: string; is_active: boolean; is_quick_access: boolean; allergens: string[]; dietary_tags: string[];
-  variants: VariantRow[]; modifier_group_ids: string[]; category_ids: string[]; overrides: OverrideRow[];
+  variants: VariantRow[]; modifier_group_ids: string[]; category_ids: string[]; overrides: OverrideRow[]; sales_class: string;
 }
 
 @Component({
@@ -64,6 +64,11 @@ interface ProductForm {
                   <select id="p5" class="form-select" name="tax" [(ngModel)]="f.tax_category_id" required>
                     @for (c of ctx.taxCategories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></div>
                 <div class="col-md-4"><label class="form-label" for="p6">SKU</label><input id="p6" class="form-control" name="sku" [(ngModel)]="f.sku"></div>
+                <div class="col-md-4"><label class="form-label" for="psc">Sales class</label>
+                  <select id="psc" class="form-select" name="sales_class" [(ngModel)]="f.sales_class">
+                    <option value="">Same as its category</option><option value="food">Food</option>
+                    <option value="beverage">Beverage (non-alcoholic)</option><option value="alcohol">Alcohol</option><option value="other">Other</option>
+                  </select></div>
                 <div class="col-md-8"><label class="form-label" for="p7">Image URL (https)</label><input id="p7" class="form-control" name="img" [(ngModel)]="f.image_url" placeholder="https://…"></div>
                 <div class="col-md-4"><label class="form-label" for="p8">Button colour</label><input id="p8" class="form-control form-control-color w-100" type="color" name="color" [(ngModel)]="f.color"></div>
                 <div class="col-12 d-flex gap-4">
@@ -174,11 +179,11 @@ export class ProductsPage implements OnInit {
       tax_category_id: p.tax_category_id, color: p.color ?? '#e9ecef', image_url: p.image_url ?? '', is_active: p.is_active,
       is_quick_access: p.is_quick_access, allergens: [...p.allergens], dietary_tags: [...p.dietary_tags],
       variants: p.variants.map((v) => ({ id: v.id, name: v.name, price: toDollars(v.price_cents), is_default: v.is_default, is_active: v.is_active })),
-      modifier_group_ids: [...p.modifier_group_ids], category_ids: [...p.category_ids], overrides,
+      modifier_group_ids: [...p.modifier_group_ids], category_ids: [...p.category_ids], overrides, sales_class: p.sales_class ?? '',
     } : {
       name: '', short_name: '', description: '', sku: '', price: null, tax_category_id: this.ctx.taxCategories().find((c) => c.code === 'food')?.id ?? '',
       color: '#e9ecef', image_url: '', is_active: true, is_quick_access: false, allergens: [], dietary_tags: [], variants: [],
-      modifier_group_ids: [], category_ids: [], overrides,
+      modifier_group_ids: [], category_ids: [], overrides, sales_class: '',
     };
   }
 
@@ -193,7 +198,7 @@ export class ProductsPage implements OnInit {
       base_price_cents: f.variants.length ? 0 : toCents(f.price), color: f.color === '#e9ecef' ? null : f.color, image_url: nul(f.image_url),
       is_active: f.is_active, is_quick_access: f.is_quick_access, allergens: f.allergens, dietary_tags: f.dietary_tags,
       variants: f.variants.map((v) => ({ ...(v.id ? { id: v.id } : {}), name: v.name, price_cents: toCents(v.price), is_default: v.is_default, is_active: v.is_active })),
-      modifier_group_ids: f.modifier_group_ids, category_ids: f.category_ids,
+      modifier_group_ids: f.modifier_group_ids, category_ids: f.category_ids, sales_class: f.sales_class || null,
       location_overrides: f.overrides.filter((o) => !o.is_available || (o.price !== null && o.price !== undefined && `${o.price}` !== ''))
         .map((o) => ({ location_id: o.location_id, is_available: o.is_available,
           price_cents: o.price !== null && `${o.price}` !== '' && !f.variants.length ? toCents(o.price) : null })),

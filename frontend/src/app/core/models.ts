@@ -23,7 +23,12 @@ export interface Restaurant {
 export interface Location {
   id: Uuid; restaurant_id: Uuid; name: string; address_line1: string | null; address_line2: string | null;
   city: string | null; province: string; postal_code: string | null; phone: string | null; timezone: string; is_active: boolean;
+  business_hours: BusinessHours;
 }
+/** Weekday "0" (Monday) … "6" (Sunday) -> [open, close] in HH:MM ("24:00" = midnight; a close before the open runs past midnight), or null when closed. */
+export type BusinessHours = Record<string, [string, string] | null>;
+export type SalesClass = 'food' | 'beverage' | 'alcohol' | 'other';
+export type Department = 'front_of_house' | 'back_of_house' | 'management';
 
 export interface TaxCategory { id: Uuid; code: string; name: string; description: string | null; }
 export interface TaxRate {
@@ -32,11 +37,13 @@ export interface TaxRate {
 }
 
 export interface Permission { code: string; description: string; }
-export interface Role { id: Uuid; name: string; description: string | null; permissions: string[]; all_locations: boolean; is_system: boolean; employee_count: number; }
+export interface Role { id: Uuid; name: string; description: string | null; permissions: string[]; all_locations: boolean; is_system: boolean; employee_count: number; department: Department | null; }
+export interface RoleTemplate { name: string; description: string; permissions: string[]; all_locations: boolean; department: Department; }
 
 export interface Employee {
   id: Uuid; first_name: string; last_name: string; display_name: string | null; email: string | null; phone: string | null;
   role_id: Uuid; location_ids: Uuid[]; is_active: boolean; has_pin: boolean; has_password: boolean; last_login_at: string | null;
+  hourly_rate_cents: number | null;
 }
 
 export type DeviceRole = 'pos' | 'kds' | 'expo' | 'takeout' | 'display';
@@ -52,7 +59,7 @@ export interface Device extends Capabilities {
 }
 export interface CurrentDevice { device: Device; location_name: string; restaurant_name: string; tenant_id: Uuid; }
 
-export interface MenuCategory { id: Uuid; menu_id: Uuid; name: string; description: string | null; color: string | null; sort_order: number; is_active: boolean; product_ids: Uuid[]; }
+export interface MenuCategory { id: Uuid; menu_id: Uuid; name: string; description: string | null; color: string | null; sort_order: number; is_active: boolean; product_ids: Uuid[]; sales_class: SalesClass; }
 export interface Menu { id: Uuid; restaurant_id: Uuid; name: string; description: string | null; is_active: boolean; sort_order: number; location_ids: Uuid[]; categories: MenuCategory[]; }
 
 export interface Variant { id?: Uuid; name: string; price_cents: number; is_default: boolean; is_active: boolean; sort_order?: number; }
@@ -62,6 +69,7 @@ export interface Product {
   sku: string | null; base_price_cents: number; image_url: string | null; color: string | null; is_active: boolean;
   is_quick_access: boolean; allergens: string[]; dietary_tags: string[]; sort_order: number; variants: Variant[];
   modifier_group_ids: Uuid[]; location_overrides: LocationOverride[]; category_ids: Uuid[];
+  sales_class: SalesClass | null;
 }
 export interface Modifier { id?: Uuid; name: string; price_delta_cents: number; is_default: boolean; is_active: boolean; }
 export interface ModifierGroup {

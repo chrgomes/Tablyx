@@ -9,8 +9,9 @@ Multi-tenant restaurant POS and hospitality management platform for the Canadian
 **Status:** Phase 1 (Core POS Foundation), Phase 2 (Stripe Terminal and payments), Phase 3 (kitchen
 display, fulfillment and cloud, USB and Bluetooth printers) and Phase 4 (online, mobile and QR ordering; online
 payments, couriers and customer messages built but awaiting tests with real test accounts), Phase 5 (catering)
-and Phase 6 (inventory and recipes, customers and the stamp card, time clock, scheduling, tips and cash drawers).
-See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase6-checklist.md`).
+Phase 6 (inventory and recipes, customers and the stamp card, time clock, scheduling, tips and cash drawers) and
+Phase 7a (the KPI engine, the live Today dashboard, reports with comparisons and CSV, Excel and PDF exports).
+See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase7a-checklist.md`).
 
 | Doc | Contents |
 | --- | --- |
@@ -23,6 +24,7 @@ See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase6-checklist
 | [docs/phase4-checklist.md](docs/phase4-checklist.md) | Phase 4 online ordering: portal, accounts, promo codes, QR tables, delivery couriers, messages; what to turn on later |
 | [docs/phase5-checklist.md](docs/phase5-checklist.md) | Phase 5 catering: packages, quotes, deposits, production schedule, cancellation policy |
 | [docs/phase6-checklist.md](docs/phase6-checklist.md) | Phase 6 inventory, customers & loyalty, time clock, schedule, tips, cash drawers |
+| [docs/phase7a-checklist.md](docs/phase7a-checklist.md) | Phase 7a KPI dashboard: business days, KPI definitions, Today, reports, exports, access |
 
 ## Repository layout
 
@@ -79,4 +81,5 @@ npm start            # http://localhost:4200, with /api proxied to :8000 (proxy.
    and open `/kds`. Register a third as a **Pickup board** and open `/board`.
 
 End-to-end smoke test, with the stack running and demo data seeded:
-`node e2e/smoke.mjs http://localhost:4200 owner@example.com demo-password-123` (needs Playwright).
+`node e2e/smoke.mjs http://localhost:4200 owner@example.com demo-password-123` (needs Playwright). Each phase has
+its own walkthrough in `frontend/e2e/` (`online`, `takeout`, `catering`, `phase6`, `analytics`), run the same way.
