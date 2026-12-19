@@ -48,8 +48,8 @@ Decisions (confirmed with the product owner):
 5. In the back office: timesheets, tips and over/short for payroll; stock history and food cost.
 
 ## Known limits / to confirm
-* **Cash rounding:** cash payments are not yet rounded to the nearest 5¢ (Canada has no pennies). Drawers can
-  therefore expect odd cents; the count screen has a "Rolls $" field for them. To add with the payments module.
+* **Cash rounding:** cash totals are rounded to the nearest 5¢ (added after this phase), so drawers expect
+  amounts in nickels. The count screen's "Rolls $" field is for rolled coins.
 * Clock-in and the drawer requirement are **off by default** for existing locations; turn them on per location.
 * Stock can go negative (the kitchen is never blocked by stock); negative stock shows as low.
 * Payroll export (to a payroll provider) and statutory holiday rules are not included; timesheets and tips are
@@ -67,4 +67,4 @@ Decisions (confirmed with the product owner):
 * Browser: `frontend/e2e/phase6.mjs`: clock-in requirement, drawer open and pay-out with manager PIN, new customer
   on a POS order, stock deducted on send, cash payment and stamp, reward redemption, blind count $5 short,
   clock-out, and the back-office inventory, customer, timesheet, tips, drawer and settings screens. Run it against
-  a tenant created by `backend/scripts/seed_demo.py`.
+  the demo data (`backend/scripts/seed_demo.py`, or `backend/scripts/reset_demo.py --yes` for a fresh demo).

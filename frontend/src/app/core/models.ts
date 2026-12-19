@@ -134,7 +134,7 @@ export interface Refund {
 }
 export interface Payment {
   id: Uuid; order_id: Uuid; location_id: Uuid; method: PaymentMethod; state: PaymentState; currency: string;
-  amount_cents: number; tip_cents: number; refunded_cents: number; tendered_cents: number | null; change_cents: number | null;
+  amount_cents: number; tip_cents: number; refunded_cents: number; tendered_cents: number | null; change_cents: number | null; rounding_cents?: number; cash_cents?: number | null;
   split_label: string | null; provider: string | null; provider_ref: string | null; reader_id: Uuid | null; livemode: boolean | null;
   failure_code: string | null; failure_message: string | null; card_brand: string | null; card_last4: string | null;
   card_funding: string | null; card_network: string | null; wallet: string | null; entry_mode: string | null;
@@ -173,7 +173,7 @@ export interface Receipt {
   subtotal_cents: number; discount_cents: number; discount_reason: string | null;
   taxes: { name: string; rate_percent: string; amount_cents: number }[];
   total_cents: number; tip_cents: number; paid_cents: number; refunded_cents: number; balance_due_cents: number;
-  payments: { method: PaymentMethod; amount_cents: number; tip_cents: number; tendered_cents: number | null; change_cents: number | null;
+  payments: { method: PaymentMethod; amount_cents: number; tip_cents: number; tendered_cents: number | null; change_cents: number | null; rounding_cents?: number; cash_cents?: number | null;
     card_brand: string | null; card_last4: string | null; card_network: string | null; wallet: string | null; entry_mode: string | null;
     receipt: Record<string, string> | null; refunded_cents: number; split_label: string | null; at: string }[];
 }

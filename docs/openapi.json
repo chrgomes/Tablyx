@@ -26177,6 +26177,11 @@
       ],
       "title": "Change Cents"
      },
+     "rounding_cents": {
+      "type": "integer",
+      "title": "Rounding Cents",
+      "default": 0
+     },
      "split_label": {
       "anyOf": [
        {
@@ -30460,6 +30465,11 @@
      "amount_cents": {
       "type": "integer",
       "title": "Amount Cents"
+     },
+     "rounding_cents": {
+      "type": "integer",
+      "title": "Rounding Cents",
+      "default": 0
      },
      "state": {
       "$ref": "#/components/schemas/RefundState"
@@ -35535,6 +35545,11 @@
        }
       ],
       "title": "Change Cents"
+     },
+     "rounding_cents": {
+      "type": "integer",
+      "title": "Rounding Cents",
+      "default": 0
      },
      "split_label": {
       "anyOf": [

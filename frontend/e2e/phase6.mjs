@@ -3,7 +3,7 @@
 // stock drops when the order is sent to the kitchen; the customer earns a stamp; a reward is redeemed; the drawer
 // is closed with a blind count; the back office shows stock, customers, timesheets, tips and over/short.
 // Usage: node e2e/phase6.mjs [baseUrl] [ownerEmail] [ownerPassword] [screenshotDir]
-// Expects a tenant created by backend/scripts/seed_demo.py (it turns on clock-in, the drawer and the stamp card).
+// Expects the demo data (backend/scripts/seed_demo.py: stock, recipes and the stamp card).
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -39,7 +39,9 @@ const login = await json(await api.post(`${API}/auth/login`, { data: { email, pa
 const auth = { Authorization: `Bearer ${login.access_token}` };
 const lid = (await json(await api.get(`${API}/locations`, { headers: auth }), 'locations'))[0].id;
 const settings = await json(await api.get(`${API}/locations/${lid}/staff-settings`, { headers: auth }), 'staff settings');
-if (!settings.require_clock_in || !settings.require_cash_drawer) throw new Error('run seed_demo.py first: clock-in and the drawer should be required');
+const { location_id: _l, ...original } = settings;
+step('turn on "clock in required" and "cash needs an open drawer" for this walkthrough (restored at the end)');
+await json(await api.put(`${API}/locations/${lid}/staff-settings`, { headers: auth, data: { ...original, require_clock_in: true, require_cash_drawer: true } }), 'staff settings on');
 await json(await api.post(`${API}/devices/register`, { headers: auth, data: { name: 'Front counter', location_id: lid, role: 'pos' } }), 'register POS');
 const stockOf = async (name) => {
   const items = await json(await api.get(`${API}/inventory/items`, { headers: auth, params: { location_id: lid } }), 'items');
@@ -196,6 +198,7 @@ await admin.locator('.nav-tabs a', { hasText: 'Settings' }).click();
 await admin.getByText('Staff must be clocked in').waitFor();
 await shot(admin, 'p6-13-staff-settings');
 
+await json(await api.put(`${API}/locations/${lid}/staff-settings`, { headers: auth, data: original }), 'staff settings restore');
 await browser.close();
 if (errors.length) { console.error('Browser errors:\n' + [...new Set(errors)].join('\n')); process.exit(1); }
 console.log('Phase 6 walkthrough passed');

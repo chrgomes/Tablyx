@@ -100,6 +100,13 @@ def apply_reader_info(r: TerminalReader, info: ReaderInfo) -> None:
 
 
 # ---------- order money ----------
+def cash_round(cents: int) -> int:
+    """Round a cash total to the nearest 5 cents (Canada stopped distributing pennies in 2013):
+    1-2 cents round down, 3-4 round up; 6-7 down to 5, 8-9 up to 10. Only cash is rounded."""
+    r = cents % 5
+    return cents - r if r <= 2 else cents + (5 - r)
+
+
 def recompute_order(db: Session, order: Order) -> None:
     """Derive the order's paid / tip / refunded amounts and payment status from its payments.
     A refund reduces the bill portion of a payment first, then its tip."""
@@ -265,15 +272,19 @@ def create_payment(ctx: Ctx, order_id: uuid.UUID, body) -> Payment:  # body: Pay
         from app.modules.staff import service as staff  # the till's cash drawer
 
         staff.check_cash_allowed(ctx, order.location_id)
-        tendered = body.tendered_cents or payment.charged_cents
-        if tendered < payment.charged_cents:
-            raise AppError("Cash tendered is less than the amount due", code="insufficient_tender")
-        payment.tendered_cents, payment.change_cents = tendered, tendered - payment.charged_cents
+        payment.rounding_cents = cash_round(payment.charged_cents) - payment.charged_cents
+        due = payment.cash_cents
+        tendered = body.tendered_cents or due
+        if tendered < due:
+            raise AppError("Cash tendered is less than the amount due", code="insufficient_tender",
+                           details={"cash_due_cents": due})
+        payment.tendered_cents, payment.change_cents = tendered, tendered - due
         ctx.db.add(payment)
         ctx.db.flush()
         event(actor, payment, "payment.created", state_to=PaymentState.PENDING, amount_cents=payment.charged_cents)
         transition(actor, payment, PaymentState.SUCCEEDED, data={"tendered_cents": tendered,
-                                                                 "change_cents": payment.change_cents})
+                                                                 "change_cents": payment.change_cents,
+                                                                 "rounding_cents": payment.rounding_cents})
         staff.record_cash_payment(ctx.db, payment)
         ctx.db.commit()
         return payment
@@ -462,6 +473,8 @@ def create_refund(ctx: Ctx, payment: Payment, body, approver_id: uuid.UUID) -> R
     refund = Refund(payment_id=payment.id, order_id=payment.order_id, amount_cents=body.amount_cents,
                     state=RefundState.PENDING, reason=body.reason, idempotency_key=key,
                     employee_id=ctx.principal.employee_id, approved_by_employee_id=approver_id)
+    if payment.method == PaymentMethod.CASH:  # cash handed back is rounded to 5 cents too
+        refund.rounding_cents = cash_round(refund.amount_cents) - refund.amount_cents
     ctx.db.add(refund)
     ctx.db.flush()
     event(actor, payment, "refund.created", refund=refund, amount_cents=refund.amount_cents,
@@ -774,7 +787,8 @@ def receipt(db: Session, order: Order) -> dict:
         "refunded_cents": order.refunded_cents, "balance_due_cents": order.balance_due_cents,
         "payments": [{
             "method": p.method.value, "amount_cents": p.amount_cents, "tip_cents": p.tip_cents,
-            "tendered_cents": p.tendered_cents, "change_cents": p.change_cents, "card_brand": p.card_brand,
+            "tendered_cents": p.tendered_cents, "change_cents": p.change_cents, "rounding_cents": p.rounding_cents,
+            "cash_cents": p.cash_cents, "card_brand": p.card_brand,
             "card_last4": p.card_last4, "card_network": p.card_network, "wallet": p.wallet,
             "entry_mode": p.entry_mode, "receipt": p.receipt, "refunded_cents": p.refunded_cents,
             "split_label": p.split_label, "at": p.succeeded_at} for p in pays],

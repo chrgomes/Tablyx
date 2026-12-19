@@ -133,6 +133,10 @@ cards and is not used.
   run on a reader with the customer's card (`refund_payment`). Other cards are refunded through the API.
   A refund reduces the bill part of a payment first, then its tip.
 * Tips are chosen on the POS screen (presets per location plus custom) and charged with the payment.
+* Cash rounding: Canada has no pennies, so a cash payment's total (amount + tip) is rounded to the nearest 5¢
+  (1–2¢ down, 3–4¢ up, 6–7¢ down, 8–9¢ up). The payment still settles `amount_cents` on the bill; the
+  difference is stored in `rounding_cents` (−2 to +2) and the drawer receives the rounded cash. Cash refunds are
+  rounded the same way. Card and online payments are never rounded.
 * Split bills are quotes (`POST /orders/{id}/split`): even shares, per seat (each seat's items with their
   share of discount and tax, evened so they add up exactly), or selected items. Each share is then paid as
   a normal payment.

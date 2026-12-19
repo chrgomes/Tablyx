@@ -114,6 +114,7 @@ class RefundOut(Schema):
     id: uuid.UUID
     payment_id: uuid.UUID
     amount_cents: int
+    rounding_cents: int = 0  # cash: cash handed back = amount + rounding
     state: RefundState
     reason: str
     provider_ref: str | None
@@ -137,6 +138,7 @@ class PaymentOut(Schema):
     refunded_cents: int
     tendered_cents: int | None
     change_cents: int | None
+    rounding_cents: int = 0  # cash: the 5-cent rounding (cash taken = amount + tip + rounding)
     split_label: str | None
     provider: str | None
     provider_ref: str | None

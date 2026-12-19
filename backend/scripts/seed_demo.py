@@ -123,7 +123,7 @@ def seed_kitchen(call, loc: str, category: dict[str, str], fryer: list[str], no_
 
 def seed_phase6(call, loc: str, *, burger: str, poutine: str, fish: str, tart: str) -> None:  # noqa: ANN001
     """Inventory with recipes (stock drops when items are sent to the kitchen), a supplier, the stamp card and
-    staff settings (clock-in and a cash drawer required at the till)."""
+    staff settings. Clock-in and the cash drawer are left optional; turn them on in Staff & time → Settings."""
     sup = call("POST", "/inventory/suppliers", json={"name": "Lakeshore Foods", "contact_name": "Dana Roy",
                                                       "email": "orders@lakeshore.example", "lead_days": 2})["id"]
 
@@ -157,7 +157,7 @@ def seed_phase6(call, loc: str, *, burger: str, poutine: str, fish: str, tart: s
         "reward_type": "free_item", "reward_product_ids": [burger, tart], "reward_label": "free burger or butter tart",
         "channels": ["pos", "online"]})
     call("PUT", f"/locations/{loc}/staff-settings", json={
-        "require_clock_in": True, "require_cash_drawer": True, "default_float_cents": 20000, "tip_pooling": False,
+        "require_clock_in": False, "require_cash_drawer": False, "default_float_cents": 20000, "tip_pooling": False,
         "pay_period_days": 14, "pay_period_anchor": "2026-01-05", "max_shift_hours": 14})
 
 

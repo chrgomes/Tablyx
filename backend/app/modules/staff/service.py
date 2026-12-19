@@ -337,8 +337,8 @@ def record_cash_payment(db: Session, payment: Payment) -> None:
     if payment.device_id is None or payment.method != PaymentMethod.CASH:
         return
     s = open_session(db, payment.device_id, lock=True)
-    if s is not None:
-        add_movement(db, s, DrawerMovementKind.CASH_SALE, payment.charged_cents, employee_id=payment.employee_id,
+    if s is not None and payment.cash_cents:
+        add_movement(db, s, DrawerMovementKind.CASH_SALE, payment.cash_cents, employee_id=payment.employee_id,
                      payment_id=payment.id)
 
 
@@ -346,8 +346,9 @@ def record_cash_refund(db: Session, refund: Refund, device_id: uuid.UUID | None,
     if device_id is None:
         return
     s = open_session(db, device_id, lock=True)
-    if s is not None:
-        add_movement(db, s, DrawerMovementKind.CASH_REFUND, -refund.amount_cents, employee_id=employee_id,
+    if s is not None and refund.amount_cents + refund.rounding_cents:
+        add_movement(db, s, DrawerMovementKind.CASH_REFUND, -(refund.amount_cents + refund.rounding_cents),
+                     employee_id=employee_id,
                      payment_id=refund.payment_id, refund_id=refund.id)
 
 

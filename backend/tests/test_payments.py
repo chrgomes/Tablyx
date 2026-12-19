@@ -93,6 +93,44 @@ def test_cash_validation(shop):
     pay(term, order["id"], status=400, amount_cents=500, tip_cents=100)
 
 
+def test_cash_round_to_nearest_five_cents():
+    from app.modules.payments.service import cash_round
+
+    assert [cash_round(c) for c in (1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009)] == \
+        [1000, 1000, 1000, 1005, 1005, 1005, 1005, 1005, 1010, 1010]
+    assert (cash_round(1), cash_round(2), cash_round(3)) == (0, 0, 5)
+
+
+def test_cash_total_is_rounded_but_the_bill_is_settled_in_full(shop):
+    term, m = shop["term"], shop["m"]
+    order = sent_order(term, m)  # 17.80
+    # 17.80 + 0.03 tip = 17.83 -> 17.85 in cash
+    r = pay(term, order["id"], amount_cents=1780, tip_cents=3, tendered_cents=2000)
+    p, o = r["payment"], r["order"]
+    assert (p["rounding_cents"], p["change_cents"]) == (2, 2000 - 1785)
+    assert o["status"] == "closed" and o["balance_due_cents"] == 0 and o["paid_cents"] == 1780
+    receipt = term.get(f"/orders/{order['id']}/receipt")
+    assert receipt["payments"][0]["rounding_cents"] == 2 and receipt["payments"][0]["cash_cents"] == 1785
+    # rounded down: 17.80 + 0.01 tip = 17.81 -> 17.80; exact change is enough
+    order = sent_order(term, m)
+    p = pay(term, order["id"], amount_cents=1780, tip_cents=1, tendered_cents=1780)["payment"]
+    assert (p["rounding_cents"], p["change_cents"]) == (-1, 0)
+    # less than the rounded total is refused, with the amount to ask for
+    order = sent_order(term, m)
+    err = pay(term, order["id"], status=400, amount_cents=1780, tip_cents=3, tendered_cents=1784)
+    assert err["error"]["details"]["cash_due_cents"] == 1785
+
+
+def test_cash_refund_is_rounded_too(shop):
+    term, m = shop["term"], shop["m"]
+    order = sent_order(term, m)
+    p = pay(term, order["id"], amount_cents=1780)["payment"]
+    r = term.post(f"/payments/{p['id']}/refunds", {"client_refund_id": cid(), "amount_cents": 333,
+                                                   "reason": "Cold coffee", "approval": {"pin": "9999"}}, status=201)
+    assert r["refund"]["amount_cents"] == 333 and r["refund"]["rounding_cents"] == 2  # 3.35 handed back
+    assert r["payment"]["refunded_cents"] == 333
+
+
 def test_payment_retry_with_same_id_is_idempotent(shop):
     term, m = shop["term"], shop["m"]
     order = sent_order(term, m)
