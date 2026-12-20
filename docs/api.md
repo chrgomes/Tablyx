@@ -193,6 +193,26 @@ Billing errors: `invoice_not_open`, `invoice_on_stripe` (paid through Stripe, no
 | `POST /subscription/portal` | The Stripe customer portal → `{url}`. 409 `no_stripe_customer`. `subscription.manage` |
 | `POST /billing/stripe/webhook` | Stripe only, signed with `POS_STRIPE_BILLING_WEBHOOK_SECRET` (404 when unset, 400 `invalid_signature`). → `{received, result: processed\|duplicate\|ignored\|failed}` |
 
+## Usage, reports and support access (Phase 8c)
+
+| Endpoint | Notes |
+| --- | --- |
+| `GET /support-access` | The active grant, the last 20 grants, and support's views grouped by page (`page`, `reads`, `staff`, `first_at`, `created_at`), newest first. `support.grant` |
+| `POST /support-access` `{hours: 1\|24\|72, note?}` | Grants read-only access until now + hours; ends the active grant. 201. `support.grant` |
+| `POST /support-access/{id}/end` | Ends a grant now. 409 `grant_ended`. `support.grant` |
+| `GET /auth/me` (support view) | `scope: "support"`, `employee_id: null`, `role_name: "Support (read-only)"`, and `support` (`grant_id`, `until`, `staff_name`) |
+| `POST /platform/support/{tenant_id}/session` | → `{token, expires_at, minutes, tenant, grant}`; at most 60 minutes, never past the grant. 403 `no_support_grant`. Platform `support.access` |
+| `GET /platform/support/grants?active=` | Grants across restaurants with the number of pages viewed. Platform `support.access` |
+| `GET /platform/reports/summary?months=` | Status, plans, sign-ups, trial conversion, MRR, cancellations, largest restaurants. Platform `reports.view` |
+| `GET /platform/reports/{report}.csv?months=` | `status`, `plans`, `signups`, `trials`, `mrr`, `cancellations`, `largest`. Audited (`platform.report_exported`). Platform `reports.view` |
+| `GET /platform/tenants/{id}` | Adds `support_grant` (the active grant or null) and `usage_history` (nightly counts, last 30 days) |
+
+**Support token:** sent as `Authorization: Bearer` to the restaurant's own API. Only GET and HEAD: any other method
+returns 403 `support_read_only`, and so does a GET that would write. When the grant ends or expires, or the platform
+user is deactivated or signed out, requests return 401 `support_ended`. Optional header `X-Support-Page` (a path
+under `/admin`) groups the owner's view list by page. Tenant flags in the portal add `near_locations_limit`,
+`near_devices_limit` and `near_staff_limit` (80% of a limit).
+
 **Read-only:** creating an order (any channel) or a catering event returns 403 `account_read_only` with
 `details.reason` (`trial_ended`, `payment_failed`, `subscription_ended`, `period_ended`). The public store reports
 `accepting_orders: false`; its checkout returns `store_paused`, and a QR table without an open order `qr_disabled`.

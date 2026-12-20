@@ -29,9 +29,11 @@ from app.models.platform import (
     Plan,
     PlatformAuditLog,
     PlatformUser,
+    SupportGrant,
     TenantFeedback,
     TenantNote,
     TenantOverride,
+    TenantUsageDaily,
 )
 from app.models.payments import (
     LocationPaymentSettings, MerchantAccount, Payment, PaymentEvent, Refund, TerminalReader, WebhookEvent,
@@ -44,7 +46,8 @@ from app.models.tenancy import Location, LocationCounter, Restaurant, TaxCategor
 
 __all__ = [
     "BillingEvent", "SubscriptionInvoice", "TenantSubscription",
-    "BetaInvite", "Plan", "PlatformAuditLog", "PlatformUser", "TenantFeedback", "TenantNote", "TenantOverride",
+    "BetaInvite", "Plan", "PlatformAuditLog", "PlatformUser", "SupportGrant", "TenantFeedback", "TenantNote", "TenantOverride",
+    "TenantUsageDaily",
     "AlertEvent", "AlertRule", "DashboardPreference", "DayClose", "Forecast", "Insight", "KpiMeasurement", "KpiSetting",
     "KpiTarget", "MarketingSpend", "ReportSchedule", "SavedComparisonPeriod", "SavedReport",
     "CustomerAddress", "CustomerNote", "LoyaltyAccount", "LoyaltyEvent", "LoyaltyProgram",

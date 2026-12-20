@@ -31,6 +31,17 @@ export interface TenantDetail {
   locations: { id: string; name: string; city: string | null; province: string; is_active: boolean }[];
   audit: AuditRow[] | null; over_limits?: Limit[]; beta_until: string | null; feedback: FeedbackRow[];
   billing: TenantBilling; invoices: PlatformInvoice[];
+  support_grant?: SupportGrant | null; usage_history?: UsageDay[];
+}
+/** Phase 8c: the restaurant's grant that lets Tablyx support view its account read-only. */
+export interface SupportGrant {
+  id: string; granted_by_name: string | null; hours: number; until: string; note: string | null; created_at: string;
+  ended_at: string | null; ended_by_name: string | null; active: boolean;
+}
+export interface SupportGrantRow extends SupportGrant { tenant_id: string; tenant_name: string; views: number; last_view_at: string | null; }
+export interface UsageDay {
+  day: string; locations: number; devices: number; staff: number; orders_day: number; sales_day_cents: number;
+  orders_30d: number; sales_30d_cents: number; last_order_at: string | null; last_sign_in_at: string | null;
 }
 export interface TaxLine { name: string; rate_bps: number | null; amount_cents: number; }
 export interface TenantBilling {
@@ -87,11 +98,13 @@ export const STATUS_BADGE: Record<string, string> = {
 };
 export const FLAG_TEXT: Record<string, string> = {
   at_locations_limit: 'At location limit', at_devices_limit: 'At device limit', at_staff_limit: 'At staff limit',
+  near_locations_limit: 'Near location limit', near_devices_limit: 'Near device limit', near_staff_limit: 'Near staff limit',
   over_limit: 'Over a limit', inactive: 'No orders in 14 days',
   beta_ending: 'Beta ends soon', trial_ending: 'Trial ends soon', past_due: 'Past due', read_only: 'Read-only',
 };
 export const ROLE_TEXT: Record<string, string> = {
-  owner: 'Owner (everything)', support: 'Support (view, notes)', billing: 'Billing (plans, overrides, invoices)',
+  owner: 'Owner (everything)', support: 'Support (view, notes, support views)',
+  billing: 'Billing (plans, overrides, invoices, reports)',
 };
 export function limitText(allowed: number | null): string { return allowed === null ? 'Unlimited' : String(allowed); }
 export function pct(used: number, allowed: number | null): number {

@@ -73,6 +73,12 @@ async def loop() -> None:
             await asyncio.to_thread(billing_due)
         except Exception:  # noqa: BLE001
             log.exception("billing jobs")
+        try:  # nightly usage counts per tenant (8c): yesterday's row, once it has ended
+            from app.modules.platform import usage
+
+            await asyncio.to_thread(usage.due)
+        except Exception:  # noqa: BLE001
+            log.exception("usage snapshot")
         await asyncio.sleep(interval)
 
 

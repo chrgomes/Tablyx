@@ -41,11 +41,19 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     }));
   }
 
-  return next(withToken(req, admin.token())).pipe(catchError((e: unknown) => {
+  // a support view names the page it is on, so the owner's list reads "Products: products, menus" (Phase 8c)
+  const adminReq = admin.support() ? req.clone({ setHeaders: { 'X-Support-Page': router.url.split(/[?#]/)[0].slice(0, 200) } }) : req;
+  return next(withToken(adminReq, admin.token())).pipe(catchError((e: unknown) => {
+    if (e instanceof HttpErrorResponse && e.status === 401 && admin.support()) {
+      // a support view ends with the owner's grant (or its hour): no refresh, no sign-in page
+      admin.endSupport();
+      router.navigateByUrl('/admin/support');
+      return throwError(() => e);
+    }
     if (e instanceof HttpErrorResponse && e.status === 401 && e.error?.error?.code === 'token_expired') {
       return from(admin.refresh()).pipe(switchMap((tok) => {
         if (!tok) { router.navigateByUrl('/admin/login'); return throwError(() => e); }
-        return next(withToken(req, tok));
+        return next(withToken(adminReq, tok));
       }));
     }
     if (e instanceof HttpErrorResponse && e.status === 401) {

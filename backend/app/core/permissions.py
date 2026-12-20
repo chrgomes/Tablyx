@@ -40,6 +40,7 @@ class P(StrEnum):
     ANALYTICS_MANAGE = "analytics.manage"
     ANALYTICS_CUSTOMERS = "analytics.customers"
     SUBSCRIPTION_MANAGE = "subscription.manage"
+    SUPPORT_GRANT = "support.grant"
 
 
 PERMISSION_DESCRIPTIONS: dict[str, str] = {
@@ -80,6 +81,7 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     P.ANALYTICS_MANAGE: "Set KPI targets, alert rules, KPI labels and marketing spend; schedule reports for others",
     P.ANALYTICS_CUSTOMERS: "View customer and loyalty analytics: new and returning customers, spend, retention",
     P.SUBSCRIPTION_MANAGE: "Choose and pay for the Tablyx plan, see Tablyx invoices",
+    P.SUPPORT_GRANT: "Let Tablyx support view the account read-only for a set time, and end that access",
 }
 
 ALL_PERMISSIONS = [p.value for p in P]
@@ -88,7 +90,7 @@ ALL_PERMISSIONS = [p.value for p in P]
 SYSTEM_ROLES: dict[str, tuple[list[str], bool]] = {
     "Owner": (ALL_PERMISSIONS, True),
     "Manager": (
-        [p.value for p in P if p not in (P.TENANT_MANAGE, P.ROLES_MANAGE, P.SUBSCRIPTION_MANAGE)],
+        [p.value for p in P if p not in (P.TENANT_MANAGE, P.ROLES_MANAGE, P.SUBSCRIPTION_MANAGE, P.SUPPORT_GRANT)],
         False,
     ),
     "Server": ([P.POS_ACCESS, P.ORDERS_CREATE, P.PAYMENTS_TAKE, P.CUSTOMERS_VIEW, P.CASH_DRAWER], False),

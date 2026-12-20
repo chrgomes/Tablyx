@@ -170,14 +170,19 @@ def pin_login(body: PinLoginIn, request: Request, db: Session = Depends(get_db),
 def me(ctx: Ctx = Depends(get_ctx)):
     p, e = ctx.principal, ctx.principal.employee
     tenant = ctx.db.get(Tenant, p.tenant_id)
+    if e is None:  # a support view (8c): Tablyx support, read-only, under the restaurant's grant
+        who = {"employee_id": None, "first_name": "Tablyx", "last_name": "support", "display_name": "Tablyx support",
+               "email": None, "role_id": None, "role_name": "Support (read-only)"}
+    else:
+        who = {"employee_id": e.id, "first_name": e.first_name, "last_name": e.last_name,
+               "display_name": e.display_name, "email": e.email, "role_id": e.role_id, "role_name": e.role.name}
     return MeOut(
-        employee_id=e.id, first_name=e.first_name, last_name=e.last_name, display_name=e.display_name,
-        email=e.email, role_id=e.role_id, role_name=e.role.name, permissions=sorted(p.permissions),
+        **who, permissions=sorted(p.permissions),
         all_locations=p.all_locations, location_ids=sorted(p.location_ids), scope=p.scope,
         tenant_id=tenant.id, tenant_name=tenant.name, tenant_status=tenant.status,
         location_id=p.location_id, device_id=p.device_id,
         plan_code=tenant.plan_code, plan_name=ctx.db.get(Plan, tenant.plan_code).name, features=sorted(p.features),
-        beta_until=tenant.beta_until, billing=_billing_summary(ctx.db, tenant),
+        beta_until=tenant.beta_until, billing=_billing_summary(ctx.db, tenant), support=p.support,
     )
 
 

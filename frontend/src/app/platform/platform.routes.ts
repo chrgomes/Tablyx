@@ -14,6 +14,8 @@ export const PLATFORM_ROUTES: Routes = [
       { path: 'invites', loadComponent: () => import('./pages/invites').then((m) => m.InvitesPage) },
       { path: 'feedback', loadComponent: () => import('./pages/feedback').then((m) => m.FeedbackPage) },
       { path: 'invoices', loadComponent: () => import('./pages/invoices').then((m) => m.PlatformInvoicesPage) },
+      { path: 'reports', loadComponent: () => import('./pages/reports').then((m) => m.PlatformReportsPage) },
+      { path: 'support', loadComponent: () => import('./pages/support').then((m) => m.PlatformSupportPage) },
       { path: 'plans', loadComponent: () => import('./pages/plans').then((m) => m.PlansPage) },
       { path: 'staff', loadComponent: () => import('./pages/staff').then((m) => m.PlatformStaffPage) },
       { path: 'audit', loadComponent: () => import('./pages/audit').then((m) => m.PlatformAuditPage) },

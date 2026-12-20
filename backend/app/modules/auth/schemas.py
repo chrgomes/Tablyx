@@ -51,17 +51,17 @@ class TokenOut(Schema):
 
 
 class MeOut(Schema):
-    employee_id: uuid.UUID
+    employee_id: uuid.UUID | None  # None in a support view (8c)
     first_name: str
     last_name: str
     display_name: str | None
     email: str | None
-    role_id: uuid.UUID
+    role_id: uuid.UUID | None
     role_name: str
     permissions: list[str]
     all_locations: bool
     location_ids: list[uuid.UUID]
-    scope: Literal["admin", "pos"]
+    scope: Literal["admin", "pos", "support"]
     tenant_id: uuid.UUID
     tenant_name: str
     tenant_status: str
@@ -72,3 +72,4 @@ class MeOut(Schema):
     features: list[str]
     beta_until: date | None = None  # a beta tester, free until this date (8a.1)
     billing: dict | None = None  # 8b: state, reason, days_left, trial_ends_at, grace_ends_at, read_only, message
+    support: dict | None = None  # 8c, support view only: grant_id, until, staff_name

@@ -5,9 +5,9 @@ export type Scope = 'admin' | 'pos' | 'platform';
 export interface TokenOut { access_token: string; token_type: 'bearer'; expires_at: string; scope: Scope; }
 
 export interface Me {
-  employee_id: Uuid; first_name: string; last_name: string; display_name: string | null; email: string | null;
-  role_id: Uuid; role_name: string; permissions: string[]; all_locations: boolean; location_ids: Uuid[];
-  scope: Scope; tenant_id: Uuid; tenant_name: string; tenant_status: string;
+  employee_id: Uuid | null; first_name: string; last_name: string; display_name: string | null; email: string | null;
+  role_id: Uuid | null; role_name: string; permissions: string[]; all_locations: boolean; location_ids: Uuid[];
+  scope: Scope | 'support'; tenant_id: Uuid; tenant_name: string; tenant_status: string;
   location_id: Uuid | null; device_id: Uuid | null;
   /** Phase 8a: the tenant's plan and the features it includes (areas outside the plan are hidden). */
   plan_code: string; plan_name: string; features: string[];
@@ -15,6 +15,8 @@ export interface Me {
   beta_until?: string | null;
   /** Phase 8b: trial days left, past due or read-only (new orders refused); null before billing applies. */
   billing?: BillingSummary | null;
+  /** Phase 8c: set only in a support view (Tablyx support, read-only, under the owner's grant). */
+  support?: { grant_id: Uuid; until: string; staff_name: string } | null;
 }
 
 export type BillingState = 'beta' | 'trialing' | 'active' | 'past_due' | 'read_only';

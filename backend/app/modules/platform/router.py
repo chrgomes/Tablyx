@@ -3,6 +3,7 @@
 The tenant list comes from ``platform_tenant_overview()``, which returns counts and the owner's contact only. Every
 action on one tenant binds the session to that tenant first, so the tenant's own rows stay behind row-level security.
 """
+import math
 import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -38,7 +39,7 @@ from app.models import (
 from app.models.enums import TenantStatus
 from app.modules.auth.schemas import RegisterTenantIn
 from app.modules.locations.tax_defaults import PROVINCES
-from app.modules.platform import billing, entitlements
+from app.modules.platform import billing, entitlements, support, usage
 from app.modules.platform.auth import Password, PlatformCtx, platform
 from app.modules.platform.plans import FEATURES, LIMIT_KINDS
 from app.modules.tenants.service import create_tenant
@@ -48,6 +49,7 @@ Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, m
 INACTIVE_DAYS = 14
 BETA_ENDING_DAYS = 14  # flag beta testers whose free period ends this soon
 TRIAL_ENDING_DAYS = 4  # flag trials that end this soon (the first reminder goes out then)
+NEAR_LIMIT = 0.8  # flag tenants using this share of a limit (8c)
 
 
 # ======================= tenants =======================
@@ -85,6 +87,8 @@ def _flags(row, limits: dict, now: datetime, bill: billing.Status | None = None)
     for k in LIMIT_KINDS:
         if limits[k] is not None and getattr(row, k) >= limits[k]:
             flags.append("over_limit" if getattr(row, k) > limits[k] else f"at_{k}_limit")
+        elif limits[k] and limits[k] >= 5 and getattr(row, k) >= math.ceil(limits[k] * NEAR_LIMIT):
+            flags.append(f"near_{k}_limit")  # 8c: close to a limit (small limits go straight to "at")
     old_enough = row.created_at <= now - timedelta(days=INACTIVE_DAYS)
     if row.status in ("trial", "active") and old_enough and (
             row.last_order_at is None or row.last_order_at < now - timedelta(days=INACTIVE_DAYS)):
@@ -200,6 +204,8 @@ def _detail(ctx: PlatformCtx, tenant: Tenant) -> dict:
             select(TenantFeedback).order_by(TenantFeedback.created_at.desc()).limit(50))],
         "billing": billing_detail(db, tenant),
         "invoices": [billing.invoice_out(i) for i in billing.invoices(db, 50)],
+        "support_grant": support.grant_out(support.active_grant(db)),  # 8c
+        "usage_history": usage.history(db, tenant.id, 30),  # 8c: nightly counts, oldest first
     }
 
 
