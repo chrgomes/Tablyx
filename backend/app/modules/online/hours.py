@@ -60,6 +60,22 @@ def is_open(hours: dict, tz: ZoneInfo, now: datetime) -> bool:
     return False
 
 
+def open_until(hours: dict, tz: ZoneInfo, now: datetime) -> datetime | None:
+    """When the restaurant next closes, or None if it is closed now. Back-to-back windows count as one
+    open stretch, so a place open 24 hours, or until "24:00" and again from "00:00", stays open past midnight.
+    Looks up to a week ahead (a place open around the clock reports the end of that week)."""
+    local = now.astimezone(tz)
+    end = None
+    for i in range(-1, 8):
+        for s, e in windows_for(hours, local.date() + timedelta(days=i), tz):
+            if end is None:
+                if s <= local < e:
+                    end = e
+            elif s <= end:
+                end = max(end, e)
+    return end
+
+
 @dataclass(frozen=True)
 class Slots:
     asap: datetime | None  # earliest ready / delivered time if ordering now is possible, else None
@@ -82,12 +98,11 @@ def slots(hours: dict, tz: ZoneInfo, now: datetime, *, lead_minutes: int, slot_m
     if closed_until and closed_until > now:
         earliest = max(earliest, closed_until + timedelta(minutes=lead_minutes))
     asap = None
-    if (closed_until is None or closed_until <= now) and is_open(hours, tz, now):
+    if closed_until is None or closed_until <= now:
         # ASAP only while open now and the order would be ready before closing.
-        for d in (local_now.date() - timedelta(days=1), local_now.date()):
-            for s, e in windows_for(hours, d, tz):
-                if s <= local_now < e and earliest <= e:
-                    asap = earliest
+        until = open_until(hours, tz, now)
+        if until is not None and earliest <= until:
+            asap = earliest
     by_day: dict[date, set[datetime]] = {}
     last_day = local_now.date() + timedelta(days=days_ahead)
     for i in range(-1, days_ahead + 1):  # yesterday too: a window may run past midnight
