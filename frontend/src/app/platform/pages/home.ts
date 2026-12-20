@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
 import { PlatformSession } from '../../core/platform-session';
 import { Toasts } from '../../shared/toast';
-import { FLAG_TEXT, Overview, STATUS_BADGE } from '../platform-models';
+import { BILLING_LABEL, FLAG_TEXT, Overview, STATUS_BADGE } from '../platform-models';
 
 @Component({
   selector: 'app-platform-home',
@@ -26,6 +26,14 @@ import { FLAG_TEXT, Overview, STATUS_BADGE } from '../platform-models';
             <div class="small text-secondary text-capitalize">{{ s }}</div><div class="fs-3 fw-semibold">{{ o.by_status[s] ?? 0 }}</div></div></a></div>
         }
       </div>
+      @if (o.by_billing; as bb) {
+        <div class="row g-3 mb-4" data-testid="billing-counts">
+          @for (k of billingKeys; track k) {
+            <div class="col-6 col-lg"><a class="card h-100 text-decoration-none" routerLink="/platform/tenants" [queryParams]="{ billing: k }" [attr.data-billing]="k"><div class="card-body py-2">
+              <div class="small text-secondary">{{ billingLabel[k] }}</div><div class="fs-4 fw-semibold" [class.text-danger]="k === 'read_only' && bb[k]" [class.text-warning-emphasis]="k === 'past_due' && bb[k]">{{ bb[k] ?? 0 }}</div></div></a></div>
+          }
+        </div>
+      }
       <div class="row g-3">
         <div class="col-lg-4">
           <div class="card h-100"><div class="card-header bg-white fw-semibold">By plan</div>
@@ -60,6 +68,8 @@ export class PlatformHomePage {
   statuses = ['active', 'trial'];
   badge = STATUS_BADGE;
   flagText = FLAG_TEXT;
+  billingLabel = BILLING_LABEL;
+  billingKeys = ['trialing', 'active', 'past_due', 'read_only', 'beta'];
   plans = () => Object.entries(this.o()?.by_plan ?? {});
 
   constructor() { this.api.get<Overview>('/platform/overview').then((o) => this.o.set(o)).catch((e) => this.toasts.error(e)); }

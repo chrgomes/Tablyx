@@ -40,6 +40,22 @@ def run_once() -> dict[str, int]:
     return totals
 
 
+_billing_last = 0.0
+
+
+def billing_due() -> dict[str, int] | None:
+    """The billing pass, about once a minute (state changes are worked out on every request anyway)."""
+    global _billing_last
+    import time
+
+    from app.modules.platform import billing
+
+    if time.monotonic() - _billing_last < 60 and _billing_last:
+        return None
+    _billing_last = time.monotonic()
+    return billing.run_all()
+
+
 async def loop() -> None:
     interval = max(5, get_settings().jobs_interval_seconds)
     from app.modules.analytics import jobs as analytics_jobs
@@ -53,6 +69,10 @@ async def loop() -> None:
             await asyncio.to_thread(run_once)
         except Exception:  # noqa: BLE001
             log.exception("online jobs")
+        try:  # trials and billing (8b): trial and grace ends, reminders; emails queue in the outbox
+            await asyncio.to_thread(billing_due)
+        except Exception:  # noqa: BLE001
+            log.exception("billing jobs")
         await asyncio.sleep(interval)
 
 

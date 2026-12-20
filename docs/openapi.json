@@ -3657,7 +3657,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/VoidIn"
+        "$ref": "#/components/schemas/app__modules__orders__schemas__VoidIn"
        }
       }
      }
@@ -4081,7 +4081,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/VoidIn"
+        "$ref": "#/components/schemas/app__modules__orders__schemas__VoidIn"
        }
       }
      }
@@ -9504,7 +9504,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/CheckoutIn"
+        "$ref": "#/components/schemas/app__modules__online__schemas__CheckoutIn"
        }
       }
      }
@@ -12852,7 +12852,7 @@
      "inventory"
     ],
     "summary": "Valuation",
-    "description": "What the stock on hand is worth (on hand \u00d7 current average cost; negative stock counts as zero).",
+    "description": "What the stock on hand is worth (on hand × current average cost; negative stock counts as zero).",
     "operationId": "valuation_api_v1_inventory_valuation_get",
     "parameters": [
      {
@@ -19862,6 +19862,22 @@
        "default": false,
        "title": "Beta"
       }
+     },
+     {
+      "name": "billing",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Billing"
+      }
      }
     ],
     "responses": {
@@ -20819,6 +20835,85 @@
     }
    }
   },
+  "/api/v1/subscription/invoices": {
+   "get": {
+    "tags": [
+     "subscription"
+    ],
+    "summary": "My Invoices",
+    "operationId": "my_invoices_api_v1_subscription_invoices_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/subscription/checkout": {
+   "post": {
+    "tags": [
+     "subscription"
+    ],
+    "summary": "Checkout",
+    "description": "Start Stripe Checkout for the plan (Tablyx never sees the card). Returns the Stripe page to open.",
+    "operationId": "checkout_api_v1_subscription_checkout_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__modules__platform__subscription__CheckoutIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/subscription/portal": {
+   "post": {
+    "tags": [
+     "subscription"
+    ],
+    "summary": "Portal",
+    "description": "The Stripe customer portal: card, plan, invoices, cancel.",
+    "operationId": "portal_api_v1_subscription_portal_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/platform/invites": {
    "get": {
     "tags": [
@@ -20951,6 +21046,389 @@
       }
      }
     },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/invoices": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "List Invoices",
+    "operationId": "list_invoices_api_v1_platform_invoices_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "open",
+          "paid",
+          "void",
+          "uncollectible"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 200,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/invoices": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Create Invoice",
+    "operationId": "create_invoice_api_v1_platform_tenants__tenant_id__invoices_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InvoiceIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/invoices/{invoice_id}/paid": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Mark Paid",
+    "operationId": "mark_paid_api_v1_platform_tenants__tenant_id__invoices__invoice_id__paid_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     },
+     {
+      "name": "invoice_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Invoice Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaidIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/invoices/{invoice_id}/void": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Void Invoice",
+    "operationId": "void_invoice_api_v1_platform_tenants__tenant_id__invoices__invoice_id__void_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     },
+     {
+      "name": "invoice_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Invoice Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__modules__platform__billing_admin__VoidIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/trial": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Set Trial",
+    "description": "Extend (or shorten) a trial. A tenant made read-only by its trial ending goes back to its trial.",
+    "operationId": "set_trial_api_v1_platform_tenants__tenant_id__trial_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TrialIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/tenants/{tenant_id}/billing-province": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Set Province",
+    "description": "Where GST/HST is charged (defaults to the first location's province). New invoices use it.",
+    "operationId": "set_province_api_v1_platform_tenants__tenant_id__billing_province_post",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Tenant Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProvinceIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/plans/{code}/stripe-sync": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Sync Plan",
+    "description": "Make (or update) the plan's Stripe product and prices, so restaurants can pay for it online.",
+    "operationId": "sync_plan_api_v1_platform_plans__code__stripe_sync_post",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Code"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -22793,123 +23271,6 @@
      "amount_cents"
     ],
     "title": "CateringTaxOut"
-   },
-   "CheckoutIn": {
-    "properties": {
-     "items": {
-      "items": {
-       "$ref": "#/components/schemas/CartItemIn"
-      },
-      "type": "array",
-      "maxItems": 100,
-      "minItems": 1,
-      "title": "Items"
-     },
-     "fulfillment": {
-      "type": "string",
-      "enum": [
-       "pickup",
-       "delivery"
-      ],
-      "title": "Fulfillment",
-      "default": "pickup"
-     },
-     "promo_code": {
-      "anyOf": [
-       {
-        "type": "string",
-        "maxLength": 40
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Promo Code"
-     },
-     "use_reward": {
-      "type": "boolean",
-      "title": "Use Reward",
-      "default": false
-     },
-     "tip_cents": {
-      "type": "integer",
-      "maximum": 100000000.0,
-      "minimum": 0.0,
-      "title": "Tip Cents",
-      "default": 0
-     },
-     "postal_code": {
-      "anyOf": [
-       {
-        "type": "string",
-        "pattern": "^[A-Za-z]\\d[A-Za-z][ -]?\\d[A-Za-z]\\d$"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Postal Code"
-     },
-     "client_order_id": {
-      "type": "string",
-      "maxLength": 64,
-      "minLength": 8,
-      "title": "Client Order Id"
-     },
-     "scheduled_for": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Scheduled For"
-     },
-     "contact": {
-      "$ref": "#/components/schemas/ContactIn"
-     },
-     "address": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/AddressIn"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "notes": {
-      "anyOf": [
-       {
-        "type": "string",
-        "maxLength": 500
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Notes"
-     },
-     "payment": {
-      "type": "string",
-      "enum": [
-       "online",
-       "in_store"
-      ],
-      "title": "Payment"
-     }
-    },
-    "type": "object",
-    "required": [
-     "items",
-     "client_order_id",
-     "contact",
-     "payment"
-    ],
-    "title": "CheckoutIn"
    },
    "CheckoutOut": {
     "properties": {
@@ -27053,6 +27414,67 @@
      "free_until"
     ],
     "title": "InviteIn"
+   },
+   "InvoiceIn": {
+    "properties": {
+     "period_start": {
+      "type": "string",
+      "format": "date",
+      "title": "Period Start"
+     },
+     "period_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period End"
+     },
+     "subtotal_cents": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 10000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subtotal Cents"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "paid": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PaidIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "period_start"
+    ],
+    "title": "InvoiceIn"
    },
    "ItemIn": {
     "properties": {
@@ -31795,6 +32217,44 @@
     ],
     "title": "Page[MovementOut]"
    },
+   "PaidIn": {
+    "properties": {
+     "method": {
+      "type": "string",
+      "enum": [
+       "etransfer",
+       "cheque",
+       "card",
+       "other"
+      ],
+      "title": "Method"
+     },
+     "reference": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 2,
+      "title": "Reference"
+     },
+     "paid_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paid On"
+     }
+    },
+    "type": "object",
+    "required": [
+     "method",
+     "reference"
+    ],
+    "title": "PaidIn"
+   },
    "PasswordIn": {
     "properties": {
      "current_password": {
@@ -35024,6 +35484,27 @@
      "created_at"
     ],
     "title": "PromoOut"
+   },
+   "ProvinceIn": {
+    "properties": {
+     "province": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$",
+      "title": "Province"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "province",
+     "reason"
+    ],
+    "title": "ProvinceIn"
    },
    "PublicCateringOut": {
     "properties": {
@@ -42672,6 +43153,27 @@
     "type": "object",
     "title": "TransferIn"
    },
+   "TrialIn": {
+    "properties": {
+     "trial_ends_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Trial Ends On"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "trial_ends_on",
+     "reason"
+    ],
+    "title": "TrialIn"
+   },
    "UpcomingOrderOut": {
     "properties": {
      "order_id": {
@@ -42946,41 +43448,6 @@
     "title": "VoidCode",
     "description": "Why an item was voided or remade (Phase 7b). Error codes count against order accuracy."
    },
-   "VoidIn": {
-    "properties": {
-     "reason": {
-      "type": "string",
-      "maxLength": 200,
-      "minLength": 2,
-      "title": "Reason"
-     },
-     "code": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/VoidCode"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "approval": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/Approval"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     }
-    },
-    "type": "object",
-    "required": [
-     "reason"
-    ],
-    "title": "VoidIn"
-   },
    "WasteIn": {
     "properties": {
      "location_id": {
@@ -43186,6 +43653,18 @@
        }
       ],
       "title": "Beta Until"
+     },
+     "billing": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Billing"
      }
     },
     "type": "object",
@@ -43247,6 +43726,123 @@
     ],
     "title": "NoteIn"
    },
+   "app__modules__online__schemas__CheckoutIn": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/CartItemIn"
+      },
+      "type": "array",
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Items"
+     },
+     "fulfillment": {
+      "type": "string",
+      "enum": [
+       "pickup",
+       "delivery"
+      ],
+      "title": "Fulfillment",
+      "default": "pickup"
+     },
+     "promo_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promo Code"
+     },
+     "use_reward": {
+      "type": "boolean",
+      "title": "Use Reward",
+      "default": false
+     },
+     "tip_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Tip Cents",
+      "default": 0
+     },
+     "postal_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z]\\d[A-Za-z][ -]?\\d[A-Za-z]\\d$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Postal Code"
+     },
+     "client_order_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 8,
+      "title": "Client Order Id"
+     },
+     "scheduled_for": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduled For"
+     },
+     "contact": {
+      "$ref": "#/components/schemas/ContactIn"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AddressIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "payment": {
+      "type": "string",
+      "enum": [
+       "online",
+       "in_store"
+      ],
+      "title": "Payment"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "client_order_id",
+     "contact",
+     "payment"
+    ],
+    "title": "CheckoutIn"
+   },
    "app__modules__online__schemas__TableOut": {
     "properties": {
      "store": {
@@ -43288,6 +43884,41 @@
     ],
     "title": "TableOut"
    },
+   "app__modules__orders__schemas__VoidIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Reason"
+     },
+     "code": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/VoidCode"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "approval": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Approval"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "VoidIn"
+   },
    "app__modules__platform__auth__MeOut": {
     "properties": {
      "id": {
@@ -43325,6 +43956,21 @@
     ],
     "title": "MeOut"
    },
+   "app__modules__platform__billing_admin__VoidIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "VoidIn"
+   },
    "app__modules__platform__router__NoteIn": {
     "properties": {
      "body": {
@@ -43354,6 +44000,24 @@
      "reason"
     ],
     "title": "ReasonIn"
+   },
+   "app__modules__platform__subscription__CheckoutIn": {
+    "properties": {
+     "plan_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Code"
+     }
+    },
+    "type": "object",
+    "title": "CheckoutIn"
    },
    "app__modules__tables__router__TableOut": {
     "properties": {

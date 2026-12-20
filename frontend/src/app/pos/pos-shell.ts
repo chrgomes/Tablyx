@@ -12,13 +12,14 @@ import { PosSession } from '../core/pos-session';
 import { PinPad } from '../shared/pin-pad';
 import { PrinterRelayButton } from '../shared/printer-relay';
 import { PrintRelay } from '../core/print-relay';
+import { BillingBanner } from '../shared/billing-banner';
 import { FeedbackButton } from '../shared/feedback-button';
 import { Toasts } from '../shared/toast';
 import { PosStore } from './pos-store';
 
 @Component({
   selector: 'app-pos-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton, FormsModule, Modal, MoneyPipe, FeedbackButton],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton, FormsModule, Modal, MoneyPipe, FeedbackButton, BillingBanner],
   template: `
     @if (!session.deviceChecked()) {
       <div class="vh-100 d-flex align-items-center justify-content-center"><span class="spinner-border"></span></div>
@@ -134,6 +135,7 @@ import { PosStore } from './pos-store';
           <div class="alert alert-info rounded-0 m-0 py-2 d-flex align-items-center"><i class="bi bi-cup-hot me-2"></i><span class="me-auto">You are on a break.</span>
             <button class="btn btn-sm btn-info" (click)="punch('break/end')">End break</button></div>
         }
+        <app-billing-banner [me]="session.me()" [quiet]="true" />
         <div class="flex-grow-1 overflow-hidden"><router-outlet /></div>
         @if (myShift(); as m) {
           <app-modal title="My shift today" (closed)="myShift.set(null)">

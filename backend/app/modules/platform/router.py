@@ -6,6 +6,7 @@ action on one tenant binds the session to that tenant first, so the tenant's own
 import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -37,7 +38,7 @@ from app.models import (
 from app.models.enums import TenantStatus
 from app.modules.auth.schemas import RegisterTenantIn
 from app.modules.locations.tax_defaults import PROVINCES
-from app.modules.platform import entitlements
+from app.modules.platform import billing, entitlements
 from app.modules.platform.auth import Password, PlatformCtx, platform
 from app.modules.platform.plans import FEATURES, LIMIT_KINDS
 from app.modules.tenants.service import create_tenant
@@ -46,6 +47,7 @@ router = APIRouter(prefix="/platform", tags=["platform"])
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)]
 INACTIVE_DAYS = 14
 BETA_ENDING_DAYS = 14  # flag beta testers whose free period ends this soon
+TRIAL_ENDING_DAYS = 4  # flag trials that end this soon (the first reminder goes out then)
 
 
 # ======================= tenants =======================
@@ -68,7 +70,17 @@ def _limits(row, plan: Plan) -> dict[str, int | None]:  # noqa: ANN001
     return {k: None if base[k] is None else base[k] + int(extra[k]) for k in LIMIT_KINDS}
 
 
-def _flags(row, limits: dict, now: datetime) -> list[str]:  # noqa: ANN001
+def _billing_of(row, now: datetime) -> billing.Status:  # noqa: ANN001  (an overview row)
+    if row.billing_state is None:
+        return billing.status(SimpleNamespace(beta_until=row.beta_until), None, now)
+    sub = SimpleNamespace(state=row.billing_state, read_only_reason=row.read_only_reason,
+                          trial_ends_at=row.trial_ends_at, grace_ends_at=row.grace_ends_at,
+                          paid_through=row.paid_through, current_period_end=None, cancel_at_period_end=False,
+                          stripe_subscription_id="stripe" if row.stripe_subscription else None)
+    return billing.status(SimpleNamespace(beta_until=row.beta_until), sub, now)
+
+
+def _flags(row, limits: dict, now: datetime, bill: billing.Status | None = None) -> list[str]:  # noqa: ANN001
     flags = []
     for k in LIMIT_KINDS:
         if limits[k] is not None and getattr(row, k) >= limits[k]:
@@ -79,20 +91,28 @@ def _flags(row, limits: dict, now: datetime) -> list[str]:  # noqa: ANN001
         flags.append("inactive")
     if row.beta_until and now.date() <= row.beta_until <= now.date() + timedelta(days=BETA_ENDING_DAYS):
         flags.append("beta_ending")
+    if bill is not None and row.status not in ("suspended", "cancelled"):
+        if bill.state == "trialing" and bill.days_left is not None and bill.days_left <= TRIAL_ENDING_DAYS:
+            flags.append("trial_ending")
+        elif bill.state in ("past_due", "read_only"):
+            flags.append(bill.state)
     return list(dict.fromkeys(flags))
 
 
 def _tenant_row(row, plans: dict[str, Plan], now: datetime) -> dict:  # noqa: ANN001
     plan = plans[row.plan_code]
     limits = _limits(row, plan)
+    bill = _billing_of(row, now)
     return {
         "id": row.id, "name": row.name, "slug": row.slug, "status": row.status, "plan_code": row.plan_code,
         "plan_name": plan.name, "created_at": row.created_at, "owner_email": row.owner_email,
         "owner_name": row.owner_name,
         "usage": {k: {"used": getattr(row, k), "allowed": limits[k]} for k in LIMIT_KINDS},
         "has_overrides": bool(row.extra_locations or row.extra_devices or row.extra_staff),
-        "orders_30d": row.orders_30d, "last_order_at": row.last_order_at, "flags": _flags(row, limits, now),
+        "orders_30d": row.orders_30d, "last_order_at": row.last_order_at, "flags": _flags(row, limits, now, bill),
         "beta_until": row.beta_until,
+        "billing": {"state": bill.state, "reason": bill.reason, "days_left": bill.days_left,
+                    "trial_ends_at": bill.trial_ends_at, "paid_through": bill.paid_through, "stripe": bill.stripe},
     }
 
 
@@ -104,13 +124,17 @@ def overview(ctx: PlatformCtx = Depends(platform("tenants.view"))):
     rows = [_tenant_row(r, plans, now) for r in _overview(ctx.db)]
     by_status = {s.value: 0 for s in TenantStatus}
     by_plan = {code: 0 for code in plans}
+    by_billing = {s: 0 for s in ("beta", "trialing", "active", "past_due", "read_only")}
     for r in rows:
+        if r["status"] not in ("suspended", "cancelled"):
+            by_billing[r["billing"]["state"]] += 1
         by_status[r["status"]] = by_status.get(r["status"], 0) + 1
         by_plan[r["plan_code"]] += 1
     attention = [r for r in rows if r["flags"]]
     open_feedback = ctx.db.scalar(text("SELECT count(*) FROM platform_feedback(true, 500)"))
     ctx.db.rollback()
-    return {"tenants": len(rows), "by_status": by_status, "by_plan": by_plan, "attention": len(attention),
+    return {"tenants": len(rows), "by_status": by_status, "by_plan": by_plan, "by_billing": by_billing,
+            "attention": len(attention),
             "beta": sum(1 for r in rows if r["beta_until"] and r["beta_until"] >= now.date()),
             "open_feedback": open_feedback,
             "attention_tenants": sorted(attention, key=lambda r: r["name"].lower())[:10]}
@@ -119,6 +143,7 @@ def overview(ctx: PlatformCtx = Depends(platform("tenants.view"))):
 @router.get("/tenants")
 def list_tenants(q: str | None = Query(default=None, max_length=120), status: str | None = None,
                  plan: str | None = None, attention: bool = False, beta: bool = False,
+                 billing_state: str | None = Query(default=None, alias="billing"),
                  ctx: PlatformCtx = Depends(platform("tenants.view"))):
     now = datetime.now(UTC)
     plans = _plans(ctx.db)
@@ -131,6 +156,8 @@ def list_tenants(q: str | None = Query(default=None, max_length=120), status: st
             continue
         row = _tenant_row(r, plans, now)
         if attention and not row["flags"] or beta and not row["beta_until"]:
+            continue
+        if billing_state and row["billing"]["state"] != billing_state:
             continue
         out.append(row)
     return sorted(out, key=lambda r: r["name"].lower())
@@ -171,7 +198,21 @@ def _detail(ctx: PlatformCtx, tenant: Tenant) -> dict:
         "audit": _audit_rows(db, tenant_id=tenant.id, limit=50) if ctx.has("audit.view") else None,
         "feedback": [_feedback_out(f) for f in db.scalars(
             select(TenantFeedback).order_by(TenantFeedback.created_at.desc()).limit(50))],
+        "billing": billing_detail(db, tenant),
+        "invoices": [billing.invoice_out(i) for i in billing.invoices(db, 50)],
     }
+
+
+def billing_detail(db: Session, tenant: Tenant) -> dict:
+    sub = billing.get_sub(db, tenant.id)
+    st = billing.status(tenant, sub)
+    amount, desc = billing.plan_amount(db, tenant)
+    province = billing.province_of(db, sub)
+    return {**st.as_dict(), "stored_state": sub.state if sub else None, "province": province,
+            "monthly_cents": amount, "monthly_description": desc, "taxes": billing.taxes(province, amount),
+            "stripe_customer_id": sub.stripe_customer_id if sub else None,
+            "stripe_subscription_id": sub.stripe_subscription_id if sub else None,
+            "stripe_status": sub.stripe_status if sub else None}
 
 
 def _feedback_out(f) -> dict:  # noqa: ANN001  (a TenantFeedback or a platform_feedback() row)
@@ -451,7 +492,7 @@ class PlanIn(PlanFields):
 def _plan_out(p: Plan, tenants: int) -> dict:
     return {k: getattr(p, k) for k in ("code", "name", "description", "price_cents", "extra_location_price_cents",
                                        "included_locations", "max_locations", "max_devices", "devices_per_location",
-                                       "max_staff", "features", "sort_order", "is_active")} | {"tenants": tenants}
+                                       "max_staff", "features", "sort_order", "is_active", "stripe_price_id")} | {"tenants": tenants}
 
 
 @router.get("/plans")

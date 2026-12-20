@@ -37,8 +37,11 @@ const LIMIT_FIELDS = ['included_locations', 'max_locations', 'max_devices', 'dev
               @for (f of p.features; track f) { <li>{{ label(f) }}</li> }
             </ul>
             <div class="small text-secondary">{{ p.tenants }} restaurant{{ p.tenants === 1 ? '' : 's' }}</div>
+            <div class="small mt-1" data-testid="stripe-sync-state">@if (p.stripe_price_id) { <i class="bi bi-check-circle text-success me-1"></i>In Stripe ({{ p.stripe_price_id }}) }
+              @else { <i class="bi bi-dash-circle text-secondary me-1"></i>Not in Stripe: owners cannot pay for it by card }</div>
           </div>
-          @if (canEdit) { <div class="card-footer bg-white"><button class="btn btn-sm btn-outline-brand" (click)="edit(p)">Edit</button></div> }
+          @if (canEdit) { <div class="card-footer bg-white d-flex gap-2"><button class="btn btn-sm btn-outline-brand" (click)="edit(p)">Edit</button>
+            <button class="btn btn-sm btn-outline-secondary" (click)="sync(p)" [disabled]="busy()" data-action="stripe-sync" title="Create or update the product and monthly prices in Stripe">Sync to Stripe</button></div> }
         </div></div>
       }
     </div>
@@ -100,6 +103,13 @@ export class PlansPage {
   }
   toggle(code: string) {
     this.e$.update((e) => e ? { ...e, features: e.features.includes(code) ? e.features.filter((f) => f !== code) : [...e.features, code] } : e);
+  }
+
+  /** Creates the Stripe product and monthly prices (a changed price makes a new Stripe price; current subscribers keep theirs). */
+  async sync(p: Plan) {
+    this.busy.set(true);
+    try { await this.api.post(`/platform/plans/${p.code}/stripe-sync`); this.toasts.success(`${p.name} synced to Stripe`); await this.load(); }
+    catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
   }
 
   async save() {

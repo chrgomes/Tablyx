@@ -456,6 +456,24 @@ SHA-256 hash of each invite token. Sign-up locks the invite row and marks it use
 the tenant, which gets the invite's plan and `beta_until`. `tenant_feedback` is tenant data with RLS; the portal reads
 it across tenants through the `platform_feedback()` `SECURITY DEFINER` function.
 
+## Billing (Phase 8b)
+
+`tenant_subscriptions` holds one row per tenant (RLS). `billing.status()` is a pure function of that row, the tenant's
+`beta_until` and the time, so every request sees the right state without waiting for a job: a trial past its end, a
+grace period past its end, or a hand-paid period past `paid_through` + 7 days is read-only at once.
+`billing.ensure_can_take_orders()` is called where orders and catering events are created; nothing else is blocked.
+The worker's `billing_due()` (about once a minute) runs `billing.run_all()` over `billing_tenants()`: it sends the
+trial reminders (each once, keyed in `reminders_sent`), stores read-only and past-due changes, audits them in the
+platform log (actor "billing") and emails the owner through the existing outbox.
+
+Stripe Billing (`modules/platform/billing_stripe.py`) is one webhook. The signature is verified on the raw body, then
+the payload itself is applied (no re-read from Stripe), which is what lets recorded test-mode payloads drive the tests.
+`billing_events` stores every event id first (`ON CONFLICT DO NOTHING`), so a repeat returns `duplicate`. The tenant
+comes from the metadata (`tenant_id`, set on Checkout and the subscription) or from the customer id through
+`billing_resolve_tenant()`. Events older than the last one applied (`last_stripe_event_at`) do not change the state.
+Tablyx invoices (`subscription_invoices`) come from Stripe invoices or are made by hand in the portal; GST/HST is
+worked out by province from the table in `billing.py`.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

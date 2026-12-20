@@ -172,10 +172,30 @@ round. Every change takes a `reason` of at least 5 characters and is written to 
 | Beta and feedback (8a.1) | `POST /platform/tenants/{id}/beta` `{beta_until\|null, reason}` | `tenants.plan` |
 | | `GET /platform/feedback?open=&limit=` | `tenants.view` |
 | | `POST /platform/tenants/{id}/feedback/{fid}/handled` | `tenants.notes` |
+| Billing (8b) | `GET /platform/invoices?status=open\|paid\|void\|uncollectible&limit=` · `GET /platform/tenants?billing=trialing\|active\|past_due\|read_only\|beta` · the tenant detail has `billing` and `invoices` | `tenants.view` |
+| | `POST /platform/tenants/{id}/invoices` `{period_start, period_end?, subtotal_cents?, description?, paid?: {method: etransfer\|cheque\|card\|other, reference, paid_on?}}` · `POST /platform/tenants/{id}/invoices/{iid}/paid` `{method, reference, paid_on?}` · `POST /platform/tenants/{id}/invoices/{iid}/void` `{reason}` · `POST /platform/tenants/{id}/trial` `{trial_ends_on, reason}` · `POST /platform/tenants/{id}/billing-province` `{province, reason}` (each returns `{billing, invoices}`) | `billing.manage` |
+| | `POST /platform/plans/{code}/stripe-sync` (Stripe product and monthly prices) | `plans.manage` |
 
 Sign-in errors: `invalid_credentials`, `invalid_code`, `challenge_expired` (5 minutes), `account_locked`,
 `encryption_unavailable` (no `POS_DATA_ENCRYPTION_KEY`). Session errors: `token_expired`, `session_ended`.
 Staff errors: `last_owner`, `self_change`, `email_taken`.
+Billing errors: `invoice_not_open`, `invoice_on_stripe` (paid through Stripe, not by hand), `not_on_trial`,
+`invalid_date`, `plan_not_synced`, `billing_unavailable` (no Stripe key).
+
+## Billing (Phase 8b)
+
+| Endpoint | Notes |
+| --- | --- |
+| `GET /subscription` | Adds `billing`: `state` (`beta`, `trialing`, `active`, `past_due`, `read_only`), `reason`, `days_left`, trial, grace and paid-through dates, `message`, `monthly_cents` with `taxes`, `online_payment`, `test_mode`; and `online_payment` per plan. Any signed-in user |
+| `GET /auth/me` | Adds `billing` (state, reason, days left, dates, `read_only`, `message`) for the banners |
+| `GET /subscription/invoices` | The tenant's Tablyx invoices. `subscription.manage` |
+| `POST /subscription/checkout` `{plan_code?}` | Stripe Checkout for the plan (optionally moving to another plan first) → `{url}`. 409 `already_subscribed` once paying through Stripe. `subscription.manage` |
+| `POST /subscription/portal` | The Stripe customer portal → `{url}`. 409 `no_stripe_customer`. `subscription.manage` |
+| `POST /billing/stripe/webhook` | Stripe only, signed with `POS_STRIPE_BILLING_WEBHOOK_SECRET` (404 when unset, 400 `invalid_signature`). → `{received, result: processed\|duplicate\|ignored\|failed}` |
+
+**Read-only:** creating an order (any channel) or a catering event returns 403 `account_read_only` with
+`details.reason` (`trial_ended`, `payment_failed`, `subscription_ended`, `period_ended`). The public store reports
+`accepting_orders: false`; its checkout returns `store_paused`, and a QR table without an open order `qr_disabled`.
 
 **Beta sign-up (8a.1):** `POST /auth/register` without `invite` while `POS_SIGNUP_MODE=invite` returns 403
 `invite_required`. A used, expired, withdrawn or unknown invite returns 404 `invite_invalid`; an invite for another

@@ -29,6 +29,9 @@ def create_tenant(db: Session, data, plan_code: str | None = None) -> tuple[Tena
                     plan_code=plan_code)
     db.add(tenant)
     db.flush()
+    from app.modules.platform import billing
+
+    billing.start_trial(db, tenant)  # Phase 8b: every new tenant starts a 14-day trial
 
     for code, (name, desc) in DEFAULT_TAX_CATEGORIES.items():
         db.add(TaxCategory(code=code, name=name, description=desc))

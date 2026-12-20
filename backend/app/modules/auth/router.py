@@ -177,5 +177,14 @@ def me(ctx: Ctx = Depends(get_ctx)):
         tenant_id=tenant.id, tenant_name=tenant.name, tenant_status=tenant.status,
         location_id=p.location_id, device_id=p.device_id,
         plan_code=tenant.plan_code, plan_name=ctx.db.get(Plan, tenant.plan_code).name, features=sorted(p.features),
-        beta_until=tenant.beta_until,
+        beta_until=tenant.beta_until, billing=_billing_summary(ctx.db, tenant),
     )
+
+
+def _billing_summary(db, tenant: Tenant) -> dict:  # noqa: ANN001
+    """For the admin banner and the POS (8b): trial days left, past due, or read-only and why."""
+    from app.modules.platform import billing
+
+    st = billing.status_for(db, tenant)
+    return {"state": st.state, "reason": st.reason, "days_left": st.days_left, "trial_ends_at": st.trial_ends_at,
+            "grace_ends_at": st.grace_ends_at, "read_only": st.read_only, "message": st.message}

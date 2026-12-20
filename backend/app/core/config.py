@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     # off, with a clear message, when no key is configured; nothing is simulated.
     stripe_secret_key: str | None = None
     stripe_webhook_secret: str | None = None  # Connect webhook endpoint signing secret (whsec_...)
+    # Stripe Billing (8b): signing secret of the Tablyx subscriptions webhook endpoint (/billing/stripe/webhook)
+    stripe_billing_webhook_secret: str | None = None
     stripe_api_version: str | None = None  # pin in production; None = the SDK's version
     stripe_ca_bundle: str | None = None  # custom CA bundle (e.g. behind a TLS-inspecting proxy)
     public_app_url: str = "http://localhost:4200"  # for Connect onboarding return links

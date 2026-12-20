@@ -37,8 +37,8 @@ Decisions (from the Phase 8 plan):
 | Support administration | Partly (8c) | Staff roles (owner, support, billing) and internal notes per tenant. Consent-based, read-only, time-limited support access comes in 8c |
 | Usage monitoring | Partly (8c) | Locations, devices, staff, orders in 30 days and last order per tenant, with flags (at a limit, over a limit, no orders in 14 days). Trends come in 8c |
 | Platform reporting | Partly (8c) | Home page counts by status and plan, plus the "needs attention" list. Reports come in 8c |
-| Trial accounts | 8b | Tenants still start as `trial`. The 14-day expiry, then read-only, comes with billing |
-| Subscription billing | 8b | Stripe Billing in test mode (to be tested later). Platform staff can mark a tenant paid by hand |
+| Trial accounts | Done in 8b | 14-day trial, reminders, then read-only. See `phase8b-checklist.md` |
+| Subscription billing | Done in 8b | Invoices and payments by hand; Stripe Billing in test mode (live test on hold). See `phase8b-checklist.md` |
 
 ## Platform roles
 
