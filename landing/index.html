@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tablyx · Restaurant POS built for the rush</title>
+  <meta name="description" content="Tablyx is a restaurant point of sale for Canada: tap-to-pay with Stripe Terminal, kitchen screens, online and QR ordering, catering, inventory, staff and live reports, with GST, HST, PST and QST worked out by province.">
+  <meta property="og:title" content="Tablyx · Order. Fire. Paid.">
+  <meta property="og:description" content="The restaurant POS built for the rush. Front of house, kitchen and payments in one system made for Canadian restaurants.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/pos-order.jpg">
+  <meta name="theme-color" content="#EA7F33">
+  <link rel="icon" href="favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="#top" aria-label="Tablyx home"><img src="assets/tablyx-logo.png" alt="Tablyx" width="104" height="26"></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+      <nav id="menu" class="menu" aria-label="Main">
+        <a href="#night">A night on Tablyx</a>
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">Questions</a>
+        <a href="#" data-app="/admin/login">Sign in</a>
+        <a class="btn btn-navy btn-sm" href="#beta">Get early access</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <h1>Order.<br>Fire.<br><span class="stamp">Paid.</span></h1>
+          <p class="lead">The restaurant POS built for the rush. Front of house, kitchen and payments move as one, so nothing gets lost between the pass and the table.</p>
+          <div class="hero-cta">
+            <a class="btn btn-navy" href="#beta">Try it free for 14 days</a>
+            <a class="btn btn-line" href="#night">Walk through a shift</a>
+          </div>
+          <p class="fine">Invite-only beta in Canada. No card needed to start.</p>
+        </div>
+
+        <div class="tickets" role="img" aria-label="Kitchen tickets and a paid bill printed by Tablyx">
+          <div class="ticket t1" aria-hidden="true">
+            <div class="t-head"><span>GRILL</span><span>#1</span></div>
+            <div class="t-rule"></div>
+            <div>DINE-IN · TABLE 3</div>
+            <div class="t-item">1 EMBER BURGER</div>
+            <div>&nbsp; MEDIUM RARE</div><div>&nbsp; SWEET POTATO FRIES</div><div>&nbsp; BACON</div>
+            <div class="t-bold">&nbsp; ** NO PICKLES **</div>
+            <div class="t-rule"></div>
+            <div>SERVER SOPHIE</div>
+          </div>
+          <div class="ticket t2" aria-hidden="true">
+            <div class="t-head"><span>FRYER</span><span>#2</span></div>
+            <div class="t-rule"></div>
+            <div><span class="t-rush">RUSH</span></div>
+            <div>TAKEOUT</div>
+            <div class="t-item">1 FISH &amp; CHIPS</div>
+            <div class="t-rule"></div>
+            <div>SERVER SOPHIE</div>
+          </div>
+          <div class="ticket t3" aria-hidden="true">
+            <div class="t-head t-orange"><span>TABLE 3</span><span>PAID</span></div>
+            <div class="t-rule"></div>
+            <div>VISA · TAP · TIP ON READER</div>
+            <div>SPLIT BY SEAT · 2 CHEQUES</div>
+            <div>GST + PST CALCULATED</div>
+            <div class="t-rule"></div>
+            <div>RECEIPT SENT BY EMAIL</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="night" class="section">
+      <div class="wrap">
+        <p class="kicker">A Friday on Tablyx</p>
+        <h2 class="display">From doors open to cash out.</h2>
+        <ol class="timeline">
+          <li><span class="time">4:30</span><h3>Staff clock in</h3><p>Each person taps their PIN. Roles decide who can comp, void or open the drawer.</p></li>
+          <li><span class="time">6:45</span><h3>The rush hits</h3><p>Tables, QR orders and online pickups route to grill, fryer and bar screens, live.</p></li>
+          <li><span class="time">8:20</span><h3>Split and tap</h3><p>Split by seat or item, tap on a Stripe reader, tip on the reader, receipt by email.</p></li>
+          <li><span class="time">11:10</span><h3>Close out</h3><p>Blind drawer counts, stock deducted, and today's numbers waiting on your phone.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section section-navy">
+      <div class="wrap split">
+        <div>
+          <h2 class="display">The line sees it <span class="accent">the second</span> you send it.</h2>
+          <p class="lead-dark">Kitchen screens with rush flags, station filters, keypad bumping and recall. Prefer paper? Ticket printers work over the network or straight from a tablet.</p>
+        </div>
+        <figure class="shot shot-kds">
+          <img src="assets/kds.jpg" alt="The Tablyx kitchen screen with rush tickets for the fryer and pastry stations" width="1280" height="800" loading="lazy">
+        </figure>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap split split-rev">
+        <figure class="shot">
+          <img src="assets/pos-order.jpg" alt="The Tablyx POS order screen with a table's items and the pay button" width="1400" height="978" loading="lazy">
+        </figure>
+        <div>
+          <p class="kicker">Front of house</p>
+          <h2 class="display">Built for thumbs, not mice.</h2>
+          <p>Floor plan, tables and seats, modifiers, holds, transfers, splits, discounts and voids with manager approval. Runs in the browser on iPad, Android tablets and desktops you already own.</p>
+          <p>Card payments run through Stripe Terminal readers: contactless credit and debit, Apple Pay and Google Pay. Card details never touch Tablyx.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section section-tight">
+      <div class="wrap">
+        <h2 class="display">Everything else, already in.</h2>
+        <div class="cards">
+          <article class="card"><h3>Online and QR ordering</h3><p>Your own pickup and delivery page, table QR codes, promo codes, and Uber Direct or DoorDash Drive couriers.</p></article>
+          <article class="card"><h3>Catering</h3><p>Packages, quotes guests accept online, deposits and a prep schedule for the big orders.</p></article>
+          <article class="card"><h3>Inventory and food cost</h3><p>Recipes, stock counts and purchase orders. See what each plate really costs.</p></article>
+          <article class="card"><h3>Staff and cash</h3><p>Time clock, schedules, tips and cash drawers with over and short.</p></article>
+          <article class="card"><h3>Customers and loyalty</h3><p>Profiles, visit history and points that redeem at the till.</p></article>
+          <article class="card card-orange"><h3>Canadian by default</h3><p>GST, HST, PST and QST by province. 5-cent cash rounding. CAD.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-navy">
+      <div class="wrap split">
+        <div>
+          <p class="kicker kicker-light">Back office</p>
+          <h2 class="display">Know how tonight went before you lock up.</h2>
+          <p class="lead-dark">Sales, labour, top items and kitchen times, live. Forecasts and plain-language insights tell you what to prep and who to schedule, and a daily summary lands in your inbox.</p>
+        </div>
+        <figure class="shot">
+          <img src="assets/dashboard-today.jpg" alt="The owner's Today dashboard with sales by hour and top items" width="1600" height="1000" loading="lazy">
+        </figure>
+      </div>
+    </section>
+
+    <section id="pricing" class="section section-white">
+      <div class="wrap">
+        <h2 class="display">Pricing</h2>
+        <p class="sub">Monthly in CAD, before GST/HST. Stripe card processing fees apply.</p>
+        <div class="price-table">
+          <div class="price-row">
+            <h3>Starter</h3>
+            <p>1 location · 6 devices · 25 staff. The full POS and kitchen.</p>
+            <p class="amount">$79<span>/mo</span></p>
+          </div>
+          <div class="price-row price-hot">
+            <h3>Growth <span class="tag">Most popular</span></h3>
+            <p>3 locations · 25 devices · 100 staff. Adds online ordering, catering and advanced analytics.</p>
+            <p class="amount">$169<span>/mo</span></p>
+          </div>
+          <div class="price-row">
+            <h3>Group</h3>
+            <p>3 locations, then $99 each · 15 devices per location · unlimited staff. Location comparison and custom roles.</p>
+            <p class="amount">$299<span>/mo</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="section">
+      <div class="wrap narrow">
+        <h2 class="display">Questions</h2>
+        <details>
+          <summary>What hardware do I need?</summary>
+          <p>A tablet or computer with a current browser for each till (iPad, Android tablet, Windows or Mac), a Stripe Terminal card reader, and optionally receipt and kitchen printers and screens for the kitchen and pickup board.</p>
+        </details>
+        <details>
+          <summary>Is my customers' card data safe?</summary>
+          <p>Card details go straight from the reader or Stripe's checkout page to Stripe. Tablyx never sees or stores card numbers, CVV or PINs.</p>
+        </details>
+        <details>
+          <summary>Can my staff only see what they need?</summary>
+          <p>Yes. Owner, Manager, Server, Cashier and Kitchen roles come ready, staff sign in to the till with a PIN, and managers approve voids, discounts and refunds. Every change is kept in an audit log.</p>
+        </details>
+        <details>
+          <summary>How does the beta work?</summary>
+          <p>Sign-up is by invitation while we are in beta. Request access and we will send you an invite link. Beta testers help shape the product and get a free period on their plan.</p>
+        </details>
+        <details>
+          <summary>Can Tablyx support see my data?</summary>
+          <p>Only if you allow it. From Support access in your back office you can let support look, read-only, for 1, 24 or 72 hours, and you see every page they viewed. You can end it at any time.</p>
+        </details>
+        <details>
+          <summary>What happens after the free trial?</summary>
+          <p>Choose a plan and pay by card, or by e-transfer. If the trial ends without a plan, your account becomes read-only: your data and reports stay, and new orders wait until you choose a plan.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="beta" class="cta">
+      <div class="wrap">
+        <h2>Your next rush,<br><span class="stamp">handled.</span></h2>
+        <p>Invite-only beta for Canadian restaurants and cafés. Tell us about your place and how many locations you run, and we'll send you an invite. 14 days free, no card to start.</p>
+        <a class="btn btn-navy btn-lg" href="#" data-mail="Tablyx beta access">Request beta access</a>
+        <p class="fine">Or write to <a href="#" data-mail="" data-mail-text>us by email</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <img src="assets/tablyx-logo.png" alt="Tablyx" width="96" height="24">
+      <nav aria-label="Footer">
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">Questions</a>
+        <a href="#" data-app="/admin/login">Sign in</a>
+      </nav>
+      <p>&copy; <span id="year">2026</span> Tablyx. Built for Canadian restaurants.</p>
+    </div>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
