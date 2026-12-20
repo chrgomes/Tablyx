@@ -8,6 +8,7 @@ import { LimitBars } from '../../shared/limit-bars';
 import { Modal } from '../../shared/modal';
 import { MoneyPipe } from '../../shared/money';
 import { Toasts } from '../../shared/toast';
+import { BillingOut, TenantBillingCard } from './tenant-billing';
 import { FeedbackRow, Override, Plan, STATUS_BADGE, TenantDetail } from '../platform-models';
 
 interface Ask { title: string; text: string; confirm: string; danger?: boolean; run: (reason: string) => Promise<TenantDetail>; done: string; }
@@ -16,7 +17,7 @@ interface Ask { title: string; text: string; confirm: string; danger?: boolean; 
  *  Every change asks for a reason, which goes into the audit log. Opening this page is itself recorded. */
 @Component({
   selector: 'app-platform-tenant',
-  imports: [FormsModule, RouterLink, DatePipe, MoneyPipe, LimitBars, Modal],
+  imports: [FormsModule, RouterLink, DatePipe, MoneyPipe, LimitBars, Modal, TenantBillingCard],
   template: `
     <a class="small text-brand" routerLink="/platform/tenants"><i class="bi bi-arrow-left"></i> Restaurants</a>
     @if (t(); as t) {
@@ -100,6 +101,7 @@ interface Ask { title: string; text: string; confirm: string; danger?: boolean; 
         </div>
 
         <div class="col-xl-5">
+          <app-tenant-billing [tenantId]="t.id" [billing]="t.billing" [invoices]="t.invoices" (changed)="billingChanged($event)" />
           <div class="card mb-3" data-testid="beta"><div class="card-header bg-white fw-semibold">Beta tester</div>
             <div class="card-body small">
               @if (t.beta_until) { <p class="mb-2">Free on {{ t.plan.name }} until <strong data-testid="beta-until">{{ t.beta_until | date: 'mediumDate' }}</strong>.
@@ -246,6 +248,8 @@ export class TenantPage implements OnInit {
       text: 'The restaurant stops being a beta tester now and follows its plan and normal billing.',
       run: (reason) => this.api.post<TenantDetail>(`/platform/tenants/${this.id()}/beta`, { beta_until: null, reason }), done: 'Beta ended' });
   }
+
+  billingChanged(out: BillingOut) { this.t.update((t) => t ? { ...t, billing: out.billing, invoices: out.invoices } : t); }
 
   async handled(f: FeedbackRow) {
     try {

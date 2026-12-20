@@ -13,6 +13,14 @@ export interface Me {
   plan_code: string; plan_name: string; features: string[];
   /** Phase 8a.1: a beta tester, free until this date (shows the Send feedback button). */
   beta_until?: string | null;
+  /** Phase 8b: trial days left, past due or read-only (new orders refused); null before billing applies. */
+  billing?: BillingSummary | null;
+}
+
+export type BillingState = 'beta' | 'trialing' | 'active' | 'past_due' | 'read_only';
+export interface BillingSummary {
+  state: BillingState; reason: string | null; days_left: number | null; trial_ends_at: string | null;
+  grace_ends_at: string | null; read_only: boolean; message: string | null;
 }
 
 export interface ApiErrorBody { error: { code: string; message: string; details: unknown } }

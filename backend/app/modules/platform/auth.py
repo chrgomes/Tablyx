@@ -45,6 +45,7 @@ PERMS: dict[str, tuple[str, ...]] = {
     "staff.manage": ("owner",),
     "audit.view": ("owner",),
     "invites.manage": ("owner", "support"),  # beta tester invites (8a.1)
+    "billing.manage": ("owner", "billing"),  # invoices, mark paid, trials, Stripe plan sync (8b)
 }
 CHALLENGE_MINUTES = 5
 RECOVERY_CODES = 10

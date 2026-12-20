@@ -17,6 +17,7 @@ from app.models.enums import ENABLED_CHANNELS, OrderChannel, OrderItemStatus, Or
 from app.modules.menu.catalog import offered_product_ids, price_for_location
 from app.modules.orders import pricing
 from app.modules.orders.schemas import Approval, ItemIn, OrderCreate
+from app.modules.platform import billing
 
 EDITABLE = (OrderStatus.OPEN, OrderStatus.HELD)
 
@@ -181,6 +182,7 @@ def create(ctx: Ctx, body: OrderCreate) -> tuple[Order, bool]:
             return existing, False
     if body.channel not in ENABLED_CHANNELS:
         raise AppError(f"The {body.channel.value} channel is not available yet", code="channel_unavailable")
+    billing.ensure_can_take_orders(ctx.db, p.tenant_id)  # read-only accounts take no new orders (8b)
     if body.table_id:
         if body.channel != OrderChannel.DINE_IN:
             raise AppError("Only dine-in orders have a table", code="invalid_table")

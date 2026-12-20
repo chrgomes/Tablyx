@@ -276,6 +276,9 @@ def create(ctx: Ctx, location_id: uuid.UUID, d: EventDetailsIn, *, source: str, 
            internal_notes: str | None = None, client_order_id: str | None = None,
            customer_id: uuid.UUID | None = None) -> tuple[CateringEvent, Order]:
     db = ctx.db
+    from app.modules.platform import billing
+
+    billing.ensure_can_take_orders(db, ctx.principal.tenant_id)  # read-only accounts take no new orders (8b)
     s = settings_for(db, location_id)
     p = ctx.principal
     order = Order(location_id=location_id, order_number=orders.next_order_number(ctx, location_id),

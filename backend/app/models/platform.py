@@ -42,6 +42,10 @@ class Plan(Timestamps, Base):
     features: Mapped[list[str]] = mapped_column(JSONB, default=list)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)  # retired plans keep their tenants
+    # Stripe Billing (8b): the plan's product and monthly prices, made by "Sync to Stripe"
+    stripe_product_id: Mapped[str | None] = mapped_column(String(64))
+    stripe_price_id: Mapped[str | None] = mapped_column(String(64))
+    stripe_extra_location_price_id: Mapped[str | None] = mapped_column(String(64))
 
 
 class PlatformUser(UUIDPk, Timestamps, Base):

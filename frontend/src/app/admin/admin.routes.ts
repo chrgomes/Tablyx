@@ -32,6 +32,7 @@ export const ADMIN_ROUTES: Routes = [{
     { path: 'customers', loadComponent: () => import('./pages/customers').then((m) => m.CustomersPage) },
     { path: 'staff', loadComponent: () => import('./pages/staff').then((m) => m.StaffPage) },
     { path: 'plan', loadComponent: () => import('./pages/plan').then((m) => m.PlanPage) },
+    { path: 'billing', loadComponent: () => import('./pages/billing').then((m) => m.BillingPage) },
     { path: 'audit', loadComponent: () => import('./pages/audit').then((m) => m.AuditPage) },
   ],
 }];

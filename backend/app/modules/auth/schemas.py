@@ -71,3 +71,4 @@ class MeOut(Schema):
     plan_name: str
     features: list[str]
     beta_until: date | None = None  # a beta tester, free until this date (8a.1)
+    billing: dict | None = None  # 8b: state, reason, days_left, trial_ends_at, grace_ends_at, read_only, message

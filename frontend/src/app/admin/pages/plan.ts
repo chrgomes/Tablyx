@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
 import { LimitBars, LimitUse } from '../../shared/limit-bars';
 import { MoneyPipe } from '../../shared/money';
@@ -20,7 +20,7 @@ interface Subscription {
  *  arrives (8b), plan changes are made by Tablyx. */
 @Component({
   selector: 'app-plan',
-  imports: [LimitBars, MoneyPipe, DatePipe],
+  imports: [LimitBars, MoneyPipe, DatePipe, RouterLink],
   template: `
     <h1 class="h4 mb-3">Plan & limits</h1>
     @if (s(); as s) {
@@ -69,7 +69,7 @@ interface Subscription {
             </div></div></div>
         }
       </div>
-      <p class="small text-secondary mt-3">Prices in CAD per month, before tax. To change your plan, contact Tablyx support. Moving to a smaller plan never deletes
+      <p class="small text-secondary mt-3">Prices in CAD per month, before tax. To pay or change your plan, see <a routerLink="/admin/billing">Billing</a> (owners) or contact Tablyx support. Moving to a smaller plan never deletes
         anything: if you are over a limit, everything you have keeps working, but you cannot add more.</p>
     } @else { <div class="text-center p-5"><span class="spinner-border"></span></div> }`,
 })

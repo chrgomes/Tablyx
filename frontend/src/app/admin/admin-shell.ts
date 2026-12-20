@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AdminSession } from '../core/admin-session';
+import { BillingBanner } from '../shared/billing-banner';
 import { FeedbackButton } from '../shared/feedback-button';
 import { Toasts } from '../shared/toast';
 import { AdminContext } from './admin-context';
@@ -9,7 +10,7 @@ interface NavItem { path: string; icon: string; label: string; perm?: string; fe
 
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FeedbackButton],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FeedbackButton, BillingBanner],
   template: `
     <nav class="navbar navbar-dark bg-dark sticky-top px-3">
       <button class="btn btn-dark d-lg-none me-2" (click)="open.set(!open())" aria-label="Menu"><i class="bi bi-list fs-4"></i></button>
@@ -25,6 +26,7 @@ interface NavItem { path: string; icon: string; label: string; perm?: string; fe
       <div class="text-light small me-2 d-none d-md-block">{{ session.me()?.first_name }} · {{ session.me()?.role_name }}</div>
       <button class="btn btn-sm btn-outline-light" (click)="logout()" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></button>
     </nav>
+    <app-billing-banner [me]="session.me()" [link]="session.has('subscription.manage')" />
     <div class="d-flex">
       <aside class="sidebar bg-body-tertiary border-end" [class.open]="open()">
         <ul class="nav nav-pills flex-column p-2 gap-1">
@@ -82,6 +84,7 @@ export class AdminShell implements OnInit {
     { path: '/admin/locations', icon: 'bi-geo-alt', label: 'Locations & taxes' },
     { path: '/admin/business', icon: 'bi-building', label: 'Business' },
     { path: '/admin/plan', icon: 'bi-stars', label: 'Plan & limits' },
+    { path: '/admin/billing', icon: 'bi-receipt-cutoff', label: 'Billing', perm: 'subscription.manage' },
     { path: '/admin/audit', icon: 'bi-clock-history', label: 'Audit log', perm: 'audit.view' },
   ];
   exactOpts = { paths: 'exact', queryParams: 'subset', fragment: 'ignored', matrixParams: 'ignored' } as const;

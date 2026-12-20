@@ -4,6 +4,7 @@ from app.models.analytics import (
 )
 from app.models.audit import AuditLog
 from app.models.base import Base
+from app.models.billing import BillingEvent, SubscriptionInvoice, TenantSubscription
 from app.models.crm import CustomerAddress, CustomerNote, LoyaltyAccount, LoyaltyEvent, LoyaltyProgram
 from app.models.inventory import (
     InventoryItem, InventoryStock, PurchaseOrder, PurchaseOrderLine, RecipeLine, StockMovement, Supplier,
@@ -42,6 +43,7 @@ from app.models.workforce import (
 from app.models.tenancy import Location, LocationCounter, Restaurant, TaxCategory, TaxRate, TaxRateCategory, Tenant
 
 __all__ = [
+    "BillingEvent", "SubscriptionInvoice", "TenantSubscription",
     "BetaInvite", "Plan", "PlatformAuditLog", "PlatformUser", "TenantFeedback", "TenantNote", "TenantOverride",
     "AlertEvent", "AlertRule", "DashboardPreference", "DayClose", "Forecast", "Insight", "KpiMeasurement", "KpiSetting",
     "KpiTarget", "MarketingSpend", "ReportSchedule", "SavedComparisonPeriod", "SavedReport",

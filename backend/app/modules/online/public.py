@@ -82,6 +82,7 @@ from app.modules.orders import service as orders
 from app.modules.orders.schemas import ItemIn, ItemModifierIn
 from app.modules.payments import service as payments
 from app.modules.payments.gateway import get_provider
+from app.modules.platform import billing
 from app.modules.platform.entitlements import features_of
 
 router = APIRouter(prefix="/public", tags=["customer portal"])
@@ -98,6 +99,7 @@ class Store:
     sf: Storefront
     location: Location
     restaurant: Restaurant
+    read_only: bool = False  # the account is read-only (8b): no new orders
 
     @property
     def tz(self) -> ZoneInfo:
@@ -121,7 +123,7 @@ def _store(db: Session, slug: str, *, ordering: bool = True, feature: str = "onl
     loc = db.get(Location, row.location_id)
     if sf is None or loc is None or not loc.is_active or (ordering and not sf.enabled):
         raise NotFound("This restaurant is not taking online orders", code="store_not_found")
-    return Store(db, sf, loc, db.get(Restaurant, loc.restaurant_id))
+    return Store(db, sf, loc, db.get(Restaurant, loc.restaurant_id), read_only=billing.is_read_only(db, tenant.id))
 
 
 def store_dep(slug: str, db: Session = Depends(get_db)) -> Store:
@@ -165,7 +167,8 @@ def store_out(store: Store) -> PublicStoreOut:
         slug=sf.slug, name=store.name, restaurant_name=store.restaurant.name, description=sf.description,
         brand_color=sf.brand_color, logo_url=sf.logo_url, hero_image_url=sf.hero_image_url, address=address,
         phone=loc.phone, timezone=loc.timezone, hours=sf.hours, is_open=hrs.is_open(sf.hours, store.tz, utcnow()),
-        accepting_orders=accepting(sf), paused_until=sf.paused_until, pickup_enabled=sf.pickup_enabled,
+        accepting_orders=accepting(sf) and not store.read_only, paused_until=sf.paused_until,
+        pickup_enabled=sf.pickup_enabled,
         delivery_enabled=sf.delivery_enabled, delivery_fee_cents=sf.delivery_fee_cents,
         delivery_min_subtotal_cents=sf.delivery_min_subtotal_cents,
         delivery_postal_prefixes=sf.delivery_postal_prefixes, prep_minutes=sf.prep_minutes,
@@ -201,7 +204,7 @@ def get_slots(fulfillment: str = "pickup", store: Store = Depends(store_dep)):
         raise AppError("Unknown fulfillment", code="validation_error")
     s = _slots(store, fulfillment)
     full = _full_slots(store) if store.sf.max_orders_per_slot else set()
-    return SlotsOut(asap=s.asap if accepting(store.sf) else None,
+    return SlotsOut(asap=s.asap if accepting(store.sf) and not store.read_only else None,
                     days=[TimeSlotDay(date=d.isoformat(), times=[t for t in ts if t not in full]) for d, ts in s.days])
 
 
@@ -354,7 +357,7 @@ def checkout(body: CheckoutIn, request: Request, response: Response, store: Stor
         response.status_code = 200
         return _checkout_out(db, existing, body.tip_cents)
 
-    if not accepting(sf):
+    if not accepting(sf) or store.read_only:
         raise Conflict("This restaurant is not taking online orders right now", code="store_paused")
     slots = _slots(store, body.fulfillment)
     when = body.scheduled_for
@@ -752,6 +755,8 @@ def table_items(body: TableItemsIn, request: Request, ref: TableRef = Depends(ta
         return _table_out(order)
     ctx = _ctx(ref.store, request)
     if order is None:
+        if ref.store.read_only:
+            raise Conflict("Ordering from the table is not available right now; ask your server", code="qr_disabled")
         order = Order(location_id=table.location_id, order_number=orders.next_order_number(ctx, table.location_id),
                       channel=OrderChannel.QR, fulfillment_type=FulfillmentType.TABLE, table_id=table.id,
                       status=OrderStatus.OPEN, customer_name=body.name)
