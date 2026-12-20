@@ -16,8 +16,10 @@ and remakes, a server's own shift summary) and Phase 7c (KPI targets, alerts tha
 by email, saved views, scheduled report emails and the daily summary, the locations comparison, marketing spend and
 customer acquisition cost) and Phase 7d (sales, staffing and inventory demand forecasts back-tested against a simple
 baseline, business insights and day-close anomalies that explain their data and change nothing, and customer
-analytics).
-See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase7d-checklist.md`).
+analytics) and Phase 8a (the Tablyx platform portal at `/platform` with two-step sign-in, plans, feature
+entitlements, location, device and staff limits, extra allowances, suspension and an append-only platform audit log)
+and Phase 8a.1 (invite-only beta sign-up, beta testers free until a date, and a feedback button in the app).
+See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase8a1-checklist.md`).
 
 | Doc | Contents |
 | --- | --- |
@@ -34,6 +36,8 @@ See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase7d-checklis
 | [docs/phase7b-checklist.md](docs/phase7b-checklist.md) | Phase 7b operations analytics: order accuracy, remakes, kitchen, menu engineering, inventory, front of house, labour, my shift |
 | [docs/phase7c-checklist.md](docs/phase7c-checklist.md) | Phase 7c targets, alerts, saved views, scheduled reports, daily summary, locations comparison, marketing spend |
 | [docs/phase7d-checklist.md](docs/phase7d-checklist.md) | Phase 7d forecasts, insights, customer analytics, and the 15 acceptance criteria of the KPI dashboard addendum |
+| [docs/phase8a-checklist.md](docs/phase8a-checklist.md) | Phase 8a platform portal: staff accounts and two-step sign-in, plans, entitlements, limits, suspension, audit |
+| [docs/phase8a1-checklist.md](docs/phase8a1-checklist.md) | Phase 8a.1 beta tester invites, invite-only sign-up, feedback from the apps |
 
 ## Repository layout
 
@@ -88,7 +92,12 @@ npm start            # http://localhost:4200, with /api proxied to :8000 (proxy.
 4. Seat a table, add items, send to the kitchen, and apply a discount (a manager PIN approves it).
 5. In another browser (or a private window), sign in to `/admin`, register it as a **Kitchen display**,
    and open `/kds`. Register a third as a **Pickup board** and open `/board`.
+6. Open `/platform` for the Tablyx staff portal (`platform@example.com` / `demo-platform-pass`). The first sign-in
+   sets up an authenticator app; the backend needs `POS_DATA_ENCRYPTION_KEY` in `.env` for that.
+7. Sign-up is by invitation while in beta (`POS_SIGNUP_MODE=invite`). Make an invite link in the portal under
+   **Beta invites**, or set `POS_SIGNUP_MODE=open` in `.env` to let anyone sign up.
 
 End-to-end smoke test, with the stack running and demo data seeded:
 `node e2e/smoke.mjs http://localhost:4200 owner@example.com demo-password-123` (needs Playwright). Each phase has
-its own walkthrough in `frontend/e2e/` (`online`, `takeout`, `catering`, `phase6`, `analytics`), run the same way.
+its own walkthrough in `frontend/e2e/` (`online`, `takeout`, `catering`, `phase6`, `analytics`, `platform8a`, `beta8a1`), run the same way.
+`beta8a1` needs a platform user that has not set up two-step sign-in, in `PLATFORM_EMAIL` and `PLATFORM_PASSWORD`.

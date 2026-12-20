@@ -11,11 +11,19 @@ from app.core.deps import Ctx, get_ctx, require
 from app.core.errors import AppError, Conflict
 from app.core.permissions import P
 from app.core.schemas import Name, Schema, Stamped
-from app.models import Location, Product, Restaurant, TaxCategory, TaxRate, TaxRateCategory
+from app.models import (
+    Location,
+    Product,
+    Restaurant,
+    TaxCategory,
+    TaxRate,
+    TaxRateCategory,
+)
 from app.modules.analytics.business_day import validate_business_hours
 from app.modules.common import apply_patch, get_or_404, sync_links
 from app.modules.locations.service import seed_location_taxes
 from app.modules.locations.tax_defaults import PROVINCES
+from app.modules.platform.entitlements import check_limit
 
 router = APIRouter(tags=["locations"])
 
@@ -136,6 +144,7 @@ def create_location(body: LocationIn, ctx: Ctx = Depends(require(P.LOCATIONS_MAN
     if not ctx.principal.all_locations:
         raise AppError("Only users with access to all locations can create locations", code="location_denied")
     get_or_404(ctx.db, Restaurant, body.restaurant_id, "Restaurant")
+    check_limit(ctx.db, ctx.tenant_id, "locations")
     loc = Location(**body.model_dump(exclude={"seed_default_taxes", "business_hours"}))
     if body.business_hours:
         loc.business_hours = body.business_hours
@@ -159,6 +168,8 @@ def get_location(location_id: uuid.UUID, ctx: Ctx = Depends(get_ctx)):
 def patch_location(location_id: uuid.UUID, body: LocationPatch, ctx: Ctx = Depends(require(P.LOCATIONS_MANAGE))):
     ctx.principal.require_location(location_id)
     loc = get_or_404(ctx.db, Location, location_id, "Location")
+    if body.is_active and not loc.is_active:  # reopening a location counts against the plan like a new one
+        check_limit(ctx.db, ctx.tenant_id, "locations")
     changes = apply_patch(loc, body.model_dump(exclude_unset=True, exclude={"business_hours"}))
     if body.business_hours is not None and body.business_hours != loc.business_hours:
         changes["business_hours"] = [loc.business_hours, body.business_hours]

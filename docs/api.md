@@ -143,8 +143,43 @@ Auth column: **anon** = public; **cookie** = device or refresh cookie; **any** =
 | | `hourly_rate_cents` on `POST/PATCH /employees` (returned only with `analytics.labour`) | `employees.manage` + `analytics.labour` |
 | | `hired_on`, `ended_on` (dates) on `POST/PATCH /employees`; deactivating sets `ended_on` to today unless given, reactivating clears it | `employees.manage` |
 | | `GET /inventory/food-cost/summary` takes `start_day`/`end_day` (business days, inclusive) or `start`/`end` (times) | `inventory.manage` |
+| Plan (8a) | `GET /subscription` (plan, features, limits with usage, status, the active plans, `beta_until`) | any signed-in user |
+| Feedback (8a.1) | `POST /feedback` `{message (3–4000), page}` → `{id, created_at}`. Admin and POS; not kitchen screens or boards (`feedback_needs_person`). 10 per person per 10 minutes | any signed-in person |
+| Sign-up (8a.1) | `GET /auth/signup` → `{mode: invite\|open}` · `GET /auth/invites/{token}` → `{email, plan_code, plan_name, free_until, expires_at}` · `invite` on `POST /auth/register` | anon |
 | Audit | `GET /audit-logs` | `audit.view` |
 | Health | `GET /health` | anon |
+
+**Plans (8a):** adding a location, device or employee (or reactivating one) over the plan's limit returns 403
+`plan_limit` with `details: {kind, used, allowed, plan}`. Using a feature outside the plan returns 403
+`feature_not_in_plan` with `details: {feature}`. The public store and catering pages of such a tenant return 404.
+
+## Platform API (8a)
+
+Tablyx staff only. These routes take platform tokens (`typ: platform`), never restaurant tokens, and the other way
+round. Every change takes a `reason` of at least 5 characters and is written to the platform audit log.
+
+| Area | Endpoints | Platform permission |
+| --- | --- | --- |
+| Sign-in | `POST /platform/auth/login` `{email, password}` → `{status: setup_required\|code_required, challenge_token, otpauth_uri, qr_image, secret}` · `POST /platform/auth/setup` `{challenge_token, code}` → token and 10 recovery codes (once) · `POST /platform/auth/verify` · `POST /platform/auth/recover` (recovery code, used up) · `POST /platform/auth/refresh` · `POST /platform/auth/logout` (all sessions) · `GET /platform/auth/me` · `POST /platform/auth/password` | — |
+| Tenants | `GET /platform/overview` · `GET /platform/tenants?q=&status=&plan=&attention=&beta=` · `GET /platform/tenants/{id}` (audited as a view) | `tenants.view` |
+| | `POST /platform/tenants/{id}/notes` `{body}` | `tenants.notes` |
+| | `POST /platform/tenants/{id}/plan` `{plan_code, reason}` (returns `over_limits`) · `POST /platform/tenants/{id}/overrides` `{kind: locations\|devices\|staff\|feature, amount\|feature, ends_on, reason}` · `POST /platform/tenants/{id}/overrides/{oid}/end` `{reason}` | `tenants.plan` |
+| | `POST /platform/tenants/{id}/suspend` · `POST /platform/tenants/{id}/reactivate` `{reason}` · `POST /platform/tenants` (onboard; returns the owner's temporary password once) | `tenants.status` |
+| Plans | `GET /platform/plans` (with tenant counts and the feature list) · `POST /platform/plans` · `PUT /platform/plans/{code}` | view: `tenants.view` · changes: `plans.manage` |
+| Staff | `GET/POST /platform/staff` · `PATCH /platform/staff/{id}` `{name, role, is_active}` · `POST /platform/staff/{id}/reset-two-step` `{reason}` | `staff.manage` |
+| Audit | `GET /platform/audit?tenant_id=&action=&before=&limit=` | `audit.view` |
+| Beta invites (8a.1) | `GET /platform/invites?status=pending\|used\|expired\|revoked` · `POST /platform/invites` `{email, plan_code, free_until, valid_days, note}` (returns `token` once) · `POST /platform/invites/{id}/revoke` `{reason}` | `invites.manage` |
+| Beta and feedback (8a.1) | `POST /platform/tenants/{id}/beta` `{beta_until\|null, reason}` | `tenants.plan` |
+| | `GET /platform/feedback?open=&limit=` | `tenants.view` |
+| | `POST /platform/tenants/{id}/feedback/{fid}/handled` | `tenants.notes` |
+
+Sign-in errors: `invalid_credentials`, `invalid_code`, `challenge_expired` (5 minutes), `account_locked`,
+`encryption_unavailable` (no `POS_DATA_ENCRYPTION_KEY`). Session errors: `token_expired`, `session_ended`.
+Staff errors: `last_owner`, `self_change`, `email_taken`.
+
+**Beta sign-up (8a.1):** `POST /auth/register` without `invite` while `POS_SIGNUP_MODE=invite` returns 403
+`invite_required`. A used, expired, withdrawn or unknown invite returns 404 `invite_invalid`; an invite for another
+email returns 403 `invite_email_mismatch`. Withdrawing an invite that is not pending returns 400 `invite_not_pending`.
 
 **Approval:** endpoints marked "or approval" accept `"approval": {"pin": "…"}`. Without the permission or
 a valid approval, they return 403 with code `approval_required` or `approval_invalid`.

@@ -71,5 +71,6 @@ export class Api {
   private http = inject(HttpClient);
   readonly admin = new ScopedApi(this.http, 'admin');
   readonly pos = new ScopedApi(this.http, 'pos');
+  readonly platform = new ScopedApi(this.http, 'platform');
   readonly anon = new ScopedApi(this.http, null);
 }

@@ -285,14 +285,16 @@ export class AnalyticsSettingsPage {
   canManage = this.session.has('analytics.manage');
   canExport = this.session.has('analytics.export');
   canFinancial = this.session.has('analytics.financial');
+  advanced = this.session.hasFeature('advanced_analytics');
   weekdays = WEEKDAYS;
   hours = Array.from({ length: 24 }, (_, i) => i);
   tabs: { key: Tab; label: string }[] = [
-    { key: 'targets', label: 'Targets' }, { key: 'alerts', label: 'Alert rules' }, { key: 'schedules', label: 'Scheduled reports' },
+    { key: 'targets', label: 'Targets' },
+    ...(this.advanced ? [{ key: 'alerts' as Tab, label: 'Alert rules' }, { key: 'schedules' as Tab, label: 'Scheduled reports' }] : []),
     { key: 'mine', label: 'My dashboard' }, { key: 'kpis', label: 'KPI names & order' },
     ...(this.canFinancial ? [{ key: 'marketing' as Tab, label: 'Marketing spend' }] : []), { key: 'periods', label: 'Comparison periods' },
   ];
-  tab = signal<Tab>((this.route.snapshot.queryParamMap.get('tab') as Tab) || 'targets');
+  tab = signal<Tab>(this.tabs.find((t) => t.key === this.route.snapshot.queryParamMap.get('tab'))?.key ?? 'targets');
 
   kpis = signal<KpiDefinition[]>([]);
   trackedKpis = computed(() => this.kpis().filter((k) => k.tracked));
@@ -330,7 +332,7 @@ export class AnalyticsSettingsPage {
       safe(this.api.get<{ cards: string[] | null }>('/analytics/preferences'), (p) => this.myCards.set(p.cards ?? [])),
       safe(this.api.get<Person[]>('/analytics/recipients'), (p) => this.people.set(p)),
       safe(this.api.get<ComparisonPeriod[]>('/analytics/comparison-periods'), (p) => this.periods.set(p)),
-      this.loadTargets(), this.loadRules(), this.loadSaved(),
+      this.loadTargets(), this.advanced ? this.loadRules() : Promise.resolve(), this.loadSaved(),
       this.canFinancial ? safe(this.api.get<MarketingSpend[]>('/analytics/marketing-spend'), (m) => this.spend.set(m)) : Promise.resolve(),
     ]);
   }

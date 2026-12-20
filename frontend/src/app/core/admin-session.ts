@@ -17,6 +17,7 @@ export class AdminSession {
   private refreshing: Promise<string | null> | null = null;
 
   has(perm: string): boolean { return this.me()?.permissions.includes(perm) ?? false; }
+  hasFeature(feature: string): boolean { return this.me()?.features?.includes(feature) ?? false; }
   allLocations(): boolean { return this.me()?.all_locations ?? false; }
 
   async login(email: string, password: string): Promise<void> {

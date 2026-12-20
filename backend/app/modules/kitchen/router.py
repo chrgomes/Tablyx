@@ -53,6 +53,12 @@ def _device_ctx(request: Request, db: Session, cookie: str | None, roles: tuple[
     device = device_from_cookie(db, cookie)
     if device.role not in roles:
         raise Forbidden("This screen is not registered for that use", code="wrong_device_role")
+    from app.models import Tenant
+    from app.models.enums import TenantStatus
+
+    tenant = db.get(Tenant, device.tenant_id)
+    if tenant is None or tenant.status in (TenantStatus.SUSPENDED, TenantStatus.CANCELLED):
+        raise Forbidden("This account is suspended", code="tenant_suspended")
     ts = now()
     if device.last_seen_at is None or ts - device.last_seen_at > timedelta(minutes=1):
         device.last_seen_at = ts

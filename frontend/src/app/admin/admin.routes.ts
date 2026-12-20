@@ -1,12 +1,13 @@
 import { Routes } from '@angular/router';
+import { featureGuard } from '../core/guards';
 import { AdminShell } from './admin-shell';
 
 export const ADMIN_ROUTES: Routes = [{
   path: '', component: AdminShell, children: [
     { path: '', loadComponent: () => import('./pages/dashboard').then((m) => m.DashboardPage) },
     { path: 'reports', loadComponent: () => import('./pages/reports').then((m) => m.ReportsPage) },
-    { path: 'alerts', loadComponent: () => import('./pages/alerts').then((m) => m.AlertsPage) },
-    { path: 'insights', loadComponent: () => import('./pages/insights').then((m) => m.InsightsPage) },
+    { path: 'alerts', canActivate: [featureGuard('advanced_analytics')], loadComponent: () => import('./pages/alerts').then((m) => m.AlertsPage) },
+    { path: 'insights', canActivate: [featureGuard('advanced_analytics')], loadComponent: () => import('./pages/insights').then((m) => m.InsightsPage) },
     { path: 'analytics-settings', loadComponent: () => import('./pages/analytics-settings').then((m) => m.AnalyticsSettingsPage) },
     { path: 'business', loadComponent: () => import('./pages/business').then((m) => m.BusinessPage) },
     { path: 'locations', loadComponent: () => import('./pages/locations').then((m) => m.LocationsPage) },
@@ -30,6 +31,7 @@ export const ADMIN_ROUTES: Routes = [{
     { path: 'inventory', loadComponent: () => import('./pages/inventory').then((m) => m.InventoryPage) },
     { path: 'customers', loadComponent: () => import('./pages/customers').then((m) => m.CustomersPage) },
     { path: 'staff', loadComponent: () => import('./pages/staff').then((m) => m.StaffPage) },
+    { path: 'plan', loadComponent: () => import('./pages/plan').then((m) => m.PlanPage) },
     { path: 'audit', loadComponent: () => import('./pages/audit').then((m) => m.AuditPage) },
   ],
 }];

@@ -20,6 +20,7 @@ from app.models.enums import DeviceCategory, DeviceRole, DeviceStatus
 from app.modules.auth.router import device_from_cookie
 from app.modules.auth.service import DEVICE_COOKIE, now
 from app.modules.common import apply_patch, get_or_404
+from app.modules.platform.entitlements import check_limit
 
 router = APIRouter(tags=["devices"])
 
@@ -88,6 +89,7 @@ def register_device(body: RegisterDeviceIn, response: Response, ctx: Ctx = Depen
         raise AppError("Sign in with email and password to register a terminal", code="admin_only")
     ctx.principal.require_location(body.location_id)
     get_or_404(ctx.db, Location, body.location_id, "Location")
+    check_limit(ctx.db, ctx.tenant_id, "devices")
     d = Device(name=body.name, location_id=body.location_id, role=body.role, status=DeviceStatus.ACTIVE,
                registered_by_employee_id=ctx.principal.employee_id, last_seen_at=now(),
                **body.capabilities.model_dump())

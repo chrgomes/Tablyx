@@ -154,11 +154,14 @@ def today(ctx: Ctx, location_id: uuid.UUID) -> dict:
     for b in staff.get("breaks", []):
         attention.append({"kind": "break", "severity": "info", "text": f"{b['name']} on break for {b['minutes']} min",
                           "link": "/admin/staff"})
-    # KPI alerts (Phase 7c): open and not yet acknowledged, first
+    # KPI alerts (Phase 7c): open and not yet acknowledged, first. Alerts and insights are in plans with advanced
+    # analytics (Phase 8).
     alerts_now = []
-    for ev in db.scalars(select(AlertEvent).where(AlertEvent.location_id == loc.id, AlertEvent.resolved_at.is_(None),
-                                                  AlertEvent.acknowledged_at.is_(None))
-                         .order_by(AlertEvent.fired_at.desc()).limit(10)):
+    advanced = "advanced_analytics" in p.features
+    open_alerts = (select(AlertEvent).where(AlertEvent.location_id == loc.id, AlertEvent.resolved_at.is_(None),
+                                            AlertEvent.acknowledged_at.is_(None))
+                   .order_by(AlertEvent.fired_at.desc()).limit(10))
+    for ev in db.scalars(open_alerts) if advanced else []:
         k = KPIS.get(ev.kpi_key)
         if k and allowed(k, p.permissions):
             alerts_now.append({"kind": "kpi_alert", "severity": ev.severity.value, "text": ev.message,
@@ -166,8 +169,8 @@ def today(ctx: Ctx, location_id: uuid.UUID) -> dict:
     # unusual day-close results (Phase 7d), last 3 days, until acknowledged
     from app.modules.analytics import insights
 
-    for i in insights.stored(db, [loc.id], p.permissions, since=r.period.start - timedelta(days=3), open_only=True,
-                             limit=5):
+    for i in [] if not advanced else insights.stored(db, [loc.id], p.permissions, open_only=True, limit=5,
+                                                     since=r.period.start - timedelta(days=3)):
         alerts_now.append({"kind": "insight", "severity": i.severity.value, "text": i.title,
                            "detail": i.detail, "link": "/admin/insights", "insight_id": i.id})
     out["attention"] = alerts_now + attention

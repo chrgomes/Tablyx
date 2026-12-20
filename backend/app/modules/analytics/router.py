@@ -13,11 +13,22 @@ from app.core.audit import audit
 from app.core.deps import Ctx, require, require_pos
 from app.core.permissions import P
 from app.models.enums import OrderChannel
-from app.modules.analytics import customers, exports, forecast, insights, kpis, operations, scheduled, service
+from app.modules.analytics import (
+    customers,
+    exports,
+    forecast,
+    insights,
+    kpis,
+    operations,
+    scheduled,
+    service,
+)
 from app.modules.analytics import today as live
 from app.modules.analytics.business_day import COMPARISONS, PRESETS
 from app.modules.analytics.targets import Layout
+from app.modules.platform.entitlements import require_feature
 
+ADVANCED = Depends(require_feature("advanced_analytics"))  # alerts, schedules, insights, forecasts
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 view = require(P.ANALYTICS_VIEW)
 
@@ -112,7 +123,7 @@ def customer_analytics(q: service.Query = Depends(report_query),
 
 
 # ---------- forecasts and insights (Phase 7d): one location, advice only ----------
-@router.get("/forecast/sales")
+@router.get("/forecast/sales", dependencies=[ADVANCED])
 def sales_forecast(location_id: uuid.UUID, days: int = Query(default=forecast.HORIZON, ge=1, le=28),
                    ctx: Ctx = Depends(view)):
     """Net sales for the coming business days with ranges, the back-test against "same day last week" and the
@@ -120,14 +131,14 @@ def sales_forecast(location_id: uuid.UUID, days: int = Query(default=forecast.HO
     return forecast.sales(ctx, location_id, days)
 
 
-@router.get("/forecast/staffing")
+@router.get("/forecast/staffing", dependencies=[ADVANCED])
 def staffing_forecast(location_id: uuid.UUID, day: date | None = None,
                       ctx: Ctx = Depends(require(P.ANALYTICS_LABOUR))):
     """Labour hours the forecast calls for against the published schedule, per day and per hour."""
     return forecast.staffing(ctx, location_id, day)
 
 
-@router.get("/forecast/inventory")
+@router.get("/forecast/inventory", dependencies=[ADVANCED])
 def inventory_forecast(location_id: uuid.UUID, days: int = Query(default=7, ge=1, le=14),
                        ctx: Ctx = Depends(view)):
     """Stock items' forecast usage against stock on hand (needs analytics.financial or inventory.manage)."""
@@ -138,7 +149,7 @@ FORECASTS = {"sales": ("Sales forecast", forecast.sales), "staffing": ("Staffing
              "inventory": ("Inventory demand forecast", forecast.inventory)}
 
 
-@router.get("/forecast/export", response_class=Response)
+@router.get("/forecast/export", response_class=Response, dependencies=[ADVANCED])
 def forecast_export(location_id: uuid.UUID, kind: Literal["sales", "staffing", "inventory"] = "sales",
                     format: Literal["csv", "xlsx", "pdf"] = "csv",  # noqa: A002
                     ctx: Ctx = Depends(require(P.ANALYTICS_EXPORT))):
@@ -153,14 +164,14 @@ def forecast_export(location_id: uuid.UUID, kind: Literal["sales", "staffing", "
     return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
-@router.get("/insights")
+@router.get("/insights", dependencies=[ADVANCED])
 def business_insights(location_id: uuid.UUID, ctx: Ctx = Depends(view)):
     """Patterns in the location's own data, each with the figures behind it, and the day-close anomalies of the
     last 14 days. Only what the caller's permissions cover."""
     return insights.live(ctx, location_id)
 
 
-@router.get("/insights/anomalies")
+@router.get("/insights/anomalies", dependencies=[ADVANCED])
 def anomalies(location_id: list[uuid.UUID] = Query(default=[]), include_acknowledged: bool = False,
               days: int = Query(default=30, ge=1, le=366), ctx: Ctx = Depends(view)):
     """Stored day-close anomalies at the caller's locations, newest first."""
@@ -178,7 +189,7 @@ def anomalies(location_id: list[uuid.UUID] = Query(default=[]), include_acknowle
     return [insights.as_dict(i, names) for i in rows]
 
 
-@router.post("/insights/{insight_id}/acknowledge")
+@router.post("/insights/{insight_id}/acknowledge", dependencies=[ADVANCED])
 def acknowledge_insight(insight_id: uuid.UUID, ctx: Ctx = Depends(view)):
     i = insights.acknowledge(ctx, insight_id)
     audit(ctx, "analytics.insight_acknowledged", entity_type="analytics_insight", entity_id=i.id,

@@ -1,19 +1,32 @@
-import { Component, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { toApiError } from '../core/api';
+import { Api, toApiError } from '../core/api';
 import { AdminSession } from '../core/admin-session';
 import { PROVINCES } from '../core/models';
 
 @Component({
   selector: 'app-register',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, DatePipe],
   template: `
-    <div class="min-vh-100 py-5 bg-body-tertiary">
-      <div class="card shadow-sm mx-auto" style="max-width: 640px">
+    <div class="auth-page py-5">
+      <div class="mx-auto px-3" style="max-width: 672px">
+      <img class="auth-logo" src="brand/tablyx-logo.png" alt="Tablyx">
+      <div class="card shadow">
         <div class="card-body p-4">
           <h1 class="h4">Create your restaurant account</h1>
-          <p class="text-secondary">Start with one restaurant and location. You can add more later.</p>
+          @if (checking()) { <div class="text-center p-4"><span class="spinner-border"></span></div> }
+          @else if (!inv() && inviteOnly()) {
+            <div class="alert alert-info mt-3 mb-0" data-testid="invite-only"><strong>Tablyx is in beta.</strong> Sign-up is by invitation for now.
+              @if (inviteError()) { <div class="mt-1">{{ inviteError() }}</div> }
+              <div class="mt-1">If you were sent an invite link, open it to sign up. To join the beta, contact the Tablyx team.</div></div>
+          } @else {
+          @if (inv(); as i) {
+            <div class="alert alert-warning border-0 bg-brand-2 text-white" data-testid="beta-terms"><i class="bi bi-stars me-1"></i>
+              <strong>You're invited to the Tablyx beta.</strong> Your restaurant gets the {{ i.plan_name }} plan free until
+              {{ i.free_until | date: 'longDate' }}. We'll ask what you think along the way: there is a "Send feedback" button in the app.</div>
+          } @else { <p class="text-secondary">Start with one restaurant and location. You can add more later.</p> }
           @if (error()) { <div class="alert alert-danger py-2">{{ error() }}</div> }
           <form (ngSubmit)="submit()" #f="ngForm">
             <h2 class="h6 text-uppercase text-secondary mt-3">Business</h2>
@@ -49,22 +62,33 @@ import { PROVINCES } from '../core/models';
               <div class="col-md-6"><label class="form-label" for="lnm">Last name</label>
                 <input id="lnm" class="form-control" name="owner_last_name" [(ngModel)]="m.owner_last_name"></div>
               <div class="col-md-6"><label class="form-label" for="em">Email</label>
-                <input id="em" class="form-control" type="email" name="email" [(ngModel)]="m.email" required autocomplete="username"></div>
+                <input id="em" class="form-control" type="email" name="email" [(ngModel)]="m.email" required autocomplete="username" [readonly]="!!inv()?.email">
+                @if (inv()?.email) { <div class="form-text">This invite is for this email.</div> }</div>
               <div class="col-md-6"><label class="form-label" for="pw">Password</label>
                 <input id="pw" class="form-control" type="password" name="password" [(ngModel)]="m.password" required minlength="10" autocomplete="new-password">
                 <div class="form-text">At least 10 characters.</div></div>
             </div>
             <p class="small text-secondary mt-4">Default sales taxes for your province are set up automatically and marked
               <em>needs review</em>. Confirm them with your accountant before you start selling.</p>
-            <button class="btn btn-primary w-100" [disabled]="busy() || f.invalid">Create account</button>
+            <button class="btn btn-brand w-100" [disabled]="busy() || f.invalid">Create account</button>
           </form>
+          }
           <p class="text-center mt-3 mb-0 small">Already registered? <a routerLink="/admin/login">Sign in</a></p>
         </div>
       </div>
+      </div>
     </div>`,
 })
-export class RegisterPage {
+export class RegisterPage implements OnInit {
   private session = inject(AdminSession);
+  private api = inject(Api).anon;
+  /** ?invite= from the beta invite link (Phase 8a.1). */
+  invite = input<string | undefined>();
+  inv = signal<InviteInfo | null>(null);
+  checking = signal(false);
+  inviteError = signal<string | null>(null);
+  /** Sign-up is invitation-only while in beta (the server's signup_mode; it also enforces it). */
+  inviteOnly = signal(false);
   private router = inject(Router);
   provinces = Object.entries(PROVINCES);
   zones = ['America/St_Johns', 'America/Halifax', 'America/Moncton', 'America/Toronto', 'America/Winnipeg',
@@ -74,17 +98,39 @@ export class RegisterPage {
   busy = signal(false);
   error = signal<string | null>(null);
 
+  async ngOnInit() {
+    const token = this.invite();
+    this.checking.set(true);
+    try {
+      if (!token) {
+        this.inviteOnly.set((await this.api.get<{ mode: string }>('/auth/signup')).mode === 'invite');
+        return;
+      }
+      const i = await this.api.get<InviteInfo>(`/auth/invites/${encodeURIComponent(token)}`);
+      this.inv.set(i);
+      if (i.email) this.m.email = i.email;
+    } catch (e) {
+      this.inviteOnly.set(true);
+      this.inviteError.set(toApiError(e).message);
+    } finally {
+      this.checking.set(false);
+    }
+  }
+
   async submit() {
     this.busy.set(true);
     this.error.set(null);
     try {
-      await this.session.register(this.m);
+      await this.session.register({ ...this.m, invite: this.invite() || null });
       this.router.navigateByUrl('/admin');
     } catch (e) {
       const err = toApiError(e);
+      if (err.code === 'invite_required') { this.inviteOnly.set(true); this.inv.set(null); }
       this.error.set(err.code === 'validation_error' ? 'Please check the highlighted fields.' : err.message);
     } finally {
       this.busy.set(false);
     }
   }
 }
+
+interface InviteInfo { email: string | null; plan_code: string; plan_name: string; free_until: string; expires_at: string; }

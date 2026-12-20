@@ -247,6 +247,10 @@ def _cards_text(data: dict) -> str:
 def run_due(db: Session, now: datetime | None = None) -> int:
     """Send every schedule that is due for the session's tenant. A failure is recorded on the schedule and the
     schedule moves on to its next time, so one bad report never blocks the others."""
+    from app.modules.platform.entitlements import tenant_features
+
+    if "advanced_analytics" not in tenant_features(db):  # scheduled reports are a plan feature
+        return 0
     now = now or utcnow()
     sent = 0
     due = db.scalars(select(ReportSchedule).where(ReportSchedule.is_active.is_(True),

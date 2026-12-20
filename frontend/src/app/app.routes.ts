@@ -4,12 +4,13 @@ import { adminGuard, guestGuard } from './core/guards';
 /** One PWA, separate experiences: each area is a lazily-loaded shell sharing core + shared code.
  *  /kds is the kitchen display and /board the customer pickup board (both device-authenticated).
  *  /order/:slug is the customer ordering portal and /t/:token QR-code table ordering (no staff session).
- *  Phase 8 adds /platform (super-admin). */
+ *  /platform is the Tablyx staff portal (Phase 8: tenants, plans, limits), with its own accounts and sign-in. */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', loadComponent: () => import('./home').then((m) => m.Home) },
   { path: 'admin/login', canActivate: [guestGuard], loadComponent: () => import('./auth/login').then((m) => m.LoginPage) },
   { path: 'admin/register', canActivate: [guestGuard], loadComponent: () => import('./auth/register').then((m) => m.RegisterPage) },
   { path: 'admin', canActivate: [adminGuard], loadChildren: () => import('./admin/admin.routes').then((m) => m.ADMIN_ROUTES) },
+  { path: 'platform', loadChildren: () => import('./platform/platform.routes').then((m) => m.PLATFORM_ROUTES) },
   { path: 'pos', loadChildren: () => import('./pos/pos.routes').then((m) => m.POS_ROUTES) },
   { path: 'kds', loadComponent: () => import('./kds/kds-page').then((m) => m.KdsPage) },
   // the expo screen is the same app; the device's role (Expo display) decides what it shows

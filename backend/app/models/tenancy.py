@@ -1,12 +1,24 @@
 import json
 import uuid
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Integer, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk, pk_fk, str_enum
+from app.models.base import Base, TenantScoped, Timestamps, UUIDPk, fk, pk_fk, str_enum
 from app.models.enums import TenantStatus
 
 # Sunday to Thursday 11:30 AM to 10 PM; Friday and Saturday 11:30 AM to midnight.
@@ -23,7 +35,13 @@ class Tenant(UUIDPk, Timestamps, Base):
     name: Mapped[str] = mapped_column(String(200))
     slug: Mapped[str] = mapped_column(String(80), unique=True)
     status: Mapped[TenantStatus] = mapped_column(str_enum(TenantStatus), default=TenantStatus.TRIAL)
-    plan_code: Mapped[str] = mapped_column(String(40), default="trial")
+    plan_code: Mapped[str] = mapped_column(String(40), ForeignKey("plans.code"), default="growth")
+    # Set by platform staff (Phase 8). Reactivation restores the status the tenant had before.
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    suspension_reason: Mapped[str | None] = mapped_column(String(500))
+    status_before_suspension: Mapped[str | None] = mapped_column(String(32))
+    # beta tester (8a.1): free until this date; billing (8b) starts after it
+    beta_until: Mapped[date | None] = mapped_column(Date)
     country: Mapped[str] = mapped_column(String(2), default="CA")
     currency: Mapped[str] = mapped_column(String(3), default="CAD")
     timezone: Mapped[str] = mapped_column(String(64), default="America/Toronto")

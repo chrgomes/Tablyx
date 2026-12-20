@@ -1,14 +1,15 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AdminSession } from '../core/admin-session';
+import { FeedbackButton } from '../shared/feedback-button';
 import { Toasts } from '../shared/toast';
 import { AdminContext } from './admin-context';
 
-interface NavItem { path: string; icon: string; label: string; perm?: string; query?: Record<string, string>; }
+interface NavItem { path: string; icon: string; label: string; perm?: string; feature?: string; query?: Record<string, string>; }
 
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FeedbackButton],
   template: `
     <nav class="navbar navbar-dark bg-dark sticky-top px-3">
       <button class="btn btn-dark d-lg-none me-2" (click)="open.set(!open())" aria-label="Menu"><i class="bi bi-list fs-4"></i></button>
@@ -19,6 +20,7 @@ interface NavItem { path: string; icon: string; label: string; perm?: string; qu
           @for (l of ctx.locations(); track l.id) { <option [value]="l.id">{{ l.name }}</option> }
         </select>
       }
+      <app-feedback-button [me]="session.me()" scope="admin" />
       <a class="btn btn-sm btn-outline-light me-2" routerLink="/pos"><i class="bi bi-tablet-landscape me-1"></i>POS</a>
       <div class="text-light small me-2 d-none d-md-block">{{ session.me()?.first_name }} · {{ session.me()?.role_name }}</div>
       <button class="btn btn-sm btn-outline-light" (click)="logout()" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></button>
@@ -56,8 +58,8 @@ export class AdminShell implements OnInit {
   nav: NavItem[] = [
     { path: '/admin', icon: 'bi-speedometer2', label: 'Today' },
     { path: '/admin/reports', icon: 'bi-graph-up', label: 'Reports', perm: 'analytics.view' },
-    { path: '/admin/insights', icon: 'bi-lightbulb', label: 'Insights & forecasts', perm: 'analytics.view' },
-    { path: '/admin/alerts', icon: 'bi-bell', label: 'Alerts', perm: 'analytics.view' },
+    { path: '/admin/insights', icon: 'bi-lightbulb', label: 'Insights & forecasts', perm: 'analytics.view', feature: 'advanced_analytics' },
+    { path: '/admin/alerts', icon: 'bi-bell', label: 'Alerts', perm: 'analytics.view', feature: 'advanced_analytics' },
     { path: '/admin/analytics-settings', icon: 'bi-sliders', label: 'Analytics settings', perm: 'analytics.view' },
     { path: '/admin/orders', icon: 'bi-receipt', label: 'Orders' },
     { path: '/admin/transactions', icon: 'bi-cash-coin', label: 'Transactions', perm: 'payments.view' },
@@ -79,11 +81,12 @@ export class AdminShell implements OnInit {
     { path: '/admin/devices', icon: 'bi-tablet', label: 'Devices', perm: 'devices.manage' },
     { path: '/admin/locations', icon: 'bi-geo-alt', label: 'Locations & taxes' },
     { path: '/admin/business', icon: 'bi-building', label: 'Business' },
+    { path: '/admin/plan', icon: 'bi-stars', label: 'Plan & limits' },
     { path: '/admin/audit', icon: 'bi-clock-history', label: 'Audit log', perm: 'audit.view' },
   ];
   exactOpts = { paths: 'exact', queryParams: 'subset', fragment: 'ignored', matrixParams: 'ignored' } as const;
   subsetOpts = { paths: 'subset', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' } as const;
-  visibleNav = () => this.nav.filter((n) => !n.perm || this.session.has(n.perm));
+  visibleNav = () => this.nav.filter((n) => (!n.perm || this.session.has(n.perm)) && (!n.feature || this.session.hasFeature(n.feature)));
 
   async ngOnInit() {
     try { await this.ctx.load(); } catch (e) { this.toasts.error(e); }

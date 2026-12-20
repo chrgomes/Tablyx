@@ -20,12 +20,30 @@ from app.core.errors import AppError, Conflict, NotFound, Unauthorized
 from app.core.ratelimit import RateLimiter
 from app.core.security import create_jwt, decode_jwt
 from app.models import (
-    AssistanceRequest, Customer, DiningTable, Location, Order, Payment, Restaurant, Storefront,
+    AssistanceRequest,
+    Customer,
+    DiningTable,
+    Location,
+    Order,
+    Payment,
+    Restaurant,
+    Storefront,
     TableSession,
+    Tenant,
 )
 from app.models.enums import (
-    AssistanceStatus, DeliveryProviderCode, FulfillmentType, OnlineState, OrderChannel, OrderItemStatus,
-    OrderStatus, PaymentMethod, PaymentState, QrOrderMode, TableSessionStatus,
+    AssistanceStatus,
+    DeliveryProviderCode,
+    FulfillmentType,
+    OnlineState,
+    OrderChannel,
+    OrderItemStatus,
+    OrderStatus,
+    PaymentMethod,
+    PaymentState,
+    QrOrderMode,
+    TableSessionStatus,
+    TenantStatus,
 )
 from app.modules.kitchen import service as kitchen
 from app.modules.kitchen.realtime import notify as live
@@ -34,9 +52,29 @@ from app.modules.online import customers as accounts
 from app.modules.online import hours as hrs
 from app.modules.online import lifecycle, promos
 from app.modules.online.schemas import (
-    AssistIn, CartItemIn, CheckoutIn, CheckoutOut, CustomerLoginIn, CustomerOut, CustomerPatch, CustomerRegisterIn,
-    CustomerTokenOut, HistoryOrderOut, PaymentStartOut, PublicStoreOut, QuoteIn, QuoteLineOut, QuoteOut, SlotsOut,
-    TableItemsIn, TableOrderOut, TableOut, TablePayIn, TableSessionOut, TimeSlotDay, TrackOut,
+    AssistIn,
+    CartItemIn,
+    CheckoutIn,
+    CheckoutOut,
+    CustomerLoginIn,
+    CustomerOut,
+    CustomerPatch,
+    CustomerRegisterIn,
+    CustomerTokenOut,
+    HistoryOrderOut,
+    PaymentStartOut,
+    PublicStoreOut,
+    QuoteIn,
+    QuoteLineOut,
+    QuoteOut,
+    SlotsOut,
+    TableItemsIn,
+    TableOrderOut,
+    TableOut,
+    TablePayIn,
+    TableSessionOut,
+    TimeSlotDay,
+    TrackOut,
 )
 from app.modules.online.tokens import tracking_hash, tracking_token
 from app.modules.online.views import items_out, stage, track_out
@@ -44,6 +82,7 @@ from app.modules.orders import service as orders
 from app.modules.orders.schemas import ItemIn, ItemModifierIn
 from app.modules.payments import service as payments
 from app.modules.payments.gateway import get_provider
+from app.modules.platform.entitlements import features_of
 
 router = APIRouter(prefix="/public", tags=["customer portal"])
 checkout_limiter = RateLimiter(limit=20, window_seconds=600)
@@ -69,11 +108,15 @@ class Store:
         return self.sf.display_name or self.restaurant.name
 
 
-def _store(db: Session, slug: str, *, ordering: bool = True) -> Store:
+def _store(db: Session, slug: str, *, ordering: bool = True, feature: str = "online_ordering") -> Store:
     row = db.execute(text("SELECT tenant_id, location_id FROM storefront_resolve(:s)"), {"s": slug[:80]}).first()
     if row is None:
         raise NotFound("Restaurant not found", code="store_not_found")
     set_tenant(db, row.tenant_id)
+    tenant = db.get(Tenant, row.tenant_id)
+    if tenant is None or tenant.status in (TenantStatus.SUSPENDED, TenantStatus.CANCELLED) \
+            or feature not in features_of(db, tenant):  # the plan must include it (Phase 8)
+        raise NotFound("This restaurant is not taking online orders", code="store_not_found")
     sf = db.get(Storefront, row.location_id)
     loc = db.get(Location, row.location_id)
     if sf is None or loc is None or not loc.is_active or (ordering and not sf.enabled):

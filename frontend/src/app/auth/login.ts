@@ -8,10 +8,12 @@ import { AdminSession } from '../core/admin-session';
   selector: 'app-login',
   imports: [FormsModule, RouterLink],
   template: `
-    <div class="min-vh-100 d-flex align-items-center bg-body-tertiary">
-      <div class="card shadow-sm mx-auto" style="width: 100%; max-width: 420px">
+    <div class="auth-page d-flex align-items-center py-5">
+      <div class="mx-auto px-3" style="width: 100%; max-width: 420px">
+        <img class="auth-logo" src="brand/tablyx-logo.png" alt="Tablyx">
+      <div class="card shadow">
         <div class="card-body p-4">
-          <h1 class="h4 mb-4"><i class="bi bi-shop text-primary me-2"></i>Sign in</h1>
+          <h1 class="h4 mb-4">Sign in to your restaurant</h1>
           @if (error()) { <div class="alert alert-danger py-2">{{ error() }}</div> }
           <form (ngSubmit)="submit()" #f="ngForm">
             <div class="mb-3">
@@ -22,12 +24,14 @@ import { AdminSession } from '../core/admin-session';
               <label class="form-label" for="password">Password</label>
               <input id="password" class="form-control" type="password" name="password" [(ngModel)]="password" required autocomplete="current-password">
             </div>
-            <button class="btn btn-primary w-100" [disabled]="busy() || f.invalid">
+            <button class="btn btn-brand w-100" [disabled]="busy() || f.invalid">
               @if (busy()) { <span class="spinner-border spinner-border-sm me-1"></span> } Sign in
             </button>
           </form>
           <p class="text-center mt-3 mb-0 small">New restaurant? <a routerLink="/admin/register">Create an account</a></p>
         </div>
+      </div>
+      <p class="auth-tagline text-center small mt-3 mb-0">Point of sale for Canadian restaurants</p>
       </div>
     </div>`,
 })

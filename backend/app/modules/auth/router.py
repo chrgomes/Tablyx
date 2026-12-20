@@ -15,10 +15,17 @@ from app.core.errors import Conflict, Forbidden, Unauthorized
 from app.core.permissions import P
 from app.core.ratelimit import login_limiter, pin_limiter, register_limiter
 from app.core.security import decode_jwt, pin_lookup_key, sha256_hex, verify_password
-from app.models import Device, Employee, Tenant
+from app.models import Device, Employee, Plan, Tenant
 from app.models.enums import DeviceRole, DeviceStatus, TenantStatus
 from app.modules.auth import service as svc
-from app.modules.auth.schemas import LoginIn, MeOut, PinLoginIn, RegisterTenantIn, TokenOut
+from app.modules.auth.schemas import (
+    LoginIn,
+    MeOut,
+    PinLoginIn,
+    RegisterTenantIn,
+    TokenOut,
+)
+from app.modules.platform import invites
 from app.modules.tenants.service import create_tenant
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -26,10 +33,19 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/register", response_model=TokenOut, status_code=201)
 def register_tenant(body: RegisterTenantIn, request: Request, response: Response, db: Session = Depends(get_db)):
-    """Self-service sign-up: creates a tenant (trial) with its first restaurant, location and owner."""
+    """Self-service sign-up: creates a tenant (trial) with its first restaurant, location and owner. While sign-up is
+    by invitation (``signup_mode`` invite), it needs a valid beta invite; the invite decides the plan and marks the
+    tenant as a beta tester until its "free until" date."""
     register_limiter.hit(client_ip(request) or "?")
+    invite = None
+    if body.invite:
+        invite = invites.claim(db, body.invite, body.email)
+    elif get_settings().signup_mode == "invite":
+        raise Forbidden("Tablyx is in beta: sign-up needs an invite link", code="invite_required")
     try:
-        tenant, owner = create_tenant(db, body)
+        tenant, owner = create_tenant(db, body, plan_code=invite.plan_code if invite else None)
+        if invite:
+            invites.mark_used(db, invite, tenant, client_ip(request))
         record(db, "tenant.registered", actor_employee_id=owner.id, entity_type="tenant", entity_id=tenant.id,
                ip=client_ip(request))
         token, exp = svc.issue_access(owner, "admin")
@@ -160,4 +176,6 @@ def me(ctx: Ctx = Depends(get_ctx)):
         all_locations=p.all_locations, location_ids=sorted(p.location_ids), scope=p.scope,
         tenant_id=tenant.id, tenant_name=tenant.name, tenant_status=tenant.status,
         location_id=p.location_id, device_id=p.device_id,
+        plan_code=tenant.plan_code, plan_name=ctx.db.get(Plan, tenant.plan_code).name, features=sorted(p.features),
+        beta_until=tenant.beta_until,
     )

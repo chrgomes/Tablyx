@@ -26,11 +26,17 @@ class Principal:
     location_id: uuid.UUID | None = None  # pos scope: the device's location
     device_id: uuid.UUID | None = None
     employee: Employee | None = field(default=None, repr=False)
+    features: frozenset[str] = frozenset()  # the tenant plan's features (Phase 8)
+    plan_withheld: dict[str, str] = field(default_factory=dict, repr=False)  # permission -> feature not in the plan
 
     def has(self, perm: str) -> bool:
         return perm in self.permissions
 
     def require(self, perm: str) -> None:
+        if perm in self.plan_withheld:
+            from app.modules.platform.entitlements import feature_error
+
+            raise feature_error(self.plan_withheld[perm])
         if not self.has(perm):
             raise Forbidden(f"Missing permission: {perm}", code="permission_denied", details={"permission": perm})
 
@@ -95,12 +101,18 @@ def load_principal(db: Session, claims: dict) -> Principal:
             raise Unauthorized("This device is no longer registered", code="device_revoked")
         location_id = device.location_id
 
+    from app.modules.platform.entitlements import features_of, withheld
+
     role = employee.role
+    features = features_of(db, tenant)
+    blocked = {p: f for p, f in withheld(features).items() if p in (role.permissions or [])}
     return Principal(
         tenant_id=tenant_id,
         employee_id=employee.id,
         scope=scope,
-        permissions=frozenset(role.permissions or []),
+        permissions=frozenset(role.permissions or []) - set(blocked),
+        features=features,
+        plan_withheld=blocked,
         all_locations=role.all_locations,
         location_ids=frozenset(employee.location_ids),
         location_id=location_id,
