@@ -8,6 +8,7 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Date,
     DateTime,
@@ -135,3 +136,36 @@ class TenantFeedback(UUIDPk, TenantScoped, Base):
     handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     handled_by_name: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class TenantUsageDaily(Base):
+    """Nightly usage counts per tenant (Phase 8c). Platform data, no row-level security: it holds counts only, never
+    the restaurant's records. Filled by platform_snapshot_usage(day)."""
+
+    __tablename__ = "tenant_usage_daily"
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True,
+                                                 index=True)
+    locations: Mapped[int] = mapped_column(Integer, default=0)
+    devices: Mapped[int] = mapped_column(Integer, default=0)
+    staff: Mapped[int] = mapped_column(Integer, default=0)
+    orders_day: Mapped[int] = mapped_column(Integer, default=0)
+    sales_day_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+    orders_30d: Mapped[int] = mapped_column(Integer, default=0)
+    sales_30d_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+    last_order_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_sign_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SupportGrant(UUIDPk, Timestamps, TenantScoped, Base):
+    """The restaurant's permission for Tablyx support to look at its data, read-only, until a set time (Phase 8c)."""
+
+    __tablename__ = "support_grants"
+    granted_by: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL")
+    granted_by_name: Mapped[str | None] = mapped_column(String(200))
+    hours: Mapped[int] = mapped_column(Integer)
+    until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None] = mapped_column(String(500))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_by_name: Mapped[str | None] = mapped_column(String(200))

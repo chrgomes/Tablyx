@@ -9,6 +9,7 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', loadComponent: () => import('./home').then((m) => m.Home) },
   { path: 'admin/login', canActivate: [guestGuard], loadComponent: () => import('./auth/login').then((m) => m.LoginPage) },
   { path: 'admin/register', canActivate: [guestGuard], loadComponent: () => import('./auth/register').then((m) => m.RegisterPage) },
+  { path: 'admin/support', loadComponent: () => import('./support/support-entry').then((m) => m.SupportEntryPage) },
   { path: 'admin', canActivate: [adminGuard], loadChildren: () => import('./admin/admin.routes').then((m) => m.ADMIN_ROUTES) },
   { path: 'platform', loadChildren: () => import('./platform/platform.routes').then((m) => m.PLATFORM_ROUTES) },
   { path: 'pos', loadChildren: () => import('./pos/pos.routes').then((m) => m.POS_ROUTES) },

@@ -474,6 +474,22 @@ comes from the metadata (`tenant_id`, set on Checkout and the subscription) or f
 Tablyx invoices (`subscription_invoices`) come from Stripe invoices or are made by hand in the portal; GST/HST is
 worked out by province from the table in `billing.py`.
 
+## Usage, reports and support access (Phase 8c)
+
+Usage counts are platform data: `tenant_usage_daily` holds one row per tenant per UTC day, written only by the
+SECURITY DEFINER function `platform_snapshot_usage(day)` (counts, sums and timestamps; never records). The worker's
+`usage.due()` checks every ten minutes and counts yesterday once. Reports (`modules/platform/reports.py`) are built
+from `platform_tenant_overview()`, `platform_revenue_months()` (paid invoices) and the platform audit log.
+
+Support access keeps the tenant boundary: support reads a restaurant through the restaurant's own API, under its
+row-level security, never through a cross-tenant query. `support_grants` is tenant data (RLS). `deps.get_ctx` tries a
+normal access token first and then a support token (`modules/platform/support.py`), which yields a `Principal` with
+scope `support`, no employee, the Owner's permissions minus `support.grant`, and the plan's features. Three layers
+keep it read-only: the method check (GET/HEAD only), the grant check on every request, and a read-only database
+transaction (`set_read_only`, re-applied by the `after_begin` hook; PostgreSQL error 25006 maps to 403
+`support_read_only`). Each view is written to `audit_logs` and `platform_audit_log` in its own committed session
+before the data is returned, deduplicated per grant, page and path for five minutes.
+
 ## Audit
 
 `audit_logs` is append-only (the runtime role has no UPDATE or DELETE grant). Each audit row is written

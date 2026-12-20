@@ -19,7 +19,7 @@ from app.models.enums import DeviceStatus
 class Principal:
     tenant_id: uuid.UUID
     employee_id: uuid.UUID | None  # None for device-only principals (kitchen screens)
-    scope: str  # "admin" (email/password) | "pos" (PIN on a registered device) | "device" (KDS/board)
+    scope: str  # "admin" (email/password) | "pos" (PIN on a registered device) | "device" (KDS/board) | "support"
     permissions: frozenset[str]
     all_locations: bool
     location_ids: frozenset[uuid.UUID]
@@ -28,6 +28,7 @@ class Principal:
     employee: Employee | None = field(default=None, repr=False)
     features: frozenset[str] = frozenset()  # the tenant plan's features (Phase 8)
     plan_withheld: dict[str, str] = field(default_factory=dict, repr=False)  # permission -> feature not in the plan
+    support: dict | None = field(default=None, repr=False)  # scope "support": grant id, until, staff name (8c)
 
     def has(self, perm: str) -> bool:
         return perm in self.permissions
@@ -121,15 +122,27 @@ def load_principal(db: Session, claims: dict) -> Principal:
     )
 
 
+READ_METHODS = ("GET", "HEAD", "OPTIONS")
+
+
 def get_ctx(request: Request, db: Session = Depends(get_db)) -> Ctx:
     from app.core.security import decode_jwt
 
+    token = _bearer(request)
     try:
-        claims = decode_jwt(_bearer(request), "access")
+        claims = decode_jwt(token, "access")
     except jwt.ExpiredSignatureError:
+        if jwt.decode(token, options={"verify_signature": False}).get("typ") == "support":  # only picks the message
+            raise Unauthorized("The support session has ended", code="support_ended") from None
         raise Unauthorized("Session expired", code="token_expired") from None
     except (jwt.InvalidTokenError, KeyError, ValueError):
-        raise Unauthorized("Invalid credentials") from None
+        claims = None
+    if claims is None:  # Tablyx support viewing the account under the restaurant's grant (Phase 8c)
+        from app.modules.platform import support
+
+        principal = support.load_principal(db, token, request.method)
+        support.record_view(principal, request, client_ip(request))
+        return Ctx(db=db, principal=principal, ip=client_ip(request))
     principal = load_principal(db, claims)
     return Ctx(db=db, principal=principal, ip=client_ip(request))
 

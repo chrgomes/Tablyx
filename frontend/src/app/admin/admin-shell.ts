@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AdminSession } from '../core/admin-session';
@@ -10,7 +11,7 @@ interface NavItem { path: string; icon: string; label: string; perm?: string; fe
 
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FeedbackButton, BillingBanner],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FeedbackButton, BillingBanner, DatePipe],
   template: `
     <nav class="navbar navbar-dark bg-dark sticky-top px-3">
       <button class="btn btn-dark d-lg-none me-2" (click)="open.set(!open())" aria-label="Menu"><i class="bi bi-list fs-4"></i></button>
@@ -21,11 +22,20 @@ interface NavItem { path: string; icon: string; label: string; perm?: string; fe
           @for (l of ctx.locations(); track l.id) { <option [value]="l.id">{{ l.name }}</option> }
         </select>
       }
-      <app-feedback-button [me]="session.me()" scope="admin" />
-      <a class="btn btn-sm btn-outline-light me-2" routerLink="/pos"><i class="bi bi-tablet-landscape me-1"></i>POS</a>
+      @if (!session.support()) {
+        <app-feedback-button [me]="session.me()" scope="admin" />
+        <a class="btn btn-sm btn-outline-light me-2" routerLink="/pos"><i class="bi bi-tablet-landscape me-1"></i>POS</a>
+      }
       <div class="text-light small me-2 d-none d-md-block">{{ session.me()?.first_name }} · {{ session.me()?.role_name }}</div>
-      <button class="btn btn-sm btn-outline-light" (click)="logout()" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></button>
+      <button class="btn btn-sm btn-outline-light" (click)="logout()" [attr.aria-label]="session.support() ? 'Leave support view' : 'Sign out'"><i class="bi bi-box-arrow-right"></i></button>
     </nav>
+    @if (session.me()?.support; as sv) {
+      <div class="alert alert-warning rounded-0 border-0 border-bottom mb-0 py-2 small d-flex align-items-center" role="status" data-testid="support-banner">
+        <i class="bi bi-eye me-2"></i>
+        <span><strong>Support view (read-only)</strong> · {{ sv.staff_name }} · until {{ sv.until | date: 'short' }}.
+          Nothing can be changed, and every page viewed is listed for the owner.</span>
+      </div>
+    }
     <app-billing-banner [me]="session.me()" [link]="session.has('subscription.manage')" />
     <div class="d-flex">
       <aside class="sidebar bg-body-tertiary border-end" [class.open]="open()">
@@ -85,6 +95,7 @@ export class AdminShell implements OnInit {
     { path: '/admin/business', icon: 'bi-building', label: 'Business' },
     { path: '/admin/plan', icon: 'bi-stars', label: 'Plan & limits' },
     { path: '/admin/billing', icon: 'bi-receipt-cutoff', label: 'Billing', perm: 'subscription.manage' },
+    { path: '/admin/support-access', icon: 'bi-life-preserver', label: 'Support access', perm: 'support.grant' },
     { path: '/admin/audit', icon: 'bi-clock-history', label: 'Audit log', perm: 'audit.view' },
   ];
   exactOpts = { paths: 'exact', queryParams: 'subset', fragment: 'ignored', matrixParams: 'ignored' } as const;
@@ -97,6 +108,7 @@ export class AdminShell implements OnInit {
   }
 
   async logout() {
+    if (this.session.support()) { this.session.endSupport(); this.ctx.reset(); this.router.navigateByUrl('/admin/support'); return; }
     await this.session.logout();
     this.ctx.reset();
     this.router.navigateByUrl('/admin/login');

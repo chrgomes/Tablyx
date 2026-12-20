@@ -4,6 +4,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm.exc import StaleDataError
 
 
@@ -57,6 +58,13 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _validation(_: Request, exc: RequestValidationError):
         details = [{"loc": list(e.get("loc", [])), "msg": e.get("msg"), "type": e.get("type")} for e in exc.errors()]
         return JSONResponse(status_code=422, content=_body("validation_error", "Request validation failed", details))
+
+    @app.exception_handler(DBAPIError)
+    async def _read_only(_: Request, exc: DBAPIError):
+        if getattr(exc.orig, "sqlstate", None) == "25006":  # a write in a support view's read-only transaction
+            return JSONResponse(status_code=403, content=_body(
+                "support_read_only", "Support view is read-only: nothing can be changed"))
+        raise exc
 
     @app.exception_handler(StaleDataError)
     async def _stale(_: Request, exc: StaleDataError):

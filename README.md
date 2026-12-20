@@ -20,8 +20,10 @@ analytics) and Phase 8a (the Tablyx platform portal at `/platform` with two-step
 entitlements, location, device and staff limits, extra allowances, suspension and an append-only platform audit log)
 and Phase 8a.1 (invite-only beta sign-up, beta testers free until a date, and a feedback button in the app) and
 Phase 8b (a 14-day trial with reminders, read-only accounts that refuse new orders, Tablyx invoices with GST/HST,
-payments recorded by hand, and Stripe Billing Checkout, customer portal and webhooks in test mode).
-See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase8b-checklist.md`).
+payments recorded by hand, and Stripe Billing Checkout, customer portal and webhooks in test mode) and Phase 8c
+(nightly usage counts per tenant, platform reports with CSV exports, and support access that the owner grants for a
+set time: read-only, every page viewed listed for the owner).
+See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase8c-checklist.md`).
 
 | Doc | Contents |
 | --- | --- |
@@ -41,6 +43,7 @@ See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase8b-checklis
 | [docs/phase8a-checklist.md](docs/phase8a-checklist.md) | Phase 8a platform portal: staff accounts and two-step sign-in, plans, entitlements, limits, suspension, audit |
 | [docs/phase8a1-checklist.md](docs/phase8a1-checklist.md) | Phase 8a.1 beta tester invites, invite-only sign-up, feedback from the apps |
 | [docs/phase8b-checklist.md](docs/phase8b-checklist.md) | Phase 8b trials, read-only accounts, invoices, billing by hand, Stripe Billing (test mode) |
+| [docs/phase8c-checklist.md](docs/phase8c-checklist.md) | Phase 8c usage counts, platform reports and CSV, consent-based read-only support access |
 
 ## Repository layout
 
@@ -102,6 +105,7 @@ npm start            # http://localhost:4200, with /api proxied to :8000 (proxy.
 
 End-to-end smoke test, with the stack running and demo data seeded:
 `node e2e/smoke.mjs http://localhost:4200 owner@example.com demo-password-123` (needs Playwright). Each phase has
-its own walkthrough in `frontend/e2e/` (`online`, `takeout`, `catering`, `phase6`, `analytics`, `platform8a`, `beta8a1`, `billing8b`), run the same way.
-`beta8a1` and `billing8b` need a platform user that has not set up two-step sign-in, in `PLATFORM_EMAIL` and
-`PLATFORM_PASSWORD` (an owner for `billing8b`), and `billing8b` needs `DATABASE_URL` (the schema owner) to end a trial.
+its own walkthrough in `frontend/e2e/` (`online`, `takeout`, `catering`, `phase6`, `analytics`, `platform8a`, `beta8a1`, `billing8b`, `support8c`), run the same way.
+`beta8a1`, `billing8b` and `support8c` need a platform user that has not set up two-step sign-in, in `PLATFORM_EMAIL` and
+`PLATFORM_PASSWORD` (an owner for `billing8b` and `support8c`), and `billing8b` and `support8c` need `DATABASE_URL`
+(the schema owner) to end a trial or take the usage counts.

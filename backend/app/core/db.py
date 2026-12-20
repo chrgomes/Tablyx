@@ -24,6 +24,8 @@ def _apply_tenant_context(session: Session, transaction, connection) -> None:  #
         text("SELECT set_config('app.tenant_id', :tid, true)"),
         {"tid": str(tenant_id) if tenant_id else ""},
     )
+    if session.info.get("read_only"):  # support view (Phase 8c): the database refuses every write
+        connection.execute(text("SET LOCAL transaction_read_only = on"))
 
 
 @event.listens_for(Session, "before_flush")
@@ -40,6 +42,13 @@ def set_tenant(session: Session, tenant_id: UUID) -> None:
     session.info["tenant_id"] = tenant_id
     if session.in_transaction():
         session.execute(text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": str(tenant_id)})
+
+
+def set_read_only(session: Session) -> None:
+    """Make this session's transactions read-only, starting with the open one."""
+    session.info["read_only"] = True
+    if session.in_transaction():
+        session.execute(text("SET LOCAL transaction_read_only = on"))
 
 
 def get_db() -> Iterator[Session]:

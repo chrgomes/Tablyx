@@ -9,6 +9,7 @@ import { Modal } from '../../shared/modal';
 import { MoneyPipe } from '../../shared/money';
 import { Toasts } from '../../shared/toast';
 import { BillingOut, TenantBillingCard } from './tenant-billing';
+import { TenantSupportCard } from './tenant-support';
 import { FeedbackRow, Override, Plan, STATUS_BADGE, TenantDetail } from '../platform-models';
 
 interface Ask { title: string; text: string; confirm: string; danger?: boolean; run: (reason: string) => Promise<TenantDetail>; done: string; }
@@ -17,7 +18,7 @@ interface Ask { title: string; text: string; confirm: string; danger?: boolean; 
  *  Every change asks for a reason, which goes into the audit log. Opening this page is itself recorded. */
 @Component({
   selector: 'app-platform-tenant',
-  imports: [FormsModule, RouterLink, DatePipe, MoneyPipe, LimitBars, Modal, TenantBillingCard],
+  imports: [FormsModule, RouterLink, DatePipe, MoneyPipe, LimitBars, Modal, TenantBillingCard, TenantSupportCard],
   template: `
     <a class="small text-brand" routerLink="/platform/tenants"><i class="bi bi-arrow-left"></i> Restaurants</a>
     @if (t(); as t) {
@@ -101,6 +102,7 @@ interface Ask { title: string; text: string; confirm: string; danger?: boolean; 
         </div>
 
         <div class="col-xl-5">
+          <app-tenant-support [tenantId]="t.id" [grant]="t.support_grant ?? null" [usage]="t.usage_history ?? []" />
           <app-tenant-billing [tenantId]="t.id" [billing]="t.billing" [invoices]="t.invoices" (changed)="billingChanged($event)" />
           <div class="card mb-3" data-testid="beta"><div class="card-header bg-white fw-semibold">Beta tester</div>
             <div class="card-body small">
