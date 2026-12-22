@@ -665,3 +665,39 @@ def test_shared_bump_bar_layout_is_validated_and_scoped(kitchen):
     other.put(f"/locations/{t.location_id}/kitchen-keys", {"keys": DEFAULT_KEYS}, status=404)
     Screen(other, "kds").put("/kds/keys", {"keys": {**DEFAULT_KEYS, "bump": ["KeyB"]}})
     assert k["kds"].get("/kds/config")["settings"]["bump_keys"] == older  # the other restaurant's layout stays there
+
+
+def test_cup_labels_print_one_sticker_per_cup(kitchen, client):
+    """Cafés: a station with a label printer prints a sticker for each cup it makes, with the number and name to
+    call, the drink, size and options."""
+    k, m, t = kitchen, kitchen["m"], kitchen["t"]
+    label = t.post("/kitchen-printers", {"location_id": t.location_id, "name": "Cup labels",
+                                         "protocol": "star_cloudprnt", "paper_width_mm": 58}, 201)
+    pid = label["printer"]["id"]
+    st = t.patch(f"/kitchen-stations/{k['bev']['id']}", {"label_printer_id": pid})
+    assert st["label_printer_id"] == pid and st["printer_id"] is None
+    latte = {**coffee(m), "quantity": 2, "notes": "extra hot"}
+    order = fire(k["term"], m, latte, burger(m), name="Ana")
+    jobs = t.get(f"/kitchen-printers/{pid}/jobs")
+    assert [j["kind"] for j in jobs] == ["label", "label"]  # the burger goes to the grill: no label
+
+    auth = basic(label["username"], label["password"])
+    c = new_client()
+    texts = []
+    for _ in jobs:
+        r = ok(c.post(f"{API}/print/star", json={"statusCode": "200%20OK"}, headers=auth))
+        texts.append(c.get(f"{API}/print/star", params={"token": r["jobToken"]}, headers=auth).text)
+        c.delete(f"{API}/print/star", params={"code": "200 OK", "token": r["jobToken"]}, headers=auth)
+    assert all(f"#{order['order_number']}  ANA" in x.upper() for x in texts)
+    assert all("COFFEE (LARGE)" in x.upper() and "* extra hot" in x for x in texts)
+    assert sorted("1 of 2" in x for x in texts) == [False, True] and any("2 of 2" in x for x in texts)
+    assert all(max(len(line) for line in x.splitlines()) <= 32 for x in texts)  # 58 mm labels
+    # the station's own ticket printer is unaffected, and a label printer of another location is refused
+    other = Tenant(client)
+    other_pid = other.post("/kitchen-printers", {"location_id": other.location_id, "name": "X",
+                                                 "protocol": "star_cloudprnt"}, 201)["printer"]["id"]
+    assert t.patch(f"/kitchen-stations/{k['bev']['id']}", {"label_printer_id": other_pid},
+                   400)["error"]["code"] == "invalid_printer"
+    t.patch(f"/kitchen-stations/{k['bev']['id']}", {"label_printer_id": None})
+    fire(k["term"], m, coffee(m))
+    assert len(t.get(f"/kitchen-printers/{pid}/jobs")) == 2

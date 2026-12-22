@@ -71,6 +71,7 @@ class StationIn(Schema):
     color: str | None = HexColor
     sort_order: int = 0
     printer_id: uuid.UUID | None = None
+    label_printer_id: uuid.UUID | None = None  # cup labels for what this station makes
 
 
 class StationPatch(Schema):
@@ -80,6 +81,7 @@ class StationPatch(Schema):
     sort_order: int | None = None
     is_active: bool | None = None
     printer_id: uuid.UUID | None = None
+    label_printer_id: uuid.UUID | None = None
 
 
 class StationOut(Stamped):
@@ -91,6 +93,7 @@ class StationOut(Stamped):
     is_active: bool
     is_default: bool
     printer_id: uuid.UUID | None
+    label_printer_id: uuid.UUID | None = None
 
 
 class RouteIn(Schema):

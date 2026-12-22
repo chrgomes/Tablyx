@@ -249,7 +249,7 @@ export const STATION_KINDS: { value: StationKind; label: string; icon: string }[
 ];
 export interface KitchenStation {
   id: Uuid; location_id: Uuid; name: string; kind: StationKind; color: string | null; sort_order: number; is_active: boolean;
-  is_default: boolean; printer_id: Uuid | null;
+  is_default: boolean; printer_id: Uuid | null; label_printer_id?: Uuid | null;  // cup labels (cafés)
 }
 export interface KitchenSettings {
   location_id: Uuid; warn_after_minutes: number; late_after_minutes: number; board_show_names: boolean; board_clear_minutes: number;

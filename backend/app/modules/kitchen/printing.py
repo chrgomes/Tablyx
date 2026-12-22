@@ -69,6 +69,26 @@ def ticket_document(t: KitchenTicket, kind: PrintJobKind, tz: str, items=None) -
     return doc
 
 
+def label_documents(t: KitchenTicket, tz: str) -> list[list[dict]]:
+    """Cup labels: one per cup (an item of quantity 2 makes two labels, "1 of 2" and "2 of 2"), each with the order
+    number and name to call, the item, its size and options, and the note."""
+    when = (t.fired_at or datetime.now()).astimezone(ZoneInfo(tz)).strftime("%H:%M")
+    who = t.customer_name or (f"Table {t.table_label}" if t.table_label else "")
+    cups = [(it, n) for it in t.items for n in range(1, it.quantity + 1)]
+    docs = []
+    for i, (it, n) in enumerate(cups, start=1):
+        doc = [_line(f"#{t.order_number}  {who}".strip(), "large")]
+        doc.append(_line(it.name + (f" ({it.variant_name})" if it.variant_name else ""), "large"))
+        for m in it.modifiers or []:
+            doc.append(_line(f"- {m}"))
+        if it.notes:
+            doc.append(_line(f"* {it.notes}"))
+        to_go = {"here": "  HERE", "to_go": "  TO GO"}.get(t.dine_option or "", "")
+        doc.append(_line(f"{i} of {len(cups)}  {when}{to_go}"))
+        docs.append(doc)
+    return docs
+
+
 def test_document(printer_name: str, location_name: str) -> list[dict]:
     return [_line("TEST PRINT", "large", "center"), _line(printer_name, "normal", "center"),
             _line(location_name, "normal", "center"), _line("-"),

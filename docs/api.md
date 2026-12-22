@@ -306,3 +306,11 @@ See [offline-cash-checklist.md](offline-cash-checklist.md) for the behaviour.
   a sale that has uploaded (`order_not_found` otherwise; the result's `note` says when email is not set up).
   `GET /public/receipts/{token}` (no sign-in) returns the receipt of an uploaded offline sale, without ids, staff or
   card details (`404 receipt_not_found`).
+
+## Café features
+
+See [cafe-checklist.md](cafe-checklist.md).
+
+* Cup labels: `label_printer_id` on `POST /kitchen-stations` and `PATCH /kitchen-stations/{id}` (a printer at the same
+  location, or null; `invalid_printer`). Sending items to such a station queues one print job of kind `label` per cup
+  on that printer, besides the station's ticket.
