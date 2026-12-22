@@ -209,6 +209,10 @@ def test_sale_is_kept_as_sold_with_notes_when_things_changed(cart):
     order = t.get(f"/orders/{rc['order_id']}")
     assert order["total_cents"] == 1400 and order["payment_status"] == "paid"
     assert t.get(f"/orders/{ra['order_id']}")["items"][0]["unit_price_cents"] == 1250
+    # the owner's offline tablet screen lists the four sales with their notes, newest upload first
+    flagged = t.get(f"/locations/{t.location_id}/offline")["flagged_orders"]
+    assert sorted(f["id"] for f in flagged) == sorted(r["order_id"] for r in (ra, rb, rc, rd))
+    assert any("renumbered" in f["sync_note"] for f in flagged) and all(f["sync_note"] for f in flagged)
 
 
 def test_sync_belongs_to_the_tablet(cart, client):

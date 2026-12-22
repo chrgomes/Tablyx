@@ -136,6 +136,28 @@ class SyncOut(Schema):
     rejected: int
 
 
+class FlaggedOrderOut(Schema):
+    """An offline sale the server kept with a note (prices changed, renumbered, sold after the 72-hour limit...)."""
+    id: uuid.UUID
+    order_number: int
+    customer_name: str | None
+    total_cents: int
+    closed_at: datetime | None
+    synced_at: datetime | None
+    sync_note: str
+
+
+class ReceiptEmailOut(Schema):
+    """An email receipt taken on the offline tablet, and what became of it."""
+    id: uuid.UUID
+    order_number: int | None
+    to_address: str
+    status: str
+    error: str | None
+    created_at: datetime
+    sent_at: datetime | None
+
+
 class OfflineStatusOut(Schema):
     """For the back office: the location's offline tablet and its uploads."""
     device_id: uuid.UUID | None
@@ -147,3 +169,5 @@ class OfflineStatusOut(Schema):
     last_sync_at: datetime | None
     offline_orders_7d: int
     recent_syncs: list[dict]
+    flagged_orders: list[FlaggedOrderOut]
+    receipt_emails: list[ReceiptEmailOut]
