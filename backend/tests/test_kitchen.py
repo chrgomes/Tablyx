@@ -701,3 +701,66 @@ def test_cup_labels_print_one_sticker_per_cup(kitchen, client):
     t.patch(f"/kitchen-stations/{k['bev']['id']}", {"label_printer_id": None})
     fire(k["term"], m, coffee(m))
     assert len(t.get(f"/kitchen-printers/{pid}/jobs")) == 2
+
+
+def test_meal_deals_bill_one_line_and_send_each_item_to_its_station(kitchen):
+    """Cafés: a meal deal is a product whose choices make products. It is billed as one line; the kitchen, cup labels
+    and stock see each item, with the options chosen after it."""
+    k, m, t = kitchen, kitchen["m"], kitchen["t"]
+    rid = t.restaurant_id
+    main = t.post("/modifier-groups", {"restaurant_id": rid, "name": "Deal main", "display_name": "Main",
+                                       "min_select": 1, "modifiers": [{"name": "Burger",
+                                                                       "product_id": m["burger"]["id"]}]}, 201)
+    assert main["modifiers"][0]["product_id"] == m["burger"]["id"]
+    drink = t.post("/modifier-groups", {"restaurant_id": rid, "name": "Deal drink", "display_name": "Drink",
+                                        "min_select": 1, "modifiers": [
+                                            {"name": "Small coffee", "product_id": m["coffee"]["id"]},
+                                            {"name": "Large coffee", "product_id": m["coffee"]["id"],
+                                             "price_delta_cents": 75}]}, 201)
+    milk = t.post("/modifier-groups", {"restaurant_id": rid, "name": "Milk", "min_select": 0,
+                                       "modifiers": [{"name": "Oat milk", "price_delta_cents": 50}]}, 201)
+    deal = t.post("/products", {"restaurant_id": rid, "tax_category_id": t.tax_cats["food"], "name": "Lunch deal",
+                                "base_price_cents": 1400,
+                                "modifier_group_ids": [main["id"], drink["id"], milk["id"]]}, 201)
+    t.patch(f"/categories/{m['mains']['id']}", {"product_ids": [m["burger"]["id"], deal["id"]]})
+    # a deal cannot be a choice in a deal, and the product must exist in the restaurant
+    nested = t.post("/modifier-groups", {"restaurant_id": rid, "name": "X", "modifiers": [
+        {"name": "Deal", "product_id": deal["id"]}]}, 400)
+    assert nested["error"]["code"] == "nested_deal"
+    assert t.patch(f"/modifier-groups/{milk['id']}", {"modifiers": [{"name": "Ghost", "product_id": str(uuid.uuid4())}]},
+                   400)["error"]["code"] == "invalid_product"
+
+    label = t.post("/kitchen-printers", {"location_id": t.location_id, "name": "Labels", "protocol": "star_cloudprnt",
+                                         "paper_width_mm": 58}, 201)["printer"]["id"]
+    t.patch(f"/kitchen-stations/{k['bev']['id']}", {"label_printer_id": label})
+    term = k["term"]
+    order = term.post("/orders", {"channel": "takeout", "customer_name": "Bo", "items": [{
+        "product_id": deal["id"], "quantity": 1, "modifiers": [
+            {"modifier_id": main["modifiers"][0]["id"]}, {"modifier_id": drink["modifiers"][1]["id"]},
+            {"modifier_id": milk["modifiers"][0]["id"]}]}]}, status=201)
+    [line] = order["items"]
+    assert line["name"] == "Lunch deal" and line["line_total_cents"] == 1400 + 75 + 50
+    order = term.patch(f"/orders/{order['id']}/items/{line['id']}", {"quantity": 2})
+    assert order["subtotal_cents"] == 2 * 1525
+    term.post(f"/orders/{order['id']}/send", {"rush": False})
+    tickets = {x["station_name"]: x for x in k["kds"].get("/kds/tickets")}
+    assert set(tickets) == {"Grill", "Beverage"}
+    [b] = tickets["Grill"]["items"]
+    assert (b["name"], b["quantity"], b["modifiers"]) == ("Burger", 2, ["(Lunch deal)"])
+    [c] = tickets["Beverage"]["items"]
+    assert (c["name"], c["quantity"], c["modifiers"]) == ("Large coffee", 2, ["Oat milk", "(Lunch deal)"])
+    jobs = t.get(f"/kitchen-printers/{label}/jobs")
+    assert [j["kind"] for j in jobs] == ["label", "label"]  # one sticker per coffee, none for the burgers
+
+
+def test_deal_components_follow_the_choice_order():
+    from types import SimpleNamespace as NS
+
+    from app.modules.orders.service import deal_components
+    p = uuid.uuid4()
+    mods = [NS(name="Extra hot", product_id=None), NS(name="Latte", product_id=p), NS(name="Oat", product_id=None),
+            NS(name="Muffin", product_id=p), NS(name="Warmed", product_id=None)]
+    out = deal_components("Duo", mods, 3)
+    assert [(c["name"], c["modifiers"], c["quantity"]) for c in out] == [
+        ("Latte", ["Extra hot", "Oat"], 3), ("Muffin", ["Warmed"], 3)]
+    assert deal_components("Plain", [NS(name="Oat", product_id=None)], 1) is None

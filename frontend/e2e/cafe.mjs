@@ -1,4 +1,5 @@
-// Walkthrough of café features against a running stack: cup labels (a label printer prints a sticker per cup).
+// Walkthrough of café features against a running stack: cup labels (a label printer prints a sticker per cup) and
+// meal deals (a deal billed as one line whose items reach the kitchen and cup labels separately).
 // Usage: node e2e/cafe.mjs [baseUrl] [screenshotDir]
 // Needs open sign-up on the server (POS_SIGNUP_MODE=open). Creates its own account each run.
 import { createRequire } from 'node:module';
@@ -105,6 +106,53 @@ for (const [i, l] of labels.entries()) {
   if (!l.includes(`${i + 1} of 2`) && !l.includes(`${2 - i} of 2`)) throw new Error(`label count: ${l}`);
 }
 console.log(labels[0]);
+
+// ---------- meal deals ----------
+step('Modifiers: a "Pick a drink" group whose choice makes a latte');
+const muffin = await product('Muffin', 350);
+const counter = await json(await api.post(`${API}/kitchen-stations`, { headers: auth, data: { location_id: loc.id, name: 'Counter' } }), 'counter');
+await json(await api.put(`${API}/locations/${loc.id}/kitchen-routes`, { headers: auth, data: { routes: [
+  { product_id: muffin.id, station_id: counter.id }] } }), 'pastries to the counter');  // no label printer there
+await admin.goto(`${base}/admin/modifiers`);
+await admin.getByRole('button', { name: 'New group' }).click();
+await admin.locator('#g1').fill('Pick a drink');
+await admin.locator('#g3').fill('1');
+await admin.locator('[data-test=mod-name-0]').fill('Latte');
+await admin.locator('[data-test=makes-0]').selectOption({ label: 'Latte' });
+await shot(admin, 'cafe-03-deal-group');
+await admin.getByRole('button', { name: 'Save' }).click();
+await admin.getByText('makes Latte').waitFor();
+const groups = await json(await api.get(`${API}/modifier-groups?restaurant_id=${rid}`, { headers: auth }), 'groups');
+const drinkGroup = groups.find((g) => g.name === 'Pick a drink');
+const milk = await json(await api.post(`${API}/modifier-groups`, { headers: auth, data: { restaurant_id: rid, name: 'Milk',
+  min_select: 0, modifiers: [{ name: 'Oat milk', price_delta_cents: 50 }] } }), 'milk group');
+const pastry = await json(await api.post(`${API}/modifier-groups`, { headers: auth, data: { restaurant_id: rid, name: 'Pick a pastry',
+  min_select: 1, modifiers: [{ name: 'Muffin', product_id: muffin.id }] } }), 'pastry group');
+const deal = await json(await api.post(`${API}/products`, { headers: auth, data: { restaurant_id: rid, tax_category_id: food,
+  name: 'Coffee & muffin', base_price_cents: 750, modifier_group_ids: [drinkGroup.id, milk.id, pastry.id] } }), 'deal');
+await json(await api.post(`${API}/menus/${m.id}/categories`, { headers: auth, data: { name: 'Deals', product_ids: [deal.id] } }), 'deals category');
+
+step('a customer orders the deal: one line on the bill, a cup label for the latte');
+const menu2 = await json(await api.get(`${API}/public/stores/${slug}/menu`), 'public menu');
+const dealOut = menu2.products.find((p) => p.name === 'Coffee & muffin');
+if (!dealOut) throw new Error('the deal should be on the menu');
+const mod = (g, n) => g.modifiers.find((x) => x.name === n).id;
+const dealOrder = (await json(await cust.request.post(`${API}/public/stores/${slug}/checkout`, { data: {
+  client_order_id: `cafe-deal-${Date.now()}`, payment: 'in_store', contact: { name: 'Jo', email: 'jo@example.com' },
+  items: [{ product_id: deal.id, quantity: 1, modifiers: [{ modifier_id: mod(drinkGroup, 'Latte') }, { modifier_id: mod(milk, 'Oat milk') },
+    { modifier_id: mod(pastry, 'Muffin') }] }] } }), 'deal checkout')).order;
+const lines = dealOrder.items ?? [];
+if (lines.length && (lines.length !== 1 || lines[0].line_total_cents !== 800)) throw new Error(`one $8.00 line expected: ${JSON.stringify(lines)}`);
+const poll = await json(await printer.request.post(`${API}/print/star`, { headers: basic, data: { statusCode: '200%20OK' } }), 'poll');
+if (!poll.jobReady) throw new Error('the latte in the deal should print a cup label');
+const dealLabel = await (await printer.request.get(`${API}/print/star?token=${poll.jobToken}`, { headers: basic })).text();
+await printer.request.delete(`${API}/print/star?code=200%20OK&token=${poll.jobToken}`, { headers: basic });
+if (!/LATTE/.test(dealLabel) || !dealLabel.includes('Oat milk') || !dealLabel.includes('(Coffee & muffin)') || !dealLabel.includes('1 of 1')) {
+  throw new Error(`deal label: ${dealLabel}`);
+}
+console.log(dealLabel);
+const after = await json(await printer.request.post(`${API}/print/star`, { headers: basic, data: { statusCode: '200%20OK' } }), 'poll');
+if (after.jobReady) throw new Error('the muffin should not print a cup label');
 
 if (errors.length) throw new Error(`console errors:\n${errors.join('\n')}`);
 await browser.close();

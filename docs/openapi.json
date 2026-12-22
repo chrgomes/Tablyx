@@ -31271,6 +31271,18 @@
       "type": "boolean",
       "title": "Is Active",
       "default": true
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
      }
     },
     "type": "object",
@@ -31315,6 +31327,18 @@
      "sort_order": {
       "type": "integer",
       "title": "Sort Order"
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
      }
     },
     "type": "object",

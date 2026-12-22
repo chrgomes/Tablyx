@@ -116,7 +116,10 @@ export interface Product {
   modifier_group_ids: Uuid[]; location_overrides: LocationOverride[]; category_ids: Uuid[];
   sales_class: SalesClass | null;
 }
-export interface Modifier { id?: Uuid; name: string; price_delta_cents: number; is_default: boolean; is_active: boolean; }
+export interface Modifier {
+  id?: Uuid; name: string; price_delta_cents: number; is_default: boolean; is_active: boolean;
+  product_id?: Uuid | null;  // meal deals: the item this choice makes
+}
 export interface ModifierGroup {
   id: Uuid; restaurant_id: Uuid; name: string; display_name: string | null; min_select: number; max_select: number | null;
   is_active: boolean; modifiers: Modifier[];

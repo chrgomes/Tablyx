@@ -148,6 +148,9 @@ class Modifier(UUIDPk, Timestamps, TenantScoped, Base):
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    # Meal deals (combos): choosing this modifier means making this product. The kitchen, cup labels and stock see
+    # the product; the deal is billed as one line.
+    product_id: Mapped[uuid.UUID | None] = fk("products.id", nullable=True, ondelete="SET NULL", index=False)
 
 
 class ProductModifierGroup(TenantScoped, Base):

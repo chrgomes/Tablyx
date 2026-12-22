@@ -181,6 +181,7 @@ class ModifierIn(Schema):
     price_delta_cents: SignedCents = 0
     is_default: bool = False
     is_active: bool = True
+    product_id: uuid.UUID | None = None  # meal deals: the item this choice makes
 
 
 class ModifierOut(Stamped):
@@ -189,6 +190,7 @@ class ModifierOut(Stamped):
     is_default: bool
     is_active: bool
     sort_order: int
+    product_id: uuid.UUID | None = None
 
 
 class ModifierGroupIn(Schema):

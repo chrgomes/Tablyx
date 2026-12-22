@@ -154,6 +154,8 @@ def patch_item(order_id: uuid.UUID, item_id: uuid.UUID, body: ItemPatch, ctx: Ct
         raise Conflict("Sent items cannot be changed; void and re-add instead", code="item_sent")
     apply_patch(item, body.model_dump(exclude_unset=True))
     item.line_total_cents = svc.pricing.line_total(item.unit_price_cents, item.modifiers_cents, item.quantity)
+    if item.components and all("deal" in c for c in item.components):  # a meal deal: one of each per deal
+        item.components = [{**c, "quantity": item.quantity} for c in item.components]
     svc.recalculate(ctx, order)
     return _commit(ctx, order)
 

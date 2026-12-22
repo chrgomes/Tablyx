@@ -44,3 +44,45 @@ are not supported.
 
 **Limits.** Labels are not reprinted when a ticket is reprinted from the kitchen screen; reprint the ticket for a
 spoiled drink, or remake it. A void does not print a "void" label.
+
+## Meal deals (combos)
+
+**What it does.** A meal deal such as "Coffee & muffin $7.50" is a product with choice groups ("Pick a drink", "Pick
+a pastry"). In *Modifiers*, each choice can be set to **Makes** an item: choosing "Latte" in the deal means a latte is
+made. The deal is billed as **one line** at its price plus any price changes of the choices (a large latte +$0.75,
+oat milk +$0.50). Behind the bill, each item the deal makes:
+
+* goes to its own station (the latte to the bar, the muffin to the counter), by the usual routing,
+* gets its own cup label when that station has a label printer,
+* takes its own recipe out of stock,
+* carries the options chosen after it: in a deal whose groups are *Pick a drink*, *Milk*, *Pick a pastry*, oat milk goes
+  with the drink. Options before any item go with the first item.
+
+Kitchen screens and labels show the deal name under each item, "(Coffee & muffin)". Changing the quantity of a deal
+that has not been sent changes each item's quantity. Deals sold on the offline tablet get the same split when they
+are uploaded. Reports count the deal as the item sold.
+
+**Setting it up.** *Modifiers → New group*: "Pick a drink", minimum 1, options "Latte" (*Makes*: Latte), "Large
+latte" (*Makes*: Latte, +$0.75). Then *Products → New product*: "Coffee & muffin", $7.50, with the groups in order, and
+put it on a menu. A deal cannot be a choice in another deal.
+
+| Item | Where |
+|---|---|
+| A choice that makes an item | `modifiers.product_id` (migration `f4a5b6c7d8e9`), `product_id` on modifiers in `POST/PATCH /modifier-groups` (errors `invalid_product`, `nested_deal`) |
+| One bill line; items for the kitchen | `orders/service.py: deal_components` (stored in `order_items.components`, as catering packages are), called from `build_item` and offline `save_order`; quantity patch updates them |
+| Kitchen and labels | `kitchen/service.py: fire` (component tickets carry their options and the deal name) |
+| Admin | *Modifiers*: Makes column, "makes Latte" badges, help text |
+
+| Acceptance | Status | Evidence |
+|---|---|---|
+| A deal is one line priced with its choices | Done | `test_meal_deals_bill_one_line_and_send_each_item_to_its_station`; walkthrough |
+| Each item goes to its station with its options and the deal name | Done | same test |
+| Cup labels print for the drinks in a deal only | Done | same test; walkthrough (no label for the muffin) |
+| Options follow the item chosen before them | Done | `test_deal_components_follow_the_choice_order` |
+| Nested deals and unknown products are refused | Done | first test |
+
+**Limits.** The deal's items are made as chosen: their own required options (a burger's doneness) are not asked;
+add those as groups of the deal. A choice whose item is sold out or not on the location's menu can still be chosen;
+turn the choice off in *Modifiers*. The kitchen screen shows the items, but the POS cart and receipts show the deal
+with its choices.
+

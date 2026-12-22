@@ -312,3 +312,7 @@ See [cafe-checklist.md](cafe-checklist.md).
 * Cup labels: `label_printer_id` on `POST /kitchen-stations` and `PATCH /kitchen-stations/{id}` (a printer at the same
   location, or null; `invalid_printer`). Sending items to such a station queues one print job of kind `label` per cup
   on that printer, besides the station's ticket.
+* Meal deals: modifiers take `product_id` (the item the choice makes; `invalid_product`, `nested_deal`). An order
+  line for a product with such choices is billed once and stores `components` (`product_id`, `name`, `quantity`,
+  `modifiers`, `deal`); the kitchen gets a ticket item per component.
+
