@@ -20,6 +20,7 @@ import { OfflinePos } from './offline-pos';
 import { OfflineService } from '../core/offline';
 import { StopButton } from './stop-button';
 
+import { CustomerDisplay } from './customer-display';
 @Component({
   selector: 'app-pos-shell',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton, FormsModule, Modal, MoneyPipe, FeedbackButton, BillingBanner, OfflinePos, StopButton],
@@ -42,9 +43,9 @@ import { StopButton } from './stop-button';
     } @else if (session.device()!.device.role !== 'pos') {
       <div class="vh-100 d-flex align-items-center justify-content-center bg-body-tertiary p-3">
         <div class="card shadow-sm text-center p-4" style="max-width: 460px">
-          <h1 class="h4">This device is a {{ session.device()!.device.role === 'kds' ? 'kitchen display' : 'pickup board' }}</h1>
+          <h1 class="h4">This device is a {{ session.device()!.device.role === 'kds' ? 'kitchen display' : session.device()!.device.role === 'customer_display' ? 'customer display' : 'pickup board' }}</h1>
           <p class="text-secondary">It cannot be used to take orders.</p>
-          <a class="btn btn-primary" [routerLink]="session.device()!.device.role === 'kds' ? '/kds' : '/board'">Open it</a>
+          <a class="btn btn-primary" [routerLink]="session.device()!.device.role === 'kds' ? '/kds' : session.device()!.device.role === 'customer_display' ? '/display' : '/board'">Open it</a>
         </div>
       </div>
     } @else if (off.selling()) {
@@ -83,6 +84,7 @@ import { StopButton } from './stop-button';
             @if (session.has('cash.drawer')) {
               <a class="btn btn-dark" routerLink="drawer" routerLinkActive="active" data-test="nav-drawer"><i class="bi bi-safe"></i><span class="d-none d-lg-inline ms-1">Drawer</span></a>
             }
+            <button class="btn btn-dark" (click)="customerDisplay.openWindow()" title="Open the customer display in a new window, for a second monitor" data-test="nav-customer-display"><i class="bi bi-person-video2"></i></button>
           </div>
           @if (assist().length) {
             <div class="position-relative me-2">
@@ -212,6 +214,7 @@ export class PosShell implements OnInit {
   channelLabel = CHANNEL_LABEL;
   private store = inject(PosStore);
   private router = inject(Router);
+  customerDisplay = inject(CustomerDisplay);
   private toasts = inject(Toasts);
   busy = signal(false);
   pinError = signal<string | null>(null);

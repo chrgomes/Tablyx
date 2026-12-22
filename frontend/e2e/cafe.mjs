@@ -1,5 +1,6 @@
 // Walkthrough of café features against a running stack: cup labels (a label printer prints a sticker per cup) and
-// meal deals (a deal billed as one line whose items reach the kitchen and cup labels separately).
+// meal deals (a deal billed as one line whose items reach the kitchen and cup labels separately) and the customer
+// display (paired with a till: the order, the total, then a thank-you).
 // Usage: node e2e/cafe.mjs [baseUrl] [screenshotDir]
 // Needs open sign-up on the server (POS_SIGNUP_MODE=open). Creates its own account each run.
 import { createRequire } from 'node:module';
@@ -153,6 +154,58 @@ if (!/LATTE/.test(dealLabel) || !dealLabel.includes('Oat milk') || !dealLabel.in
 console.log(dealLabel);
 const after = await json(await printer.request.post(`${API}/print/star`, { headers: basic, data: { statusCode: '200%20OK' } }), 'poll');
 if (after.jobReady) throw new Error('the muffin should not print a cup label');
+
+// ---------- the customer display ----------
+step('a till and a customer display are registered; Devices pairs the display with the till');
+const roles = await json(await api.get(`${API}/roles`, { headers: auth }), 'roles');
+await json(await api.post(`${API}/employees`, { headers: auth, data: { first_name: 'Kit', role_id: roles.find((r) => r.name === 'Server').id,
+  pin: '4242', location_ids: [loc.id] } }), 'cashier');
+const posCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: scale });
+await json(await posCtx.request.post(`${API}/devices/register`, { headers: auth, data: { name: 'Till 1', location_id: loc.id, role: 'pos' } }), 'register POS');
+const cdCtx = await browser.newContext({ viewport: { width: 1024, height: 600 }, deviceScaleFactor: scale });
+await json(await cdCtx.request.post(`${API}/devices/register`, { headers: auth, data: { name: 'Counter screen', location_id: loc.id, role: 'customer_display' } }), 'register display');
+const cd = await cdCtx.newPage();
+watch(cd, 'display');
+await cd.goto(`${base}/display`);
+await cd.locator('[data-test=cd-unpaired]').waitFor();
+await admin.goto(`${base}/admin/devices`);
+await admin.locator('[data-test="pair-Counter screen"]').selectOption({ label: 'Till 1' });
+await shot(admin, 'cafe-04-pair-display');
+await cd.locator('[data-test=cd-idle]').getByText('Welcome to Corner Café').waitFor();
+await shot(cd, 'cafe-05-display-welcome');
+
+step('the till rings up a latte: the display shows it and the total');
+const pos = await posCtx.newPage();
+watch(pos, 'pos');
+await pos.goto(`${base}/pos`);
+await pos.getByText('Enter your PIN').waitFor();
+for (const d of '4242') await pos.getByRole('button', { name: d, exact: true }).click();
+await pos.getByRole('button', { name: 'Enter' }).click();
+await pos.waitForURL(/\/pos\/new/);
+await pos.getByRole('button', { name: /Latte/ }).first().click();
+await pos.waitForURL(/\/pos\/order\//);
+await cd.locator('[data-test=cd-items]').getByText('Latte').waitFor();
+await cd.locator('[data-test=cd-total]').getByText('$5.93').waitFor();  // 5.25 + 13% HST
+await shot(cd, 'cafe-06-display-order');
+
+step('paying: the display says so, then thanks the customer');
+await pos.locator('[data-test=pay]').click();
+await pos.getByText('Name for the order?').waitFor();  // quick service asks for a name to call
+await pos.locator('[data-test=name-input]').fill('Sam');
+await pos.locator('[data-test=name-continue]').click();
+await cd.locator('[data-test=cd-paying]').waitFor();
+const dlg = pos.getByRole('dialog');
+await dlg.getByRole('button', { name: 'Pay in full' }).click();
+await dlg.getByRole('button', { name: 'No tip' }).click();  // tips are on by default
+await dlg.getByRole('button', { name: /Cash/ }).click();
+await dlg.getByRole('button', { name: 'Take cash' }).click();
+await dlg.getByText('Paid', { exact: true }).waitFor();
+await cd.locator('[data-test=cd-done]').getByText('Thank you, Sam!').waitFor();
+await shot(cd, 'cafe-07-display-thanks');
+await dlg.getByRole('button', { name: 'Done' }).click();
+await pos.waitForURL(/\/pos\/new/);
+await cd.waitForTimeout(1500);
+if (!(await cd.locator('[data-test=cd-done]').isVisible())) throw new Error('the thank-you should stay up while the next order starts');
 
 if (errors.length) throw new Error(`console errors:\n${errors.join('\n')}`);
 await browser.close();

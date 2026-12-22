@@ -22646,6 +22646,91 @@
     }
    }
   },
+  "/api/v1/pos/display": {
+   "put": {
+    "tags": [
+     "customer display"
+    ],
+    "summary": "Set Display",
+    "description": "The POS shows ``order_id`` at ``stage`` on its customer display(s). Idle clears it.",
+    "operationId": "set_display_api_v1_pos_display_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DisplayIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/display/current": {
+   "get": {
+    "tags": [
+     "customer display"
+    ],
+    "summary": "Current",
+    "description": "What the customer display shows now. A POS terminal may read its own (a second window on the POS).",
+    "operationId": "current_api_v1_display_current_get",
+    "parameters": [
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DisplayOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -26020,6 +26105,18 @@
       "title": "Offline Enabled",
       "default": false
      },
+     "paired_pos_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paired Pos Id"
+     },
      "last_seen_at": {
       "anyOf": [
        {
@@ -26106,6 +26203,29 @@
        }
       ],
       "title": "Offline Enabled"
+     },
+     "paired_pos_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paired Pos Id"
+     },
+     "unpair": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unpair"
      }
     },
     "type": "object",
@@ -26118,7 +26238,8 @@
      "kds",
      "display",
      "expo",
-     "takeout"
+     "takeout",
+     "customer_display"
     ],
     "title": "DeviceRole"
    },
@@ -26206,6 +26327,245 @@
      "amount"
     ],
     "title": "DiscountType"
+   },
+   "DisplayIn": {
+    "properties": {
+     "order_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Id"
+     },
+     "stage": {
+      "type": "string",
+      "enum": [
+       "idle",
+       "order",
+       "paying",
+       "done"
+      ],
+      "title": "Stage",
+      "default": "order"
+     },
+     "change_cents": {
+      "type": "integer",
+      "maximum": 10000000.0,
+      "minimum": 0.0,
+      "title": "Change Cents",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "title": "DisplayIn"
+   },
+   "DisplayLineOut": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "variant_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Name"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     },
+     "modifiers": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Modifiers"
+     },
+     "line_total_cents": {
+      "type": "integer",
+      "title": "Line Total Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "variant_name",
+     "quantity",
+     "modifiers",
+     "line_total_cents"
+    ],
+    "title": "DisplayLineOut"
+   },
+   "DisplayOrderOut": {
+    "properties": {
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/DisplayLineOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "subtotal_cents": {
+      "type": "integer",
+      "title": "Subtotal Cents"
+     },
+     "discount_cents": {
+      "type": "integer",
+      "title": "Discount Cents"
+     },
+     "taxes": {
+      "items": {
+       "$ref": "#/components/schemas/DisplayTaxOut"
+      },
+      "type": "array",
+      "title": "Taxes"
+     },
+     "tax_cents": {
+      "type": "integer",
+      "title": "Tax Cents"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "title": "Tip Cents"
+     },
+     "total_cents": {
+      "type": "integer",
+      "title": "Total Cents"
+     },
+     "paid_cents": {
+      "type": "integer",
+      "title": "Paid Cents"
+     },
+     "balance_cents": {
+      "type": "integer",
+      "title": "Balance Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_number",
+     "customer_name",
+     "items",
+     "subtotal_cents",
+     "discount_cents",
+     "taxes",
+     "tax_cents",
+     "tip_cents",
+     "total_cents",
+     "paid_cents",
+     "balance_cents"
+    ],
+    "title": "DisplayOrderOut"
+   },
+   "DisplayOut": {
+    "properties": {
+     "restaurant_name": {
+      "type": "string",
+      "title": "Restaurant Name"
+     },
+     "location_name": {
+      "type": "string",
+      "title": "Location Name"
+     },
+     "paired": {
+      "type": "boolean",
+      "title": "Paired"
+     },
+     "pos_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pos Name"
+     },
+     "stage": {
+      "type": "string",
+      "enum": [
+       "idle",
+       "order",
+       "paying",
+       "done"
+      ],
+      "title": "Stage",
+      "default": "idle"
+     },
+     "order": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DisplayOrderOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "change_cents": {
+      "type": "integer",
+      "title": "Change Cents",
+      "default": 0
+     },
+     "server_time": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Server Time"
+     }
+    },
+    "type": "object",
+    "required": [
+     "restaurant_name",
+     "location_name",
+     "paired",
+     "server_time"
+    ],
+    "title": "DisplayOut"
+   },
+   "DisplayTaxOut": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "title": "Amount Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "amount_cents"
+    ],
+    "title": "DisplayTaxOut"
    },
    "DrawerCashIn": {
     "properties": {

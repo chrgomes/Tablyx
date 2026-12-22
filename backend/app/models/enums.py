@@ -28,6 +28,7 @@ class DeviceRole(StrEnum):
     DISPLAY = "display"  # customer-facing "Now ready" board: read-only
     EXPO = "expo"  # expediter screen: whole orders and hand-off, kept apart from the line's kitchen displays
     TAKEOUT = "takeout"  # takeout / packing screen: pickup and delivery orders only, whole orders and hand-off
+    CUSTOMER_DISPLAY = "customer_display"  # faces the customer at the counter: shows a POS's current order
 
 
 class OrderChannel(StrEnum):

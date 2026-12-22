@@ -42,3 +42,5 @@ class Device(UUIDPk, Timestamps, TenantScoped, Base):
     pin_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # This tablet may sell cash orders without internet (quick service part 3).
     offline_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # A customer display: the POS terminal whose order it shows (cafés).
+    paired_pos_id: Mapped[uuid.UUID | None] = fk("devices.id", nullable=True, ondelete="SET NULL", index=False)

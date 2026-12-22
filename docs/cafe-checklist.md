@@ -86,3 +86,41 @@ add those as groups of the deal. A choice whose item is sold out or not on the l
 turn the choice off in *Modifiers*. The kitchen screen shows the items, but the POS cart and receipts show the deal
 with its choices.
 
+## Customer display
+
+**What it does.** A screen facing the customer at the counter shows the order the till is ringing up, line by line,
+with the subtotal, discount, each tax and the total. When the cashier starts payment it says *Ready for payment*;
+once paid it says *Thank you, Sam!* with the cash change to hand back, for 30 seconds, then a welcome screen with the
+café's name. The screen reads the order from Tablyx, so it shows exactly what is billed (voided items leave it).
+
+**Two ways to set it up.**
+
+* **A second tablet or screen.** On it, sign in to the back office, *Devices → Register this device*, and choose
+  **Customer display**. Then, in *Devices*, pick the till under **Shows the order of**. The screen opens at `/display`
+  and follows that till only.
+* **A second monitor on the till's computer.** On the POS, the screen button in the top bar opens the customer
+  display in its own window; drag it to the monitor facing the customer and make it full screen. It follows that
+  till; no pairing is needed.
+
+**How it updates.** The till tells Tablyx which order it is showing and at what stage (`order`, `paying`, `done`,
+`idle`) as the order changes; the display hears it through the same live channel as kitchen screens, and checks
+every 10 seconds in case a message is missed. A failure to update the display never stops the sale.
+
+| Item | Where |
+|---|---|
+| Device role and pairing | `DeviceRole.CUSTOMER_DISPLAY`, `devices.paired_pos_id`; `paired_pos_id` / `unpair` on `PATCH /devices/{id}` (errors `wrong_device_role`, `invalid_pos`); moving a display to another location unpairs it |
+| What a till shows | `customer_display_states` (migration `a5b6c7d8e9f0`, row-level security), `PUT /pos/display` (`invalid_order` for another location's order), live topic `display` |
+| What the screen shows | `GET /display/current` (a customer display, or a till reading its own) |
+| Frontend | `/display` (`board/customer-display.ts`), POS `pos/customer-display.ts` (called from the order screen and checkout), *Devices* pairing |
+
+| Acceptance | Status | Evidence |
+|---|---|---|
+| A paired display shows the till's order, taxes and total, read from the server | Done | `test_customer_display_follows_its_pos`; walkthrough |
+| Voided items leave the display; another till's orders do not reach it | Done | same test |
+| Paying, then thank-you with change, then welcome | Done | same test; walkthrough (the thank-you stays while the next order starts) |
+| Only displays pair, only with a till at their location; other roles and other tenants are refused | Done | same test |
+| A till can show its own display in a second window | Done | same test |
+
+**Limits.** One till per display. The display shows totals, not a tip prompt: tips are chosen on the card reader or
+the till. Card readers show their own screen during card payment.
+

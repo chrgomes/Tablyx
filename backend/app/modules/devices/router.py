@@ -55,6 +55,8 @@ class DevicePatch(Schema):
     location_id: uuid.UUID | None = None
     status: DeviceStatus | None = None
     offline_enabled: bool | None = None  # this tablet may sell cash orders offline (one per location)
+    paired_pos_id: uuid.UUID | None = None  # a customer display: the POS terminal whose order it shows
+    unpair: bool | None = None  # set true to clear paired_pos_id
 
 
 class DeviceOut(Stamped, Capabilities):
@@ -64,6 +66,7 @@ class DeviceOut(Stamped, Capabilities):
     status: DeviceStatus
     default_reader_id: uuid.UUID | None = None
     offline_enabled: bool = False
+    paired_pos_id: uuid.UUID | None = None
     last_seen_at: datetime | None
     registered_by_employee_id: uuid.UUID | None
 
@@ -175,6 +178,19 @@ def patch_device(device_id: uuid.UUID, body: DevicePatch, ctx: Ctx = Depends(req
         get_or_404(ctx.db, Location, data["location_id"], "Location")
         if data["location_id"] != d.location_id:
             data.setdefault("offline_enabled", False)  # the offline tablet is chosen again at the new location
+    if data.pop("unpair", None):
+        data["paired_pos_id"] = None
+        d.paired_pos_id = None
+    if data.get("paired_pos_id"):
+        pos = ctx.db.get(Device, data["paired_pos_id"])
+        if d.role != DeviceRole.CUSTOMER_DISPLAY:
+            raise AppError("Only a customer display is paired with a POS terminal", code="wrong_device_role")
+        if (pos is None or pos.role != DeviceRole.POS or pos.status == DeviceStatus.REVOKED
+                or pos.location_id != data.get("location_id", d.location_id)):
+            raise AppError("Choose a POS terminal at the same location", code="invalid_pos")
+    elif "location_id" in data and data["location_id"] != d.location_id:
+        data["paired_pos_id"] = None  # a display moved elsewhere is paired again there
+        d.paired_pos_id = None
     if data.get("offline_enabled"):
         if d.role != DeviceRole.POS:
             raise AppError("Only a POS terminal can sell offline", code="wrong_device_role")

@@ -157,6 +157,7 @@ export class CheckoutDialog implements OnInit, OnDestroy {
   closed = output<void>();
   finished = output<void>();
   receipt = output<string>();
+  paid = output<Payment>();  // each payment taken (the customer display shows the change)
   /** Quick amounts shown first (catering: the deposit, the balance). */
   presets = input<{ label: string; amount_cents: number }[]>([]);
   /** Skip the tip step (catering deposits and balances). */
@@ -231,6 +232,7 @@ export class CheckoutDialog implements OnInit, OnDestroy {
   }
   private apply(res: PaymentResult) {
     this.payment.set(res.payment);
+    this.paid.emit(res.payment);
     this.changed.emit(res.order);
   }
 

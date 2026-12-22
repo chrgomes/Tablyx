@@ -29,6 +29,7 @@ from app.modules.online.router import router as online_router
 from app.modules.offline.router import public_router as receipts_public_router
 from app.modules.offline.router import router as offline_router
 from app.modules.stops.router import router as stops_router
+from app.modules.display.router import router as display_router
 from app.modules.orders.router import router as orders_router
 from app.modules.payments.router import router as payments_router
 from app.modules.platform.auth import router as platform_auth_router
@@ -86,7 +87,7 @@ def create_app() -> FastAPI:
               analytics_manage_router, platform_auth_router, platform_router, subscription_router, invites_router,
               billing_admin_router, billing_webhook_router,
               invites_public_router, feedback_router, support_router, support_portal_router, reports_router,
-              offline_router, stops_router, receipts_public_router):
+              offline_router, stops_router, receipts_public_router, display_router):
         app.include_router(r, prefix=s.api_prefix)
 
     @app.get(f"{s.api_prefix}/health", tags=["health"])
