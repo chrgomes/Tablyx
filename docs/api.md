@@ -263,6 +263,16 @@ See [truck-stops-checklist.md](truck-stops-checklist.md) for the behaviour.
   `POST /pos/stops/start` (`orders.create`) takes `{stop_id}` to start a planned stop now, or
   `{place_name, address?, notes?, ends_at, menu_id?}` (`409 stop_running` when one is running).
   `POST /pos/stops/end` ends the current one (`no_stop`).
+* Prices at a stop: `prices: [{product_id, variant_id?, price_cents}]` on `POST /locations/{id}/stops` and
+  `PATCH /stops/{id}` (replaces the list). Stops return `prices` with `product_name`, `variant_name` and
+  `usual_cents`. Errors: `duplicate_price`, `invalid_product`, `variant_required` (items with sizes are priced per
+  size), `variant_unavailable`.
+* Ordering ahead: public stops carry `id`. `GET /public/stores/{slug}/menu?stop_id=` and `/slots?stop_id=` return
+  that stop's menu, prices and pickup times; quote and checkout take `stop_id`. Checkout prices the order with the
+  menu and prices of the stop covering the pickup time, and refuses a time outside the chosen stop
+  (`time_unavailable`). A stop that is over: `stop_not_found`.
+* `GET /analytics/sales` `by_stop` rows add `labour_hours`, `labour_cents` and `labour_percent` (null without
+  `analytics.labour` or when the report is filtered).
 * With stops on, the stop windows replace the storefront's weekly hours for `is_open` and the pickup slots, and a
   stop's `menu_id` replaces the location's menus (the POS: the current stop's; online: the current or next stop's).
   Orders carry `truck_stop_id`: the stop when a POS order is created, the stop covering an online order's pickup time,

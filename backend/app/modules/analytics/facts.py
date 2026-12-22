@@ -43,6 +43,7 @@ from app.models import (
     Role,
     StockMovement,
     TimeEntry,
+    TruckStop,
 )
 from app.models.enums import (
     ERROR_CODES,
@@ -56,6 +57,7 @@ from app.models.enums import (
     TicketStatus,
 )
 from app.modules.analytics.business_day import Hours
+from app.core.deps import utcnow
 from app.modules.staff.service import worked_seconds
 
 D = Decimal
@@ -143,6 +145,8 @@ class Facts:
     hours_without_rate: float = 0.0
     employees_without_rate: set[str] = field(default_factory=set)
     labour_by_department: dict[str, dict[str, float]] = field(default_factory=dict)
+    # a truck: paid hours and cost split across the stops each shift overlapped (None: time outside any stop)
+    labour_by_stop: dict[uuid.UUID | None, dict[str, float]] = field(default_factory=dict)
     # cost of goods (stock ledger)
     usage_cents: int = 0  # recipe usage of everything sold
     waste_cents: int = 0
@@ -334,7 +338,14 @@ def _labour(db: Session, w: Window, f: Filters, out: Facts) -> None:
         TimeEntry.location_id == w.location.id, TimeEntry.clock_in_at >= w.start, TimeEntry.clock_in_at < w.end)
     if f.employee_id:
         q = q.where(TimeEntry.employee_id == f.employee_id)
-    for entry, rate, first, last, dept in db.execute(q).all():
+    entries = db.execute(q).all()
+    stops = []
+    if w.location.truck_stops and entries:
+        first_in = min(e.clock_in_at for e, *_ in entries)
+        stops = db.execute(select(TruckStop.id, TruckStop.starts_at, TruckStop.ends_at).where(
+            TruckStop.location_id == w.location.id, TruckStop.ends_at > first_in,
+            TruckStop.starts_at < w.end + timedelta(days=1))).all()
+    for entry, rate, first, last, dept in entries:
         h = worked_seconds(entry) / 3600
         out.labour_hours += h
         cost = int(h * rate) if rate else 0
@@ -345,6 +356,29 @@ def _labour(db: Session, w: Window, f: Filters, out: Facts) -> None:
         d = out.labour_by_department.setdefault(dept.value if dept else "unassigned", {"hours": 0.0, "cost_cents": 0})
         d["hours"] += h
         d["cost_cents"] += cost
+        if w.location.truck_stops:
+            _split_by_stop(entry, h, cost, stops, out.labour_by_stop)
+
+
+def _split_by_stop(entry: TimeEntry, hours: float, cost: int, stops: list, out: dict) -> None:
+    """Share a shift's paid hours and cost among the stops it overlapped, by clock time; the rest (driving,
+    prep) goes under no stop."""
+    start, end = entry.clock_in_at, entry.clock_out_at or utcnow()
+    span = (end - start).total_seconds()
+    shares: dict[uuid.UUID | None, float] = {}
+    if span > 0:
+        for sid, s0, s1 in stops:
+            overlap = (min(end, s1) - max(start, s0)).total_seconds()
+            if overlap > 0:
+                shares[sid] = overlap / span
+    shares[None] = max(0.0, 1 - sum(shares.values()))
+    given = 0
+    for i, (sid, share) in enumerate(sorted(shares.items(), key=lambda x: x[0] is None)):
+        part = cost - given if i == len(shares) - 1 else round(cost * share)  # cents add up to the shift's cost
+        given += part
+        acc = out.setdefault(sid, {"hours": 0.0, "cost_cents": 0})
+        acc["hours"] += hours * share
+        acc["cost_cents"] += part
 
 
 def _stock(db: Session, w: Window, cat: Catalog, out: Facts) -> None:

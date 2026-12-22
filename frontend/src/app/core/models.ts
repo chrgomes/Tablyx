@@ -52,7 +52,11 @@ export interface ServiceSettings { counter_mode: boolean; fire_after_payment: bo
 export interface TruckStop {
   id: Uuid; location_id: Uuid; place_name: string; address: string | null; notes: string | null; starts_at: string; ends_at: string;
   menu_id: Uuid | null; menu_name: string | null; status: 'upcoming' | 'current' | 'ended'; orders: number;
+  prices?: StopPrice[];
 }
+/** An item's price at a truck stop (or one size's). */
+export interface StopPrice { product_id: Uuid; variant_id: Uuid | null; price_cents: number; product_name?: string;
+  variant_name?: string | null; usual_cents?: number; }
 export interface PosStops { enabled: boolean; current: TruckStop | null; upcoming: TruckStop[]; menus: { id: Uuid; name: string }[]; }
 export const BUSINESS_TYPES: { value: BusinessType; label: string; icon: string; hint: string }[] = [
   { value: 'restaurant', label: 'Restaurant', icon: 'bi-shop', hint: 'Tables, servers, courses' },

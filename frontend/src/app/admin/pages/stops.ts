@@ -2,19 +2,22 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
-import { Menu, TruckStop } from '../../core/models';
+import { Menu, Product, TruckStop } from '../../core/models';
 import { isoToZoned, zonedText, zonedToIso } from '../../core/zoned';
 import { Modal } from '../../shared/modal';
+import { MoneyPipe } from '../../shared/money';
 import { Toasts } from '../../shared/toast';
 import { AdminContext } from '../admin-context';
 
+interface PriceRow { key: string; label: string; usual: number; price: number | null; }
 interface StopForm { id: string | null; place_name: string; address: string; notes: string; date: string; start: string; end: string;
-  menu_id: string | null; started: boolean; }
+  menu_id: string | null; started: boolean; prices: PriceRow[]; }
+interface PriceOption { key: string; label: string; usual: number; }
 
 /** A food truck's schedule (quick service part 2): where it will be, when, and with which menu. */
 @Component({
   selector: 'app-stops',
-  imports: [FormsModule, Modal, RouterLink],
+  imports: [FormsModule, Modal, RouterLink, MoneyPipe],
   template: `
     <div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
       <h1 class="h3 me-auto mb-0">Stops <small class="text-secondary fs-6">{{ loc()?.name }}</small></h1>
@@ -46,7 +49,7 @@ interface StopForm { id: string | null; place_name: string; address: string; not
           @for (s of upcoming(); track s.id) {
             <tr><td class="text-nowrap">{{ day(s.starts_at) }}<br><span class="small text-secondary">{{ time(s.starts_at) }}–{{ time(s.ends_at) }}</span></td>
               <td><div class="fw-semibold">{{ s.place_name }}</div><div class="small text-secondary">{{ s.address }}@if (s.notes) { · {{ s.notes }} }</div></td>
-              <td>{{ s.menu_name ?? 'Usual menu' }}</td><td>{{ s.orders }}</td>
+              <td>{{ s.menu_name ?? 'Usual menu' }}@if (s.prices?.length) { <div class="small text-secondary">{{ s.prices!.length }} stop price{{ s.prices!.length === 1 ? '' : 's' }}</div> }</td><td>{{ s.orders }}</td>
               <td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-secondary me-1" (click)="edit(s)" aria-label="Edit"><i class="bi bi-pencil"></i></button>
                 <button class="btn btn-sm btn-outline-secondary me-1" (click)="copy(s)" title="Same place, another day" aria-label="Copy"><i class="bi bi-copy"></i></button>
                 <button class="btn btn-sm btn-outline-danger" (click)="remove(s)" aria-label="Delete"><i class="bi bi-trash"></i></button></td></tr>
@@ -81,7 +84,23 @@ interface StopForm { id: string | null; place_name: string; address: string; not
           <div class="col-12"><label class="form-label" for="s7">Menu</label>
             <select id="s7" class="form-select" name="menu" [(ngModel)]="f.menu_id" data-test="stop-menu"><option [ngValue]="null">The usual menu</option>
               @for (m of menus(); track m.id) { <option [ngValue]="m.id">{{ m.name }}</option> }</select>
-            <div class="form-text">An event menu (festival prices, a short menu) replaces the usual one during this stop, on the POS and online.</div></div>
+            <div class="form-text">An event menu (a short menu) replaces the usual one during this stop, on the POS and online.</div></div>
+          <div class="col-12" data-test="stop-prices"><label class="form-label mb-1">Prices at this stop</label>
+            <div class="form-text mt-0 mb-2">Festival prices: these replace the usual prices during this stop, on the POS and online. Leave it empty to keep the usual prices.</div>
+            @for (r of f.prices; track r.key; let i = $index) {
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="flex-grow-1">{{ r.label }} <span class="small text-secondary">usually {{ r.usual | money }}</span></span>
+                <div class="input-group" style="width: 9rem"><span class="input-group-text">$</span>
+                  <input class="form-control" type="number" min="0" step="0.01" [name]="'p' + r.key" [ngModel]="r.price === null ? null : r.price / 100"
+                    (ngModelChange)="r.price = $event === null || $event === '' ? null : Math.round($event * 100)" required [attr.data-test]="'stop-price-' + r.label" [attr.aria-label]="'Price of ' + r.label"></div>
+                <button type="button" class="btn btn-sm btn-outline-danger" (click)="f.prices.splice(i, 1)" [attr.aria-label]="'Remove ' + r.label"><i class="bi bi-x-lg"></i></button>
+              </div>
+            }
+            <select class="form-select form-select-sm w-auto" (change)="addPrice($any($event.target).value); $any($event.target).value = ''" data-test="stop-add-price" aria-label="Add a price">
+              <option value="" selected>+ Price an item…</option>
+              @for (o of priceOptions(); track o.key) { @if (!priced(o.key)) { <option [value]="o.key">{{ o.label }} ({{ o.usual | money }})</option> } }
+            </select>
+          </div>
         </form>
         <div footer><button class="btn btn-secondary" (click)="f = null">Cancel</button><button class="btn btn-primary" form="sf" data-test="stop-save">Save</button></div>
       </app-modal>
@@ -94,7 +113,15 @@ export class StopsPage {
   loc = this.ctx.location;
   stops = signal<TruckStop[]>([]);
   menus = signal<Menu[]>([]);
+  products = signal<Product[]>([]);
   f: StopForm | null = null;
+  Math = Math;
+  /** Each item, or each size of an item with sizes, that can be priced at a stop. */
+  priceOptions = computed<PriceOption[]>(() => this.products().filter((p) => p.is_active).flatMap((p) => {
+    const sizes = p.variants.filter((v) => v.is_active);
+    return sizes.length ? sizes.map((v) => ({ key: `${p.id}|${v.id}`, label: `${p.name} · ${v.name}`, usual: v.price_cents }))
+      : [{ key: `${p.id}|`, label: p.name, usual: this.usual(p) }];
+  }));
   tz = computed(() => this.loc()?.timezone ?? 'America/Toronto');
   current = computed(() => this.stops().find((s) => s.status === 'current') ?? null);
   upcoming = computed(() => this.stops().filter((s) => s.status === 'upcoming'));
@@ -106,10 +133,12 @@ export class StopsPage {
 
   async load(id = this.loc()!.id) {
     try {
-      const [stops, menus] = await Promise.all([this.api.get<TruckStop[]>(`/locations/${id}/stops`),
-        this.api.get<Menu[]>('/menus', { restaurant_id: this.loc()!.restaurant_id })]);
+      const rid = this.loc()!.restaurant_id;
+      const [stops, menus, products] = await Promise.all([this.api.get<TruckStop[]>(`/locations/${id}/stops`),
+        this.api.get<Menu[]>('/menus', { restaurant_id: rid }), this.api.get<Product[]>('/products', { restaurant_id: rid })]);
       this.stops.set(stops);
       this.menus.set(menus.filter((m) => m.is_active));
+      this.products.set(products);
     } catch (e) { this.toasts.error(e); }
   }
 
@@ -119,12 +148,14 @@ export class StopsPage {
   edit(s?: TruckStop) {
     if (!s) {
       const today = isoToZoned(new Date().toISOString(), this.tz()).date;
-      this.f = { id: null, place_name: '', address: '', notes: '', date: today, start: '11:00', end: '15:00', menu_id: null, started: false };
+      this.f = { id: null, place_name: '', address: '', notes: '', date: today, start: '11:00', end: '15:00', menu_id: null, started: false, prices: [] };
       return;
     }
     const a = isoToZoned(s.starts_at, this.tz()), b = isoToZoned(s.ends_at, this.tz());
     this.f = { id: s.id, place_name: s.place_name, address: s.address ?? '', notes: s.notes ?? '', date: a.date, start: a.time, end: b.time,
-      menu_id: s.menu_id, started: s.status === 'current' };
+      menu_id: s.menu_id, started: s.status === 'current',
+      prices: (s.prices ?? []).map((p) => ({ key: `${p.product_id}|${p.variant_id ?? ''}`,
+        label: p.variant_name ? `${p.product_name} · ${p.variant_name}` : p.product_name ?? '', usual: p.usual_cents ?? 0, price: p.price_cents })) };
   }
 
   copy(s: TruckStop) {
@@ -140,7 +171,9 @@ export class StopsPage {
     let endIso = zonedToIso(startDay, f.end, this.tz());
     if (new Date(endIso) <= new Date(startIso)) endIso = zonedToIso(nextDay(startDay), f.end, this.tz());  // runs past midnight
     const body: Record<string, unknown> = { place_name: f.place_name, address: f.address || null, notes: f.notes || null,
-      ends_at: endIso, menu_id: f.menu_id };
+      ends_at: endIso, menu_id: f.menu_id,
+      prices: f.prices.filter((r) => r.price !== null).map((r) => { const [pid, vid] = r.key.split('|');
+        return { product_id: pid, variant_id: vid || null, price_cents: r.price }; }) };
     if (!f.started) body['starts_at'] = startIso;
     try {
       if (f.id) await this.api.patch(`/stops/${f.id}`, body);
@@ -149,6 +182,16 @@ export class StopsPage {
       this.toasts.success('Stop saved');
       await this.load();
     } catch (e) { this.toasts.error(e); }
+  }
+
+  priced(key: string) { return !!this.f?.prices.some((r) => r.key === key); }
+  addPrice(key: string) {
+    const o = this.priceOptions().find((x) => x.key === key);
+    if (o && this.f && !this.priced(key)) this.f.prices.push({ ...o, price: o.usual });
+  }
+  private usual(p: Product) {
+    const o = p.location_overrides?.find((x) => x.location_id === this.loc()?.id);
+    return o?.price_cents ?? p.base_price_cents;
   }
 
   async end(s: TruckStop) {

@@ -215,17 +215,23 @@ const TAB_REPORT: Record<string, string> = { overview: 'dashboard', sales: 'sale
           @if (s.by_stop) {
             <div class="card mb-3" data-test="by-stop"><div class="card-header fw-semibold"><i class="bi bi-truck me-1"></i>By stop</div>
               <div class="table-responsive"><table class="table table-sm mb-0 small">
-                <thead><tr><th>Stop</th><th>When</th><th class="text-end">Orders</th><th class="text-end">Net sales</th><th class="text-end">Tips</th><th class="text-end">Average</th><th>Top items</th></tr></thead>
+                <thead><tr><th>Stop</th><th>When</th><th class="text-end">Orders</th><th class="text-end">Net sales</th><th class="text-end">Tips</th><th class="text-end">Average</th>
+                  @if (stopLabour(s.by_stop)) { <th class="text-end">Labour</th><th class="text-end">Labour %</th> }<th>Top items</th></tr></thead>
                 <tbody>@for (r of s.by_stop; track r.stop_id) {
                   <tr><td class="fw-semibold">{{ r.place_name }}@if (r.address) { <div class="fw-normal text-secondary">{{ r.address }}</div> }</td>
                     <td class="text-nowrap">@if (r.starts_at) { {{ r.starts_at | date: 'EEE MMM d, h:mm a' }}–{{ r.ends_at | date: 'h:mm a' }} } @else { — }</td>
                     <td class="text-end">{{ r.orders }}</td><td class="text-end">{{ r.net_cents | money }}</td><td class="text-end">{{ r.tips_cents | money }}</td>
                     <td class="text-end">{{ r.average_cents === null ? '—' : (r.average_cents | money) }}</td>
+                    @if (stopLabour(s.by_stop)) {
+                      <td class="text-end text-nowrap" [attr.data-test]="'stop-labour-' + r.place_name">{{ (r.labour_cents ?? 0) | money }}<div class="text-secondary">{{ (r.labour_hours ?? 0).toFixed(1) }} h</div></td>
+                      <td class="text-end">{{ r.labour_percent === null || r.labour_percent === undefined ? '—' : r.labour_percent + '%' }}</td>
+                    }
                     <td>@for (i of r.top_items; track i.name; let last = $last) { {{ i.quantity }} {{ i.name }}@if (!last) {, } }</td></tr>
-                } @empty { <tr><td colspan="7" class="text-secondary">No sales in this period.</td></tr> }</tbody>
+                } @empty { <tr><td [attr.colspan]="stopLabour(s.by_stop) ? 9 : 7" class="text-secondary">No sales in this period.</td></tr> }</tbody>
                 @if (s.by_stop.length) {
                   <tfoot><tr class="fw-semibold"><td colspan="2">Total</td><td class="text-end">{{ stopSum(s.by_stop, 'orders') }}</td>
-                    <td class="text-end">{{ stopSum(s.by_stop, 'net_cents') | money }}</td><td class="text-end">{{ stopSum(s.by_stop, 'tips_cents') | money }}</td><td colspan="2"></td></tr></tfoot>
+                    <td class="text-end">{{ stopSum(s.by_stop, 'net_cents') | money }}</td><td class="text-end">{{ stopSum(s.by_stop, 'tips_cents') | money }}</td><td></td>
+                    @if (stopLabour(s.by_stop)) { <td class="text-end">{{ stopSum(s.by_stop, 'labour_cents') | money }}</td><td></td> }<td></td></tr></tfoot>
                 }
               </table></div></div>
           }
@@ -280,7 +286,8 @@ const TAB_REPORT: Record<string, string> = { overview: 'dashboard', sales: 'sale
     }`,
 })
 export class ReportsPage {
-  stopSum(rows: StopRow[], key: 'orders' | 'net_cents' | 'tips_cents') { return rows.reduce((a, r) => a + r[key], 0); }
+  stopSum(rows: StopRow[], key: 'orders' | 'net_cents' | 'tips_cents' | 'labour_cents') { return rows.reduce((a, r) => a + (r[key] ?? 0), 0); }
+  stopLabour(rows: StopRow[]) { return rows.some((r) => r.labour_cents !== null && r.labour_cents !== undefined); }
   private api = inject(Api).admin;
   private route = inject(ActivatedRoute);
   private router = inject(Router);

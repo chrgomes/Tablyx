@@ -9321,6 +9321,23 @@
        "type": "string",
        "title": "Slug"
       }
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Stop Id"
+      }
      }
     ],
     "responses": {
@@ -9370,6 +9387,23 @@
        "type": "string",
        "default": "pickup",
        "title": "Fulfillment"
+      }
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Stop Id"
       }
      }
     ],
@@ -38715,6 +38749,18 @@
        }
       ],
       "title": "Postal Code"
+     },
+     "stop_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stop Id"
      }
     },
     "type": "object",
@@ -41990,6 +42036,14 @@
        }
       ],
       "title": "Menu Id"
+     },
+     "prices": {
+      "items": {
+       "$ref": "#/components/schemas/StopPriceIn"
+      },
+      "type": "array",
+      "maxItems": 500,
+      "title": "Prices"
      }
     },
     "type": "object",
@@ -42079,6 +42133,14 @@
       "type": "integer",
       "title": "Orders",
       "default": 0
+     },
+     "prices": {
+      "items": {
+       "$ref": "#/components/schemas/StopPriceOut"
+      },
+      "type": "array",
+      "title": "Prices",
+      "default": []
      }
     },
     "type": "object",
@@ -42169,10 +42231,114 @@
        }
       ],
       "title": "Menu Id"
+     },
+     "prices": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/StopPriceIn"
+        },
+        "type": "array",
+        "maxItems": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prices"
      }
     },
     "type": "object",
     "title": "StopPatch"
+   },
+   "StopPriceIn": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Product Id"
+     },
+     "variant_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Id"
+     },
+     "price_cents": {
+      "type": "integer",
+      "maximum": 10000000.0,
+      "minimum": 0.0,
+      "title": "Price Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "price_cents"
+    ],
+    "title": "StopPriceIn",
+    "description": "An item's price at this stop; with ``variant_id``, one size's."
+   },
+   "StopPriceOut": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Product Id"
+     },
+     "variant_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Id"
+     },
+     "price_cents": {
+      "type": "integer",
+      "maximum": 10000000.0,
+      "minimum": 0.0,
+      "title": "Price Cents"
+     },
+     "product_name": {
+      "type": "string",
+      "title": "Product Name"
+     },
+     "variant_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Name"
+     },
+     "usual_cents": {
+      "type": "integer",
+      "title": "Usual Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "price_cents",
+     "product_name",
+     "variant_name",
+     "usual_cents"
+    ],
+    "title": "StopPriceOut"
    },
    "StorefrontIn": {
     "properties": {
@@ -46681,6 +46847,18 @@
        }
       ],
       "title": "Postal Code"
+     },
+     "stop_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stop Id"
      },
      "client_order_id": {
       "type": "string",

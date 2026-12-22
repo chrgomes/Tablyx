@@ -42,9 +42,23 @@ with festival prices as separate products. Then choose it on the stop. During th
 usual menus on the POS and online. Items not on it can't be ordered (`product_unavailable`). Catering orders always
 use the usual menus. When the stop ends, the usual menus come back on the POS within a minute, or at once when the stop is ended from the POS.
 
+**Prices at a stop.** In the stop dialog, *Prices at this stop* lists items (or, for items with sizes, each size)
+with the price to charge during that stop, next to the usual price. They apply on the POS, online and in the offline
+kit while the stop runs, then the usual prices come back. *Go again* copies them with the stop. This works with or
+without an event menu, so festival prices no longer need separate products.
+
+**Ordering ahead for a stop.** When the truck has more than one stop coming up, the ordering page has an **Ordering
+for** choice. The menu, the prices and the pickup times are those of the chosen stop, and items not sold there are
+taken out of the cart (the customer is told which). Without a choice, the pickup time decides: an order for tomorrow
+is priced with tomorrow's stop's menu and prices.
+
 **Reports by stop.** *Reports → Sales* has a **By stop** table for any location with stops. For each stop it shows
 the orders, net sales, tips, average order and top items, with a total. Sales made outside any stop are under
 **No stop**, so the rows add up to the period's net sales. The API also takes `stop_id` to report on a single stop.
+Owners and managers who can see labour also get **Labour** and **Labour %** columns: each shift's paid hours and cost
+are shared among the stops it overlapped, by clock time; time outside any stop (driving, prep) is under **No stop**.
+The labour rows add up to the period's labour cost. A report filtered to one stop, channel or server has no labour
+split, because hours are kept per location.
 
 ## How it works
 
@@ -57,6 +71,9 @@ the orders, net sales, tips, average order and top items, with a total. Sales ma
 | Orders are tagged with their stop: POS orders when created, online orders by the stop covering the pickup time, offline orders by the stop covering their sale time | `orders.truck_stop_id`, `stops.service.stamp` |
 | Pickup address on the store, the checkout and the tracking page | `stops.service.pickup_address`, `PublicStoreOut.pickup_address`, `TrackOut.pickup_address` |
 | Reports by stop (same net sales as the totals, plus tips and top items), `stop_id` filter | `analytics/facts.py` (`by_stop`, `stop_items`), `analytics/service.py: _stops` |
+| Prices at a stop: product or size price, replacing the usual one while the stop runs (POS, online, offline kit and the offline price check) | `truck_stop_prices` (migration `d2e3f4a5b6c7`), `stops.service.set_prices` / `prices_at`, `menu/catalog.py: selling`, `price_for_location(prices=)` |
+| Ordering ahead for a chosen stop: menu, prices, pickup times; checkout prices the order at the stop it is collected at | `GET /public/stores/{slug}/menu?stop_id=`, `/slots?stop_id=`, `stop_id` on quote and checkout, `stops.service.selling_stop` |
+| Labour by stop: paid hours and cost shared by clock-time overlap | `analytics/facts.py: _split_by_stop`, `labour_by_stop` |
 | Back office | `frontend/src/app/admin/pages/stops.ts`, the switch in `locations.ts`, the table in `reports.ts` |
 | POS | `frontend/src/app/pos/stop-button.ts` |
 | Ordering page | `frontend/src/app/portal/menu-page.ts` (Find us today), `checkout-page.ts`, `track-page.ts` |
@@ -76,14 +93,16 @@ Migration `b0c1d2e3f4a5` adds `truck_stops` with row-level security, `orders.tru
 | A stop can use a different menu (existing menus, no new menu system) | Done | `test_event_menu_replaces_the_menu_during_its_stop`; walkthrough (Festival menu on the POS and online) |
 | Start or end a stop from the POS, with the current stop in the header | Done | `test_pos_starts_and_ends_a_stop_and_orders_are_tagged`; walkthrough |
 | Delivery off by default for trucks | Done | the storefront's `delivery_enabled` defaults to off (unchanged) |
+| A stop can have its own prices, on the POS and online | Done | `test_stop_prices_apply_on_the_pos_and_online_while_the_stop_runs`; walkthrough (market price for fries) |
+| Ordering ahead uses the chosen stop's menu, prices and pickup times | Done | `test_ordering_ahead_uses_the_chosen_stops_menu_prices_and_times`; walkthrough (order for tomorrow's market) |
+| Labour cost split by stop, adding up to the total | Done | `test_labour_is_split_by_stop`; walkthrough (Labour columns) |
 | Other business types are unaffected | Done | `test_trucks_sell_from_stops_and_others_do_not`, `test_restaurant_reports_have_no_stop_breakdown`; the full suite and the earlier walkthroughs pass |
 
 ## Not done / limits
 
-* The online menu follows the current stop, or the next one between stops. A customer ordering now for a later stop
-  with a different event menu sees the current stop's menu.
-* Labour cost is not split by stop. Staff hours stay on the location.
-* Festival prices are set by putting separate products on the event menu. There are no per-stop price lists.
+* Labour by stop shares each shift by clock time. It does not know who worked where if two stops overlap a shift
+  (stops never overlap each other, so this only splits a shift across consecutive stops).
+* Stop prices set an item's or a size's price. Modifier prices stay the same at every stop.
 * Stop locations are typed in. There is no map picker or GPS. The *Map* link opens a search for the place and address.
 * An offline tablet tags each sale with the stop covering its sale time when the sale uploads. It can't start or
   end a stop while offline.

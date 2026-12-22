@@ -15,7 +15,7 @@ from app.models import (
     TaxRate,
 )
 from app.models.enums import ENABLED_CHANNELS, OrderChannel, OrderItemStatus, OrderStatus
-from app.modules.menu.catalog import offered_product_ids, price_for_location
+from app.modules.menu.catalog import price_for_location, selling
 from app.modules.orders import pricing
 from app.modules.orders.schemas import Approval, ItemIn, OrderCreate
 from app.modules.platform import billing
@@ -91,9 +91,11 @@ def recalculate(ctx: Ctx, order: Order) -> None:
 
 
 # ---------- items ----------
-def build_item(ctx: Ctx, location_id: uuid.UUID, data: ItemIn, offered: set[uuid.UUID]) -> OrderItem:
+def build_item(ctx: Ctx, location_id: uuid.UUID, data: ItemIn, offered: set[uuid.UUID],
+               prices: dict | None = None) -> OrderItem:
+    """``offered`` and ``prices``: what the location sells now (see ``catalog.selling``)."""
     product = ctx.db.get(Product, data.product_id)
-    priced = price_for_location(product, location_id) if product else None
+    priced = price_for_location(product, location_id, prices) if product else None
     if priced is None or product.id not in offered:
         raise AppError("Product is not available at this location", code="product_unavailable",
                        details={"product_id": str(data.product_id)})
@@ -130,7 +132,7 @@ def build_item(ctx: Ctx, location_id: uuid.UUID, data: ItemIn, offered: set[uuid
             raise AppError(f"{g.display_name or g.name}: choose at most {g.max_select}", code="modifier_too_many",
                            details={"modifier_group_id": str(gid)})
 
-    unit = variant.price_cents if variant else priced.price_cents
+    unit = priced.variant_price(variant) if variant else priced.price_cents
     mods = [mod for gid in groups for mod in chosen[gid]]
     mods_cents = sum(m.price_delta_cents for m in mods)
     item = OrderItem(
@@ -147,8 +149,8 @@ def build_item(ctx: Ctx, location_id: uuid.UUID, data: ItemIn, offered: set[uuid
 
 
 def add_items(ctx: Ctx, order: Order, items: list[ItemIn]) -> list[OrderItem]:
-    offered = offered_product_ids(ctx.db, order.location_id)
-    built = [build_item(ctx, order.location_id, i, offered) for i in items]
+    now = selling(ctx.db, order.location_id)  # a truck: the current stop's menu and prices
+    built = [build_item(ctx, order.location_id, i, now.offered, now.prices) for i in items]
     for item in built:
         order.items.append(item)
     return built

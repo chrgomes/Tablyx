@@ -47,7 +47,7 @@ from app.models.enums import (
 )
 from app.modules.kitchen import service as kitchen
 from app.modules.kitchen.realtime import notify as live
-from app.modules.menu.catalog import location_menu, offered_product_ids
+from app.modules.menu.catalog import location_menu, offered_product_ids, selling
 from app.modules.online import customers as accounts
 from app.modules.online import hours as hrs
 from app.modules.online import lifecycle, promos
@@ -197,25 +197,30 @@ def get_store(store: Store = Depends(store_dep)):
 
 
 @router.get("/stores/{slug}/menu")
-def get_menu(store: Store = Depends(store_dep)):
-    menu = location_menu(store.db, store.location.id, ahead=True)  # a truck stop's event menu, if any
+def get_menu(stop_id: uuid.UUID | None = None, store: Store = Depends(store_dep)):
+    # a truck: the menu and prices of the stop ordered for (default: the current or next stop)
+    menu = location_menu(store.db, store.location.id, ahead=True, stop_id=stop_id)
     for p in menu["products"]:  # internal fields stay internal
         p.pop("sku", None)
     return menu
 
 
-def _slots(store: Store, fulfillment: str) -> hrs.Slots:
+def _slots(store: Store, fulfillment: str, stop_id: uuid.UUID | None = None) -> hrs.Slots:
     sf = store.sf
+    wins = _stop_windows(store)  # a truck takes orders for its stops only
+    if wins is not None and stop_id is not None:  # ...and for one stop, when the customer chose it
+        stop = stops.selling_stop(store.db, store.location.id, stop_id=stop_id)
+        wins = [(stop.starts_at, stop.ends_at)] if stop else []
     return hrs.slots(sf.hours, store.tz, utcnow(), lead_minutes=lifecycle.lead_minutes(sf, fulfillment),
                      slot_minutes=sf.slot_minutes, days_ahead=sf.days_ahead, closed_until=sf.paused_until,
-                     stops=_stop_windows(store))  # a truck takes orders for its stops only
+                     stops=wins)
 
 
 @router.get("/stores/{slug}/slots", response_model=SlotsOut)
-def get_slots(fulfillment: str = "pickup", store: Store = Depends(store_dep)):
+def get_slots(fulfillment: str = "pickup", stop_id: uuid.UUID | None = None, store: Store = Depends(store_dep)):
     if fulfillment not in ("pickup", "delivery"):
         raise AppError("Unknown fulfillment", code="validation_error")
-    s = _slots(store, fulfillment)
+    s = _slots(store, fulfillment, stop_id)
     full = _full_slots(store) if store.sf.max_orders_per_slot else set()
     return SlotsOut(asap=s.asap if accepting(store.sf) and not store.read_only else None,
                     days=[TimeSlotDay(date=d.isoformat(), times=[t for t in ts if t not in full]) for d, ts in s.days])
@@ -254,9 +259,9 @@ def _build(ctx: Ctx, store: Store, body: QuoteIn, *, email: str | None, customer
     order = Order(location_id=loc.id, channel=OrderChannel.DELIVERY if delivery else OrderChannel.ONLINE,
                   status=OrderStatus.OPEN, paid_cents=0, tip_cents=0, refunded_cents=0,
                   delivery_fee_cents=sf.delivery_fee_cents if delivery else 0)
-    offered = offered_product_ids(store.db, loc.id, ahead=True)
+    sel = selling(store.db, loc.id, ahead=True, stop_id=body.stop_id)  # a truck: that stop's menu and prices
     for i in body.items:
-        order.items.append(orders.build_item(ctx, loc.id, _item_in(i), offered))
+        order.items.append(orders.build_item(ctx, loc.id, _item_in(i), sel.offered, sel.prices))
     orders.recalculate(ctx, order)
     promo = promo_error = delivery_error = None
     if body.promo_code:
@@ -372,7 +377,7 @@ def checkout(body: CheckoutIn, request: Request, response: Response, store: Stor
 
     if not accepting(sf) or store.read_only:
         raise Conflict("This restaurant is not taking online orders right now", code="store_paused")
-    slots = _slots(store, body.fulfillment)
+    slots = _slots(store, body.fulfillment, body.stop_id)
     when = body.scheduled_for
     if when is not None:
         when = when.astimezone(UTC).replace(second=0, microsecond=0)
@@ -397,8 +402,16 @@ def checkout(body: CheckoutIn, request: Request, response: Response, store: Stor
         raise AppError("A phone number is needed for delivery", code="phone_required")
 
     email = str(body.contact.email).lower()
+    lead = lifecycle.lead_minutes(sf, body.fulfillment)
+    promised = when or utcnow() + timedelta(minutes=lead)
+    pickup_stop = stops.covering(db, loc.id, promised) if stops.enabled(loc) else None
+    if body.stop_id is not None and (pickup_stop is None or pickup_stop.id != body.stop_id):
+        raise AppError("That pickup time isn't during the stop you chose; choose another time",
+                       code="time_unavailable")
+    # priced with the menu and prices of the stop the order is collected at
     q = QuoteIn(**body.model_dump(include={"items", "fulfillment", "promo_code", "use_reward", "tip_cents"}),
-                postal_code=body.address.postal_code if body.address else None)
+                postal_code=body.address.postal_code if body.address else None,
+                stop_id=pickup_stop.id if pickup_stop else None)
     cart = _build(_ctx(store, request), store, q, email=email, customer_id=customer.id if customer else None,
                   lock_promo=True)
     if cart.promo_error:
@@ -411,7 +424,6 @@ def checkout(body: CheckoutIn, request: Request, response: Response, store: Stor
         raise AppError("The tip is larger than the order", code="tip_too_large")
 
     order = cart.order
-    lead = lifecycle.lead_minutes(sf, body.fulfillment)
     order.order_number = orders.next_order_number(_ctx(store, request), loc.id)
     order.client_order_id = f"web:{body.client_order_id}"
     order.fulfillment_type = FulfillmentType(body.fulfillment)
@@ -420,7 +432,7 @@ def checkout(body: CheckoutIn, request: Request, response: Response, store: Stor
     order.customer_phone, order.sms_updates = body.contact.phone, body.contact.sms_updates
     order.notes = body.notes
     order.scheduled_for = when
-    order.promised_at = when or utcnow() + timedelta(minutes=lead)
+    order.promised_at = promised
     stops.stamp(db, order, order.promised_at)  # a truck: the stop the order is collected at
     order.payment_choice = body.payment
     order.delivery_address = body.address.model_dump() if body.address else None

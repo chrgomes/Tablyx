@@ -6,7 +6,7 @@ any) replaces the location's menus, and orders are tagged with the stop for repo
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Index, String
+from sqlalchemy import CheckConstraint, DateTime, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk
@@ -29,3 +29,18 @@ class TruckStop(UUIDPk, Timestamps, TenantScoped, Base):
     menu_id: Mapped[uuid.UUID | None] = fk("menus.id", nullable=True, ondelete="SET NULL", index=False)
     created_by_employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL",
                                                           index=False)
+
+
+class TruckStopPrice(UUIDPk, Timestamps, TenantScoped, Base):
+    """A price at one stop (festival prices): replaces the item's price, or one size's, while the stop runs."""
+    __tablename__ = "truck_stop_prices"
+    __table_args__ = (
+        UniqueConstraint("stop_id", "product_id", "variant_id", postgresql_nulls_not_distinct=True,
+                         name="uq_truck_stop_prices_item"),
+        CheckConstraint("price_cents >= 0", name="price_not_negative"),
+    )
+
+    stop_id: Mapped[uuid.UUID] = fk("truck_stops.id", ondelete="CASCADE", index=False)
+    product_id: Mapped[uuid.UUID] = fk("products.id", ondelete="CASCADE", index=False)
+    variant_id: Mapped[uuid.UUID | None] = fk("product_variants.id", nullable=True, ondelete="CASCADE", index=False)
+    price_cents: Mapped[int] = mapped_column(Integer)
