@@ -457,6 +457,7 @@ def create_station(body: StationIn, ctx: Ctx = Depends(require(P.KITCHEN_MANAGE)
     _loc(ctx, body.location_id)
     ks.default_station(ctx.db, body.location_id)
     _check_printer(ctx, body.printer_id, body.location_id)
+    _check_printer(ctx, body.label_printer_id, body.location_id)
     if ctx.db.scalar(select(KitchenStation).where(KitchenStation.location_id == body.location_id,
                                                   func.lower(KitchenStation.name) == body.name.lower())):
         raise Conflict("A station with that name already exists", code="duplicate_name")
@@ -475,8 +476,9 @@ def patch_station(station_id: uuid.UUID, body: StationPatch, ctx: Ctx = Depends(
     st = get_or_404(ctx.db, KitchenStation, station_id, "Station")
     ctx.principal.require_location(st.location_id)
     data = body.model_dump(exclude_unset=True)
-    if "printer_id" in data:
-        _check_printer(ctx, data["printer_id"], st.location_id)
+    for k in ("printer_id", "label_printer_id"):
+        if k in data:
+            _check_printer(ctx, data[k], st.location_id)
     if st.is_default and data.get("is_active") is False:
         raise Conflict("The default station cannot be turned off", code="default_station")
     if data.get("name") and data["name"].lower() != st.name.lower() and ctx.db.scalar(select(KitchenStation).where(

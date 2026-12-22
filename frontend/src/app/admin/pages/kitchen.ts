@@ -35,7 +35,7 @@ const SKIP = 'none';
           optionally, its own printer. Items with no routing rule go to the default station.</p>
           <button class="btn btn-primary text-nowrap align-self-start" (click)="editStation()" data-test="add-station"><i class="bi bi-plus-lg me-1"></i>Add station</button></div>
         <div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
-          <thead><tr><th>Station</th><th>Type</th><th>Printer</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Station</th><th>Type</th><th>Printer</th><th>Cup labels</th><th>Status</th><th></th></tr></thead>
           <tbody>
             @for (s of stations(); track s.id) {
               <tr [class.text-secondary]="!s.is_active">
@@ -43,6 +43,7 @@ const SKIP = 'none';
                   @if (s.is_default) { <span class="badge text-bg-primary ms-1">Default</span> }</td>
                 <td><i class="bi me-1" [class]="kindIcon(s.kind)"></i>{{ kindLabel(s.kind) }}</td>
                 <td>{{ printerName(s.printer_id) }}</td>
+                <td [attr.data-test]="'labels-' + s.name">{{ printerName(s.label_printer_id ?? null) }}</td>
                 <td><span class="badge" [class]="s.is_active ? 'text-bg-success' : 'text-bg-secondary'">{{ s.is_active ? 'Active' : 'Off' }}</span></td>
                 <td class="text-end text-nowrap">
                   <button class="btn btn-sm btn-outline-secondary me-1" (click)="editStation(s)" aria-label="Edit"><i class="bi bi-pencil"></i></button>
@@ -173,6 +174,11 @@ const SKIP = 'none';
             <select id="sp" class="form-select" name="printer" [(ngModel)]="station.printer_id">
               <option [ngValue]="null">No printer</option>
               @for (p of printers(); track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }</select></div>
+          <div class="col-6"><label class="form-label" for="sl">Cup labels</label>
+            <select id="sl" class="form-select" name="labels" [(ngModel)]="station.label_printer_id" data-test="station-labels">
+              <option [ngValue]="null">No labels</option>
+              @for (p of printers(); track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }</select>
+            <div class="form-text">A sticker for each cup this station makes: number, name, drink, size and options.</div></div>
           <div class="col-6"><label class="form-label" for="so">Order on screen</label>
             <input id="so" type="number" class="form-control" name="sort" [(ngModel)]="station.sort_order"></div>
           @if (station.id && !station.is_default) {
@@ -345,7 +351,10 @@ export class KitchenPage {
   kindLabel(k: StationKind) { return STATION_KINDS.find((x) => x.value === k)?.label ?? k; }
   kindIcon(k: StationKind) { return STATION_KINDS.find((x) => x.value === k)?.icon ?? 'bi-egg-fried'; }
   printerName(id: string | null) { return id ? this.printers().find((p) => p.id === id)?.name ?? '—' : '—'; }
-  stationsFor(printerId: string) { return this.stations().filter((s) => s.printer_id === printerId).map((s) => s.name).join(', '); }
+  stationsFor(printerId: string) {
+    return this.stations().filter((s) => s.printer_id === printerId || s.label_printer_id === printerId)
+      .map((s) => s.label_printer_id === printerId && s.printer_id !== printerId ? `${s.name} (cup labels)` : s.name).join(', ');
+  }
   productName(id: string) { return this.products().find((p) => p.id === id)?.name ?? '…'; }
   protocolLabel(p: PrinterProtocol) {
     return p === 'star_cloudprnt' ? 'Star CloudPRNT' : p === 'epson_sdp' ? 'Epson Server Direct Print' : 'USB / Bluetooth';
@@ -356,14 +365,15 @@ export class KitchenPage {
   // ---------- stations ----------
   editStation(s?: KitchenStation) {
     this.station = s ? { ...s, color: s.color ?? '#6c757d' }
-      : { name: '', kind: 'general', color: '#6c757d', sort_order: this.stations().length, printer_id: null, is_active: true };
+      : { name: '', kind: 'general', color: '#6c757d', sort_order: this.stations().length, printer_id: null, label_printer_id: null, is_active: true };
   }
   async saveStation() {
     const s = this.station, loc = this.ctx.location();
     if (!s || !loc) return;
     this.busy.set(true);
     try {
-      const body = { name: s.name, kind: s.kind, color: s.color, sort_order: s.sort_order, printer_id: s.printer_id ?? null };
+      const body = { name: s.name, kind: s.kind, color: s.color, sort_order: s.sort_order, printer_id: s.printer_id ?? null,
+        label_printer_id: s.label_printer_id ?? null };
       if (s.id) await this.api.patch(`/kitchen-stations/${s.id}`, s.is_default ? body : { ...body, is_active: s.is_active });
       else await this.api.post('/kitchen-stations', { ...body, location_id: loc.id });
       this.station = null;

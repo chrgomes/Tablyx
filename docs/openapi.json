@@ -36002,7 +36002,8 @@
      "ticket",
      "void",
      "reprint",
-     "test"
+     "test",
+     "label"
     ],
     "title": "PrintJobKind"
    },
@@ -41692,6 +41693,18 @@
        }
       ],
       "title": "Printer Id"
+     },
+     "label_printer_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label Printer Id"
      }
     },
     "type": "object",
@@ -41776,6 +41789,18 @@
        }
       ],
       "title": "Printer Id"
+     },
+     "label_printer_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label Printer Id"
      }
     },
     "type": "object",
@@ -41864,6 +41889,18 @@
        }
       ],
       "title": "Printer Id"
+     },
+     "label_printer_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label Printer Id"
      }
     },
     "type": "object",

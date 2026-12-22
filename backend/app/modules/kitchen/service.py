@@ -143,6 +143,7 @@ def fire(db: Session, order: Order, items: list[OrderItem], *, rush: bool = Fals
         db.add(t)
         tickets.append(t)
         _queue_print(db, st, t, PrintJobKind.TICKET)
+        _queue_labels(db, st, t)
     db.flush()
     _sync_order(db, order)
     notify(db, order.location_id, "kitchen")
@@ -162,6 +163,18 @@ def _queue_print(db: Session, station: KitchenStation | None, t: KitchenTicket, 
     db.add(job)
     printer_job_queued(db, printer)
     return job
+
+
+def _queue_labels(db: Session, station: KitchenStation, t: KitchenTicket) -> None:
+    """Cup labels for a station with a label printer: one job (one sticker) per cup."""
+    if station.label_printer_id is None:
+        return
+    printer = db.get(KitchenPrinter, station.label_printer_id)
+    if printer is None or not printer.is_active:
+        return
+    for doc in printing.label_documents(t, db.get(Location, t.location_id).timezone):
+        db.add(PrintJob(printer_id=printer.id, ticket_id=t.id, kind=PrintJobKind.LABEL, document=doc))
+    printer_job_queued(db, printer)
 
 
 def printer_job_queued(db: Session, printer: KitchenPrinter) -> None:

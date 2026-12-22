@@ -40,6 +40,9 @@ class KitchenStation(UUIDPk, Timestamps, TenantScoped, Base):
     # Catch-all: items with no routing rule go here. Exactly one per location (partial unique index).
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
     printer_id: Mapped[uuid.UUID | None] = fk("kitchen_printers.id", nullable=True, ondelete="SET NULL")
+    # Cup labels (cafés): a sticker for each cup or item sent to this station, on a label printer.
+    label_printer_id: Mapped[uuid.UUID | None] = fk("kitchen_printers.id", nullable=True, ondelete="SET NULL",
+                                                    index=False)
 
 
 Index("uq_kitchen_stations_default", KitchenStation.location_id, unique=True,

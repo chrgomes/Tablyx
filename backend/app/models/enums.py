@@ -163,6 +163,7 @@ class PrintJobKind(StrEnum):
     VOID = "void"
     REPRINT = "reprint"
     TEST = "test"
+    LABEL = "label"  # a cup label: one item, one sticker
 
 
 # ---------- Phase 4: online, mobile and QR ordering ----------
