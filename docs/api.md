@@ -317,4 +317,10 @@ See [cafe-checklist.md](cafe-checklist.md).
 * Meal deals: modifiers take `product_id` (the item the choice makes; `invalid_product`, `nested_deal`). An order
   line for a product with such choices is billed once and stores `components` (`product_id`, `name`, `quantity`,
   `modifiers`, `deal`); the kitchen gets a ticket item per component.
+* Customer displays: device role `customer_display`; `PATCH /devices/{id}` takes `paired_pos_id` (a POS terminal at
+  the same location; `wrong_device_role`, `invalid_pos`) or `unpair: true`. The till sends
+  `PUT /pos/display {order_id, stage: idle|order|paying|done, change_cents}` (204; `invalid_order`), which raises the
+  live event `display`. `GET /display/current` (customer display or POS device) returns `{restaurant_name,
+  location_name, paired, pos_name, stage, order, change_cents, server_time}`; `order` has the lines, subtotal, discount,
+  taxes, tip, total, paid and balance. A finished sale shows for 30 seconds.
 

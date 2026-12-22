@@ -292,7 +292,7 @@
 }
 
 @if (checkout() && order(); as o) {
-  <app-checkout-dialog [order]="o" (changed)="onPaid($event)" (closed)="checkout.set(false)" (finished)="checkoutFinished()" (receipt)="showReceipt($event)" />
+  <app-checkout-dialog [order]="o" (changed)="onPaid($event)" (closed)="checkout.set(false)" (finished)="checkoutFinished()" (receipt)="showReceipt($event)" (paid)="lastChange = $event.change_cents ?? 0" />
 }
 
 @if (approval(); as a) {

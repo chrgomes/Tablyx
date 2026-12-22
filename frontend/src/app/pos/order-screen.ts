@@ -10,6 +10,7 @@ import { VOID_CODES } from '../core/analytics';
 import { Modal } from '../shared/modal';
 import { MoneyPipe } from '../shared/money';
 import { Toasts } from '../shared/toast';
+import { CustomerDisplay } from './customer-display';
 import { ApprovalDialog } from './approval-dialog';
 import { CheckoutDialog } from './checkout-dialog';
 import { ItemChoice, ProductDialog } from './product-dialog';
@@ -113,7 +114,23 @@ export class OrderScreen {
   private custKey = computed(() => { const o = this.order(); return o?.customer_id ? `${o.customer_id}:${o.payment_status}:${o.loyalty_reward}` : ''; });
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
+  private display = inject(CustomerDisplay);
+  lastChange = 0;
+
   constructor() {
+    // the customer display (cafés): this order, its stage, and the change once paid
+    effect(() => {
+      const o = this.order();
+      const paying = this.checkout();
+      untracked(() => {
+        if (!o) { this.display.show(null, 'idle'); return; }
+        const version = `${o.total_cents}|${o.paid_cents}|${o.items.length}|${o.items.filter((i) => i.status === 'voided').length}|${o.customer_name}`;
+        if (o.status === 'closed' && o.paid_cents) { this.display.show(o.id, 'done', this.lastChange, version); return; }
+        const shown = o.items.some((i) => i.status !== 'voided') && o.status !== 'voided' && o.status !== 'closed';
+        this.display.show(shown ? o.id : null, paying ? 'paying' : 'order', 0, version);
+      });
+    });
+    inject(DestroyRef).onDestroy(() => this.display.show(null, 'idle'));
     effect(() => {
       const key = this.custKey();
       untracked(() => {

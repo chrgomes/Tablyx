@@ -91,7 +91,7 @@ export interface Employee {
   hourly_rate_cents: number | null; hired_on?: string | null; ended_on?: string | null;
 }
 
-export type DeviceRole = 'pos' | 'kds' | 'expo' | 'takeout' | 'display';
+export type DeviceRole = 'pos' | 'kds' | 'expo' | 'takeout' | 'display' | 'customer_display';
 export type DeviceCategory = 'phone' | 'tablet' | 'desktop' | 'laptop' | 'unknown';
 export interface Capabilities {
   category: DeviceCategory; os_name: string | null; os_version: string | null; browser_name: string | null;
@@ -100,7 +100,7 @@ export interface Capabilities {
 }
 export interface Device extends Capabilities {
   id: Uuid; name: string; location_id: Uuid; role: DeviceRole; status: 'active' | 'disabled' | 'revoked';
-  default_reader_id?: Uuid | null; offline_enabled?: boolean; last_seen_at: string | null; registered_by_employee_id: Uuid | null; created_at: string;
+  default_reader_id?: Uuid | null; offline_enabled?: boolean; paired_pos_id?: Uuid | null; last_seen_at: string | null; registered_by_employee_id: Uuid | null; created_at: string;
 }
 export interface CurrentDevice { device: Device; location_name: string; restaurant_name: string; tenant_id: Uuid; location: ServiceSettings & { business_type: BusinessType }; }
 

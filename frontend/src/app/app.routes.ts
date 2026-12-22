@@ -19,6 +19,8 @@ export const routes: Routes = [
   // so is the takeout screen (Takeout display: pickup and delivery orders only)
   { path: 'takeout', loadComponent: () => import('./kds/kds-page').then((m) => m.KdsPage) },
   { path: 'board', loadComponent: () => import('./board/board-page').then((m) => m.BoardPage) },
+  // the customer display at the counter (a paired screen, or a second window on the POS for a second monitor)
+  { path: 'display', loadComponent: () => import('./board/customer-display').then((m) => m.CustomerDisplayPage) },
   { path: 'order', loadChildren: () => import('./portal/portal.routes').then((m) => m.PORTAL_ROUTES) },
   { path: 'catering/:token', loadComponent: () => import('./portal/catering-quote').then((m) => m.CateringQuotePage) },
   { path: 'r/:token', loadComponent: () => import('./portal/receipt-page').then((m) => m.ReceiptPage) },

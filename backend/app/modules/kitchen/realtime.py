@@ -21,7 +21,7 @@ from app.core.config import get_settings
 
 log = logging.getLogger(__name__)
 CHANNEL = "tablyx_events"
-TOPICS = ("kitchen", "orders", "print", "config", "assist")
+TOPICS = ("kitchen", "orders", "print", "config", "assist", "display")
 
 
 def notify(db: Session, location_id: uuid.UUID, topic: str) -> None:

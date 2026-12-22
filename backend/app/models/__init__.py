@@ -36,6 +36,7 @@ from app.models.platform import (
     TenantUsageDaily,
 )
 from app.models.offline import OfflineKit, OfflineSync
+from app.models.display import CustomerDisplayState
 from app.models.stops import TruckStop, TruckStopPrice
 from app.models.payments import (
     LocationPaymentSettings, MerchantAccount, Payment, PaymentEvent, Refund, TerminalReader, WebhookEvent,
@@ -47,6 +48,7 @@ from app.models.workforce import (
 from app.models.tenancy import Location, LocationCounter, Restaurant, TaxCategory, TaxRate, TaxRateCategory, Tenant
 
 __all__ = [
+    "CustomerDisplayState",
     "BillingEvent", "SubscriptionInvoice", "TenantSubscription",
     "BetaInvite", "Plan", "PlatformAuditLog", "PlatformUser", "SupportGrant", "TenantFeedback", "TenantNote", "TenantOverride",
     "TenantUsageDaily", "OfflineKit", "OfflineSync", "TruckStop", "TruckStopPrice",
