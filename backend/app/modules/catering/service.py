@@ -205,7 +205,7 @@ def set_lines(ctx: Ctx, event: CateringEvent, order: Order, lines: list[LineIn],
         raise Conflict(f"This catering order is {event.status.value}", code="catering_not_editable")
     if any(i.status == OrderItemStatus.SENT for i in order.items):
         raise Conflict("The kitchen already has this order", code="already_in_kitchen")
-    offered = offered_product_ids(ctx.db, order.location_id)
+    offered = offered_product_ids(ctx.db, order.location_id, events=False)  # not today's truck stop menu
     built = [build_line(ctx, order.location_id, ln, offered) for ln in lines]
     order.items = [i for i in order.items if i.status == OrderItemStatus.VOIDED] + built
     if discount is not None:

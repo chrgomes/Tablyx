@@ -72,10 +72,11 @@ class Window:
 class Filters:
     channels: tuple[OrderChannel, ...] = ()
     employee_id: uuid.UUID | None = None  # the server on the order
+    stop_id: uuid.UUID | None = None  # a truck stop (quick service part 2)
 
     @property
     def any(self) -> bool:
-        return bool(self.channels or self.employee_id)
+        return bool(self.channels or self.employee_id or self.stop_id)
 
 
 @dataclass
@@ -84,6 +85,7 @@ class Bucket:
     gross: int = 0
     discounts: int = 0
     refunds: int = 0  # sales part of refunds
+    tips: int = 0  # kept for the by-stop breakdown
 
     @property
     def net(self) -> int:
@@ -130,6 +132,9 @@ class Facts:
     by_hour: dict[int, Bucket] = field(default_factory=lambda: defaultdict(Bucket))  # local hour of closing
     by_employee: dict[uuid.UUID, Bucket] = field(default_factory=lambda: defaultdict(Bucket))
     by_location: dict[uuid.UUID, Bucket] = field(default_factory=lambda: defaultdict(Bucket))
+    by_stop: dict[uuid.UUID | None, Bucket] = field(default_factory=lambda: defaultdict(Bucket))  # None: no stop
+    stop_items: dict[uuid.UUID | None, dict[str, int]] = field(  # item name -> quantity sold at each stop
+        default_factory=lambda: defaultdict(lambda: defaultdict(int)))
     products: dict[str, ProductRow] = field(default_factory=dict)
     payments: dict[str, dict[str, int]] = field(default_factory=dict)  # method -> count, amount, tips
     # labour
@@ -219,15 +224,17 @@ def _order_filters(q, w: Window, f: Filters):  # noqa: ANN001, ANN202
         q = q.where(Order.channel.in_(f.channels))
     if f.employee_id:
         q = q.where(Order.server_employee_id == f.employee_id)
+    if f.stop_id:
+        q = q.where(Order.truck_stop_id == f.stop_id)
     return q
 
 
 def _sales(db: Session, w: Window, f: Filters, hours: Hours, out: Facts) -> None:
     rows = db.execute(_order_filters(select(
         Order.closed_at, Order.channel, Order.subtotal_cents, Order.discount_cents, Order.tax_cents, Order.tip_cents,
-        Order.delivery_fee_cents, Order.guest_count, Order.server_employee_id,
+        Order.delivery_fee_cents, Order.guest_count, Order.server_employee_id, Order.truck_stop_id,
     ).where(Order.status == OrderStatus.CLOSED, Order.closed_at >= w.start, Order.closed_at < w.end), w, f)).all()
-    for closed_at, channel, sub, disc, tax, tip, fee, guests, server in rows:
+    for closed_at, channel, sub, disc, tax, tip, fee, guests, server, stop in rows:
         out.orders += 1
         out.gross += sub
         out.discounts += disc
@@ -239,7 +246,9 @@ def _sales(db: Session, w: Window, f: Filters, hours: Hours, out: Facts) -> None
             out.orders_with_guests += 1
             out.net_with_guests += sub - disc
         buckets = [out.by_channel[channel.value], out.by_day[hours.day_of(closed_at).isoformat()],
-                   out.by_hour[closed_at.astimezone(hours.tz).hour], out.by_location[w.location.id]]
+                   out.by_hour[closed_at.astimezone(hours.tz).hour], out.by_location[w.location.id],
+                   out.by_stop[stop]]
+        out.by_stop[stop].tips += tip
         if server:
             buckets.append(out.by_employee[server])
         for b in buckets:
@@ -253,12 +262,14 @@ def _items(db: Session, w: Window, f: Filters, cat: Catalog, out: Facts) -> None
     rows = db.execute(_order_filters(select(
         OrderItem.product_id, func.max(OrderItem.name), func.sum(OrderItem.quantity),
         func.sum(OrderItem.line_total_cents),
-        func.sum(OrderItem.line_total_cents - func.coalesce(share, 0)),
+        func.sum(OrderItem.line_total_cents - func.coalesce(share, 0)), Order.truck_stop_id,
     ).join(Order, Order.id == OrderItem.order_id).where(
         Order.status == OrderStatus.CLOSED, Order.closed_at >= w.start, Order.closed_at < w.end,
         OrderItem.status != OrderItemStatus.VOIDED), w, f)
-        .group_by(OrderItem.product_id, case((OrderItem.product_id.is_(None), OrderItem.name)))).all()
-    for pid, name, qty, gross, net in rows:
+        .group_by(OrderItem.product_id, case((OrderItem.product_id.is_(None), OrderItem.name)),
+                  Order.truck_stop_id)).all()
+    for pid, name, qty, gross, net, stop in rows:
+        out.stop_items[stop][name] += int(qty or 0)
         key = str(pid) if pid else f"name:{name}"
         row = out.products.get(key)
         if row is None:
@@ -273,11 +284,11 @@ def _items(db: Session, w: Window, f: Filters, cat: Catalog, out: Facts) -> None
 def _refunds(db: Session, w: Window, f: Filters, hours: Hours, out: Facts) -> None:
     rows = db.execute(_order_filters(select(
         Refund.amount_cents, Refund.succeeded_at, Order.channel, Order.subtotal_cents, Order.discount_cents,
-        Order.tax_cents, Order.total_cents, Order.tip_cents, Order.server_employee_id,
+        Order.tax_cents, Order.total_cents, Order.tip_cents, Order.server_employee_id, Order.truck_stop_id,
     ).join(Order, Order.id == Refund.order_id).where(
         Refund.state == RefundState.SUCCEEDED, Refund.succeeded_at >= w.start, Refund.succeeded_at < w.end),
         w, f)).all()
-    for amount, at, channel, sub, disc, tax, total, tip, server in rows:
+    for amount, at, channel, sub, disc, tax, total, tip, server, stop in rows:
         paid = (total or 0) + (tip or 0)
         sales = int(D(amount) * (sub - disc) / paid) if paid else 0
         out.refunds += amount
@@ -285,7 +296,7 @@ def _refunds(db: Session, w: Window, f: Filters, hours: Hours, out: Facts) -> No
         out.refund_sales += sales
         out.refund_tax += int(D(amount) * tax / paid) if paid else 0
         buckets = [out.by_channel[channel.value], out.by_day[hours.day_of(at).isoformat()],
-                   out.by_location[w.location.id]]
+                   out.by_location[w.location.id], out.by_stop[stop]]
         if server:
             buckets.append(out.by_employee[server])
         for b in buckets:
@@ -363,6 +374,8 @@ def _kitchen(db: Session, w: Window, f: Filters, out: Facts) -> None:
         KitchenTicket.done_at.is_not(None), KitchenTicket.fired_at >= w.start, KitchenTicket.fired_at < w.end)
     if f.channels:
         q = q.where(KitchenTicket.channel.in_(f.channels))
+    if f.stop_id:
+        q = q.where(KitchenTicket.order_id.in_(select(Order.id).where(Order.truck_stop_id == f.stop_id)))
     n, total, late = db.execute(q).one()
     out.tickets_done += n
     out.ticket_seconds += float(total or 0)

@@ -35,6 +35,7 @@ class Query:
     compare_end: date | None = None
     channels: tuple[OrderChannel, ...] = ()
     employee_id: uuid.UUID | None = None
+    stop_id: uuid.UUID | None = None  # one truck stop (quick service part 2)
 
 
 @dataclass
@@ -65,7 +66,7 @@ class Run:
             "comparison": ({"mode": self.query.compare, "start": self.compare.start, "end": self.compare.end,
                             "days": self.compare.days} if self.compare else None),
             "filters": {"channels": [c.value for c in self.query.channels],
-                        "employee_id": self.query.employee_id},
+                        "employee_id": self.query.employee_id, "stop_id": self.query.stop_id},
             "generated_at": self.generated_at,
             "permissions": sorted(p for p in self.perms if p.startswith("analytics.")),
         }
@@ -128,7 +129,7 @@ def run(ctx: Ctx, q: Query) -> Run:
         raise AppError("The period has not started yet", code="invalid_period")
     partial = per.end >= today
     catalog = Catalog.load(ctx.db)
-    f = Filters(q.channels, q.employee_id)
+    f = Filters(q.channels, q.employee_id, q.stop_id)
     w, days = _windows(locs, per, now=now)
     cur = collect(ctx.db, w, f, catalog=catalog, business_days=days)
     prev = None
@@ -262,7 +263,31 @@ def sales(ctx: Ctx, r: Run) -> dict:
         out["employees"] = _employees(ctx, r.cur)
     if len(r.locations) > 1:
         out["by_location"] = _locations(r)
+    if any(loc.truck_stops for loc in r.locations) or any(k is not None for k in r.cur.by_stop):
+        out["by_stop"] = _stops(ctx, r.cur)
     return out
+
+
+def _stops(ctx: Ctx, f: Facts) -> list[dict]:
+    """Sales, tips and items at each truck stop; orders sold at no stop make the last row, so the rows add up to the
+    period's net sales."""
+    from app.models import TruckStop
+
+    ids = [k for k in f.by_stop if k is not None]
+    stops = {s.id: s for s in ctx.db.scalars(select(TruckStop).where(TruckStop.id.in_(ids)))} if ids else {}
+    rows = []
+    for sid, b in f.by_stop.items():
+        s = stops.get(sid)
+        items = f.stop_items.get(sid, {})
+        rows.append({
+            "stop_id": sid, "place_name": s.place_name if s else ("Former stop" if sid else "No stop"),
+            "address": s.address if s else None, "starts_at": s.starts_at if s else None,
+            "ends_at": s.ends_at if s else None, "orders": b.orders, "net_cents": b.net, "tips_cents": b.tips,
+            "average_cents": round(b.net / b.orders) if b.orders else None, "items": sum(items.values()),
+            "top_items": [{"name": n, "quantity": q}
+                          for n, q in sorted(items.items(), key=lambda x: (-x[1], x[0]))[:5]],
+        })
+    return sorted(rows, key=lambda r: (r["stop_id"] is None, r["starts_at"].timestamp() if r["starts_at"] else 0))
 
 
 def financial(ctx: Ctx, r: Run) -> dict:

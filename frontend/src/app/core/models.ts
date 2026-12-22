@@ -44,7 +44,16 @@ export type Location = {
 export type BusinessType = 'restaurant' | 'quick_service' | 'food_truck' | 'food_cart';
 export interface ServiceSettings { counter_mode: boolean; fire_after_payment: boolean; ask_customer_name: boolean; show_floor: boolean;
   /** Cash-only offline mode on one tablet (counter service only). */
-  offline_cash: boolean; }
+  offline_cash: boolean;
+  /** Sells from truck stops: online ordering, menus and reports follow the current stop. */
+  truck_stops: boolean; }
+
+/** Quick service part 2: where and when a truck sells. */
+export interface TruckStop {
+  id: Uuid; location_id: Uuid; place_name: string; address: string | null; notes: string | null; starts_at: string; ends_at: string;
+  menu_id: Uuid | null; menu_name: string | null; status: 'upcoming' | 'current' | 'ended'; orders: number;
+}
+export interface PosStops { enabled: boolean; current: TruckStop | null; upcoming: TruckStop[]; menus: { id: Uuid; name: string }[]; }
 export const BUSINESS_TYPES: { value: BusinessType; label: string; icon: string; hint: string }[] = [
   { value: 'restaurant', label: 'Restaurant', icon: 'bi-shop', hint: 'Tables, servers, courses' },
   { value: 'quick_service', label: 'Quick service', icon: 'bi-cup-straw', hint: 'Order and pay at the counter' },
@@ -52,10 +61,10 @@ export const BUSINESS_TYPES: { value: BusinessType; label: string; icon: string;
   { value: 'food_cart', label: 'Cart or stand', icon: 'bi-basket', hint: 'One device, cash friendly' },
 ];
 export const BUSINESS_TYPE_DEFAULTS: Record<BusinessType, ServiceSettings> = {
-  restaurant: { counter_mode: false, fire_after_payment: false, ask_customer_name: false, show_floor: true, offline_cash: false },
-  quick_service: { counter_mode: true, fire_after_payment: true, ask_customer_name: true, show_floor: false, offline_cash: false },
-  food_truck: { counter_mode: true, fire_after_payment: true, ask_customer_name: true, show_floor: false, offline_cash: false },
-  food_cart: { counter_mode: true, fire_after_payment: true, ask_customer_name: true, show_floor: false, offline_cash: true },
+  restaurant: { counter_mode: false, fire_after_payment: false, ask_customer_name: false, show_floor: true, offline_cash: false, truck_stops: false },
+  quick_service: { counter_mode: true, fire_after_payment: true, ask_customer_name: true, show_floor: false, offline_cash: false, truck_stops: false },
+  food_truck: { counter_mode: true, fire_after_payment: true, ask_customer_name: true, show_floor: false, offline_cash: false, truck_stops: true },
+  food_cart: { counter_mode: true, fire_after_payment: true, ask_customer_name: true, show_floor: false, offline_cash: true, truck_stops: false },
 };
 /** Weekday "0" (Monday) … "6" (Sunday) -> [open, close] in HH:MM ("24:00" = midnight; a close before the open runs past midnight), or null when closed. */
 export type BusinessHours = Record<string, [string, string] | null>;

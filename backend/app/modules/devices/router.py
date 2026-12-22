@@ -76,6 +76,7 @@ class DeviceLocationOut(Schema):
     ask_customer_name: bool
     show_floor: bool
     offline_cash: bool = False
+    truck_stops: bool = False
 
 
 class CurrentDeviceOut(Schema):

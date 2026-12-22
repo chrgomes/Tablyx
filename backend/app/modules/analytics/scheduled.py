@@ -48,7 +48,7 @@ def locations(ctx: Ctx, r: service.Run) -> dict:
     """Each location side by side for the same period, with the combined total. Needs analytics.compare."""
     ctx.principal.require(P.ANALYTICS_COMPARE)
     keys = [k for k in COMPARE_KEYS if kpis.allowed(kpis.KPIS[k], r.perms)]
-    f = Filters(r.query.channels, r.query.employee_id)
+    f = Filters(r.query.channels, r.query.employee_id, r.query.stop_id)
     catalog = Catalog.load(ctx.db)
     rows = []
     for loc in r.locations:

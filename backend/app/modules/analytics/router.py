@@ -47,9 +47,10 @@ def report_query(
     compare_end: date | None = None,
     channel: list[OrderChannel] = Query(default=[]),
     employee_id: uuid.UUID | None = Query(default=None, description="The server on the order (needs analytics.labour)"),
+    stop_id: uuid.UUID | None = Query(default=None, description="One truck stop: only orders sold at it"),
 ) -> service.Query:
     return service.Query(tuple(location_id), period, start, end, compare, compare_start, compare_end, tuple(channel),
-                         employee_id)
+                         employee_id, stop_id)
 
 
 @router.get("/kpis")

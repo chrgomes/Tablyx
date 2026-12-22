@@ -38,6 +38,10 @@ const PROVINCES = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', '
                 @if (s.pickup_enabled) { <button class="btn" [class]="p.fulfillment() === 'pickup' ? 'btn-brand' : 'btn-outline-secondary'" (click)="setMode('pickup')">Pickup</button> }
                 @if (s.delivery_enabled) { <button class="btn" [class]="p.fulfillment() === 'delivery' ? 'btn-brand' : 'btn-outline-secondary'" (click)="setMode('delivery')" data-test="co-delivery">Delivery</button> }
               </div>
+              @if (s.stops_mode && p.fulfillment() === 'pickup') {
+                <p class="small mb-3" data-test="co-stop"><i class="bi bi-geo-alt me-1"></i>@if (s.current_stop) { Pick up at <strong>{{ s.pickup_address }}</strong>. } @else { We're not parked right now: choose a time at one of our next stops. }
+                  An order for a later time is picked up at the stop we're at then.</p>
+              }
               <h2 class="h6">When</h2>
               <select class="form-select" [(ngModel)]="when" name="when" data-test="when" aria-label="Pickup or delivery time">
                 @if (slots()?.asap) { <option value="">As soon as possible (about {{ slots()!.asap | date: 'shortTime' }})</option> }

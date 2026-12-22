@@ -25,6 +25,7 @@ export const ADMIN_ROUTES: Routes = [{
     { path: 'catering/setup', loadComponent: () => import('./pages/catering-setup').then((m) => m.CateringSetupPage) },
     { path: 'catering/production', loadComponent: () => import('./pages/catering-production').then((m) => m.CateringProductionPage) },
     { path: 'catering/:id', loadComponent: () => import('./pages/catering-event').then((m) => m.CateringEventPage) },
+    { path: 'stops', loadComponent: () => import('./pages/stops').then((m) => m.StopsPage) },
     { path: 'online', loadComponent: () => import('./pages/online').then((m) => m.OnlinePage) },
     { path: 'kitchen', loadComponent: () => import('./pages/kitchen').then((m) => m.KitchenPage) },
     { path: 'kitchen-performance', loadComponent: () => import('./pages/kitchen-performance').then((m) => m.KitchenPerformancePage) },

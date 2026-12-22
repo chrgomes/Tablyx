@@ -334,6 +334,9 @@ def save_order(db: Session, device: Device, loc: Location, ev: OrderEvent, now: 
         fulfillment_status=FulfillmentStatus.PICKED_UP, picked_up_at=closed_at,
         opened_at=opened_at, closed_at=closed_at, offline_kit_id=kit.id if kit else None, synced_at=now,
         sync_note="; ".join(notes)[:200] or None)
+    from app.modules.stops.service import stamp
+
+    stamp(db, order, closed_at)  # the truck stop it was sold at
     order.items = items
     order.taxes = [OrderTax(tax_rate_id=t["tax_rate_id"] if t["tax_rate_id"] and _rate_exists(db, t["tax_rate_id"])
                             else None, name=t["name"], rate_percent=t["rate_percent"],

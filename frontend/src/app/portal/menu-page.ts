@@ -6,6 +6,7 @@ import { ItemChoice, ProductDialog } from '../pos/product-dialog';
 import { MoneyPipe } from '../shared/money';
 import { Toasts } from '../shared/toast';
 import { PortalStore } from './portal-api';
+import { zonedText } from '../core/zoned';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -25,10 +26,34 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
             @if (!s.accepting_orders) {
               <span class="badge text-bg-warning">Not taking orders right now@if (s.paused_until) { · back {{ s.paused_until | date: 'shortTime' }} }</span>
             } @else if (s.is_open) { <span class="badge text-bg-success">Open now</span> }
+            @else if (s.stops_mode) { <span class="badge text-bg-secondary">@if (s.upcoming_stops?.length) { Closed · order for our next stop } @else { Closed }</span> }
             @else { <span class="badge text-bg-secondary">Closed · order ahead</span> }
             <span class="text-secondary"><i class="bi bi-clock me-1"></i>Ready in about {{ s.prep_minutes }} min</span>
-            <button class="btn btn-link btn-sm p-0" (click)="showHours.set(!showHours())">Hours</button>
+            @if (!s.stops_mode) { <button class="btn btn-link btn-sm p-0" (click)="showHours.set(!showHours())">Hours</button> }
           </div>
+          @if (s.stops_mode) {
+            <div class="card mb-3 find-us" data-test="find-us">
+              <div class="card-body">
+                <div class="small text-uppercase text-secondary fw-semibold mb-1"><i class="bi bi-geo-alt-fill text-brand me-1"></i>Find us today</div>
+                @if (s.current_stop; as c) {
+                  <div class="fs-5 fw-semibold" data-test="current-stop">{{ c.place_name }}</div>
+                  @if (c.address) { <div>{{ c.address }}</div> }
+                  <div class="small text-secondary">Here until {{ at(c.ends_at, 'time') }}@if (c.notes) { · {{ c.notes }} }</div>
+                  @if (c.address || c.place_name) { <a class="small" target="_blank" rel="noopener" [href]="mapLink(c.place_name, c.address)">Map</a> }
+                } @else {
+                  <div class="fw-semibold">We're not parked anywhere right now.</div>
+                }
+                @if (s.upcoming_stops?.length) {
+                  <div class="small fw-semibold mt-3 mb-1">Coming up</div>
+                  <ul class="list-unstyled small mb-0" data-test="upcoming-stops">
+                    @for (u of s.upcoming_stops; track u.starts_at) {
+                      <li class="mb-1"><span class="fw-semibold">{{ at(u.starts_at, 'day') }}, {{ at(u.starts_at, 'time') }}–{{ at(u.ends_at, 'time') }}</span> · {{ u.place_name }}@if (u.address) { <span class="text-secondary">, {{ u.address }}</span> }</li>
+                    }
+                  </ul>
+                }
+              </div>
+            </div>
+          }
           @if (showHours()) {
             <table class="table table-sm w-auto small mb-3"><tbody>
               @for (d of days; track $index) { <tr><td class="pe-4">{{ d }}</td><td>{{ hoursFor($index) }}</td></tr> }
@@ -113,6 +138,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     .product { border: 1px solid var(--bs-border-color); } .product:hover { border-color: var(--brand); }
     .thumb { width: 88px; height: 88px; object-fit: cover; border-radius: 8px; }
     .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .find-us { border-left: 4px solid var(--brand); }
     .cats { top: 56px; z-index: 10; } .cart { top: 72px; } :host { display: block; padding-bottom: 72px; }`,
 })
 export class PortalMenu {
@@ -127,6 +153,13 @@ export class PortalMenu {
   hoursFor(d: number) {
     const w = this.p.store()!.hours[String(d)] ?? [];
     return w.length ? w.map(([a, b]) => `${a}–${b}`).join(', ') : 'Closed';
+  }
+  /** Stop times in the truck's own time zone, wherever the customer's phone is set. */
+  at(iso: string, part: 'day' | 'time') {
+    return zonedText(iso, this.p.store()!.timezone, part === 'day' ? { weekday: 'short', month: 'short', day: 'numeric' } : { hour: 'numeric', minute: '2-digit' });
+  }
+  mapLink(place: string, address: string | null) {
+    return 'https://www.openstreetmap.org/search?query=' + encodeURIComponent([place, address].filter(Boolean).join(', '));
   }
   fromPrice(prod: PosProduct) { return prod.variants.length ? Math.min(...prod.variants.map((v) => v.price_cents)) : prod.price_cents; }
   groupsFor(prod: PosProduct) { return prod.modifier_group_ids.map((id) => this.p.groups().get(id)).filter((g) => !!g); }

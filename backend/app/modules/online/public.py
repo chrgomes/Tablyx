@@ -84,6 +84,7 @@ from app.modules.payments import service as payments
 from app.modules.payments.gateway import get_provider
 from app.modules.platform import billing
 from app.modules.platform.entitlements import features_of
+from app.modules.stops import service as stops
 
 router = APIRouter(prefix="/public", tags=["customer portal"])
 checkout_limiter = RateLimiter(limit=20, window_seconds=600)
@@ -158,15 +159,23 @@ def accepting(sf: Storefront) -> bool:
     return sf.enabled and not (sf.paused_until and sf.paused_until > utcnow())
 
 
+def _stop_windows(store: Store) -> list | None:
+    return stops.windows(store.db, store.location, utcnow(), store.sf.days_ahead)
+
+
 def store_out(store: Store) -> PublicStoreOut:
     sf, loc = store.sf, store.location
+    now = utcnow()
+    wins = _stop_windows(store)
+    plan = stops.upcoming(store.db, loc.id, now) if wins is not None else []
+    cur = next((s for s in plan if s.starts_at <= now), None)
     pay = payments.online_payment_config(store.db, loc.id) if sf.pay_online else None
     tips = payments.location_settings(store.db, loc.id)
     address = ", ".join(x for x in (loc.address_line1, loc.address_line2, loc.city, loc.province, loc.postal_code) if x)
     return PublicStoreOut(
         slug=sf.slug, name=store.name, restaurant_name=store.restaurant.name, description=sf.description,
         brand_color=sf.brand_color, logo_url=sf.logo_url, hero_image_url=sf.hero_image_url, address=address,
-        phone=loc.phone, timezone=loc.timezone, hours=sf.hours, is_open=hrs.is_open(sf.hours, store.tz, utcnow()),
+        phone=loc.phone, timezone=loc.timezone, hours=sf.hours, is_open=hrs.is_open(sf.hours, store.tz, now, wins),
         accepting_orders=accepting(sf) and not store.read_only, paused_until=sf.paused_until,
         pickup_enabled=sf.pickup_enabled,
         delivery_enabled=sf.delivery_enabled, delivery_fee_cents=sf.delivery_fee_cents,
@@ -176,7 +185,10 @@ def store_out(store: Store) -> PublicStoreOut:
         courier_delivery=sf.delivery_provider != DeliveryProviderCode.OWN, pay_online=pay is not None,
         pay_in_store=sf.pay_in_store,
         tips_online=sf.tips_online and tips.tips_enabled, tip_percentages=tips.tip_percentages or [],
-        stripe=pay)
+        stripe=pay, stops_mode=wins is not None, current_stop=stops.public_out(cur) if cur else None,
+        upcoming_stops=[stops.public_out(s) for s in plan if s is not cur],
+        pickup_address=(", ".join(x for x in (cur.place_name, cur.address) if x) if cur else None)
+        if wins is not None else address)
 
 
 @router.get("/stores/{slug}", response_model=PublicStoreOut)
@@ -186,7 +198,7 @@ def get_store(store: Store = Depends(store_dep)):
 
 @router.get("/stores/{slug}/menu")
 def get_menu(store: Store = Depends(store_dep)):
-    menu = location_menu(store.db, store.location.id)
+    menu = location_menu(store.db, store.location.id, ahead=True)  # a truck stop's event menu, if any
     for p in menu["products"]:  # internal fields stay internal
         p.pop("sku", None)
     return menu
@@ -195,7 +207,8 @@ def get_menu(store: Store = Depends(store_dep)):
 def _slots(store: Store, fulfillment: str) -> hrs.Slots:
     sf = store.sf
     return hrs.slots(sf.hours, store.tz, utcnow(), lead_minutes=lifecycle.lead_minutes(sf, fulfillment),
-                     slot_minutes=sf.slot_minutes, days_ahead=sf.days_ahead, closed_until=sf.paused_until)
+                     slot_minutes=sf.slot_minutes, days_ahead=sf.days_ahead, closed_until=sf.paused_until,
+                     stops=_stop_windows(store))  # a truck takes orders for its stops only
 
 
 @router.get("/stores/{slug}/slots", response_model=SlotsOut)
@@ -241,7 +254,7 @@ def _build(ctx: Ctx, store: Store, body: QuoteIn, *, email: str | None, customer
     order = Order(location_id=loc.id, channel=OrderChannel.DELIVERY if delivery else OrderChannel.ONLINE,
                   status=OrderStatus.OPEN, paid_cents=0, tip_cents=0, refunded_cents=0,
                   delivery_fee_cents=sf.delivery_fee_cents if delivery else 0)
-    offered = offered_product_ids(store.db, loc.id)
+    offered = offered_product_ids(store.db, loc.id, ahead=True)
     for i in body.items:
         order.items.append(orders.build_item(ctx, loc.id, _item_in(i), offered))
     orders.recalculate(ctx, order)
@@ -408,6 +421,7 @@ def checkout(body: CheckoutIn, request: Request, response: Response, store: Stor
     order.notes = body.notes
     order.scheduled_for = when
     order.promised_at = when or utcnow() + timedelta(minutes=lead)
+    stops.stamp(db, order, order.promised_at)  # a truck: the stop the order is collected at
     order.payment_choice = body.payment
     order.delivery_address = body.address.model_dump() if body.address else None
     order.online_state = OnlineState.AWAITING_PAYMENT
@@ -564,7 +578,7 @@ def account_patch(body: CustomerPatch, store: Store = Depends(store_dep),
 def account_orders(store: Store = Depends(store_dep), authorization: str | None = Header(default=None)):
     c = _customer(store, authorization)
     db = store.db
-    offered = offered_product_ids(db, store.location.id)
+    offered = offered_product_ids(db, store.location.id, ahead=True)
     out = []
     from app.models import Delivery
 

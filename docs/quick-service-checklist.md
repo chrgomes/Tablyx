@@ -5,7 +5,7 @@ Quick service mode is planned in three parts (see the quick service plan doc):
   (no tables, take payment, then the order goes to the kitchen, called by number with an optional name, here or to go);
   and the Solo plan for carts and stands.
 * **Part 3:** cash-only offline mode on one device ([offline-cash-checklist.md](offline-cash-checklist.md)).
-* **Part 2:** food truck extras (stops, event menus, reports by stop).
+* **Part 2:** food truck extras: stops, event menus, reports by stop ([truck-stops-checklist.md](truck-stops-checklist.md)).
 
 Checked by `tests/test_quick_service.py` (13 tests) and the `e2e/quickservice.mjs` browser walkthrough.
 
@@ -48,5 +48,6 @@ To sell it through Stripe Billing, platform staff press **Sync to Stripe** on th
 
 ## Not in part 1
 
-* Offline mode (part 3) and truck stops (part 2).
+* Offline mode (part 3, [offline-cash-checklist.md](offline-cash-checklist.md)) and truck stops (part 2,
+  [truck-stops-checklist.md](truck-stops-checklist.md)), built separately.
 * Card payments still need the Stripe test-mode set-up (on hold); counters take cash until then.

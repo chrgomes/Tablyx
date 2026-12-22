@@ -247,6 +247,31 @@ orders), `invalid_remake_reason` (400). Employee dates: `invalid_dates` (400) wh
 * At a location with `fire_after_payment`, a takeout order's pending items are sent to the kitchen when a payment
   brings its balance to zero (audited as `order.sent` with `after_payment`). `POST /orders/{id}/send` still works.
 
+## Quick service (part 2): truck stops
+
+See [truck-stops-checklist.md](truck-stops-checklist.md) for the behaviour.
+
+* Locations carry `truck_stops` (default on for `food_truck`). `GET /devices/current` includes `location.truck_stops`.
+* `GET /locations/{id}/stops?start=&end=` (default: two weeks back to 60 days ahead) and `POST /locations/{id}/stops`
+  (`locations.manage`): a stop is
+  `{place_name, address?, notes?, starts_at, ends_at, menu_id?}`. Responses add `status` (`upcoming`, `current`,
+  `ended`), `menu_name` and `orders`. `PATCH /stops/{id}`, `POST /stops/{id}/end`, `DELETE /stops/{id}` (204).
+  Errors: `stops_off`, `stop_window`, `stop_too_long` (over 24 h), `stop_in_past`, `stop_too_far` (over 60 days
+  ahead), `409 stop_overlap`, `invalid_menu`, `stop_started` (moving the start of, or deleting, a running stop),
+  `stop_over`, `409 stop_has_orders`, `stop_not_started`.
+* POS (PIN session): `GET /pos/stops` (`pos.access`) returns `{enabled, current, upcoming, menus}`.
+  `POST /pos/stops/start` (`orders.create`) takes `{stop_id}` to start a planned stop now, or
+  `{place_name, address?, notes?, ends_at, menu_id?}` (`409 stop_running` when one is running).
+  `POST /pos/stops/end` ends the current one (`no_stop`).
+* With stops on, the stop windows replace the storefront's weekly hours for `is_open` and the pickup slots, and a
+  stop's `menu_id` replaces the location's menus (the POS: the current stop's; online: the current or next stop's).
+  Orders carry `truck_stop_id`: the stop when a POS order is created, the stop covering an online order's pickup time,
+  or the stop covering an offline sale's time.
+* `GET /public/stores/{slug}` adds `stops_mode`, `current_stop`, `upcoming_stops` (7 days) and `pickup_address`;
+  the tracking response adds `pickup_address` for pickup orders.
+* Reports take `stop_id`. `GET /analytics/sales` adds `by_stop` (stop, window, orders, net, tips, average, items,
+  top items; "No stop" last) for a location with stops. The rows add up to net sales.
+
 ## Quick service (part 3): offline cash mode
 
 See [offline-cash-checklist.md](offline-cash-checklist.md) for the behaviour.

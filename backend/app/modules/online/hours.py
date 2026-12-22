@@ -52,7 +52,12 @@ def windows_for(hours: dict, day: date, tz: ZoneInfo) -> list[tuple[datetime, da
     return out
 
 
-def is_open(hours: dict, tz: ZoneInfo, now: datetime) -> bool:
+Windows = list[tuple[datetime, datetime]]  # explicit opening windows (truck stops), replacing the weekly hours
+
+
+def is_open(hours: dict, tz: ZoneInfo, now: datetime, stops: Windows | None = None) -> bool:
+    if stops is not None:
+        return any(s <= now < e for s, e in stops)
     local = now.astimezone(tz)
     for d in (local.date() - timedelta(days=1), local.date()):
         if any(s <= local < e for s, e in windows_for(hours, d, tz)):
@@ -60,19 +65,22 @@ def is_open(hours: dict, tz: ZoneInfo, now: datetime) -> bool:
     return False
 
 
-def open_until(hours: dict, tz: ZoneInfo, now: datetime) -> datetime | None:
+def open_until(hours: dict, tz: ZoneInfo, now: datetime, stops: Windows | None = None) -> datetime | None:
     """When the restaurant next closes, or None if it is closed now. Back-to-back windows count as one
     open stretch, so a place open 24 hours, or until "24:00" and again from "00:00", stays open past midnight.
     Looks up to a week ahead (a place open around the clock reports the end of that week)."""
     local = now.astimezone(tz)
+    if stops is not None:
+        wins = sorted((s.astimezone(tz), e.astimezone(tz)) for s, e in stops)
+    else:
+        wins = [w for i in range(-1, 8) for w in windows_for(hours, local.date() + timedelta(days=i), tz)]
     end = None
-    for i in range(-1, 8):
-        for s, e in windows_for(hours, local.date() + timedelta(days=i), tz):
-            if end is None:
-                if s <= local < e:
-                    end = e
-            elif s <= end:
-                end = max(end, e)
+    for s, e in wins:
+        if end is None:
+            if s <= local < e:
+                end = e
+        elif s <= end:
+            end = max(end, e)
     return end
 
 
@@ -89,7 +97,7 @@ def _ceil(dt: datetime, minutes: int) -> datetime:
 
 
 def slots(hours: dict, tz: ZoneInfo, now: datetime, *, lead_minutes: int, slot_minutes: int, days_ahead: int,
-          closed_until: datetime | None = None) -> Slots:
+          closed_until: datetime | None = None, stops: Windows | None = None) -> Slots:
     """Times a customer can choose. A time is offered when it is at least ``lead_minutes`` away (preparation,
     plus delivery travel) and falls within an opening window: food is ready / arrives while the restaurant is
     open, and the kitchen starts it while open too."""
@@ -100,18 +108,22 @@ def slots(hours: dict, tz: ZoneInfo, now: datetime, *, lead_minutes: int, slot_m
     asap = None
     if closed_until is None or closed_until <= now:
         # ASAP only while open now and the order would be ready before closing.
-        until = open_until(hours, tz, now)
+        until = open_until(hours, tz, now, stops)
         if until is not None and earliest <= until:
             asap = earliest
     by_day: dict[date, set[datetime]] = {}
     last_day = local_now.date() + timedelta(days=days_ahead)
-    for i in range(-1, days_ahead + 1):  # yesterday too: a window may run past midnight
-        for s, e in windows_for(hours, local_now.date() + timedelta(days=i), tz):
-            t = _ceil(max(s + timedelta(minutes=lead_minutes), earliest.astimezone(tz)), slot_minutes)
-            while t <= e:
-                if t.date() <= last_day:
-                    by_day.setdefault(t.date(), set()).add(t.astimezone(UTC))
-                t += timedelta(minutes=slot_minutes)
+    if stops is not None:
+        wins = [(s.astimezone(tz), e.astimezone(tz)) for s, e in stops]
+    else:  # yesterday too: a window may run past midnight
+        wins = [w for i in range(-1, days_ahead + 1)
+                for w in windows_for(hours, local_now.date() + timedelta(days=i), tz)]
+    for s, e in wins:
+        t = _ceil(max(s + timedelta(minutes=lead_minutes), earliest.astimezone(tz)), slot_minutes)
+        while t <= e:
+            if t.date() <= last_day:
+                by_day.setdefault(t.date(), set()).add(t.astimezone(UTC))
+            t += timedelta(minutes=slot_minutes)
     days = [(d, sorted(ts)) for d, ts in sorted(by_day.items())]
     return Slots(asap=asap, days=days)
 

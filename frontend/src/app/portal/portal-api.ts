@@ -14,7 +14,10 @@ export interface PublicStore {
   pickup_enabled: boolean; delivery_enabled: boolean; delivery_fee_cents: number; delivery_min_subtotal_cents: number;
   delivery_postal_prefixes: string[]; prep_minutes: number; delivery_minutes: number; courier_delivery: boolean; pay_online: boolean;
   pay_in_store: boolean; tips_online: boolean; tip_percentages: number[]; stripe: StripeConfig | null;
+  /** A food truck: ordering follows its stops (quick service part 2); the weekly hours are not used. */
+  stops_mode?: boolean; current_stop?: PublicStop | null; upcoming_stops?: PublicStop[]; pickup_address?: string | null;
 }
+export interface PublicStop { place_name: string; address: string | null; notes: string | null; starts_at: string; ends_at: string; }
 export interface CartItem {
   key: string; product_id: string; variant_id: string | null; quantity: number; notes: string | null;
   modifiers: { modifier_id: string }[]; name: string; detail: string; unit_cents: number;
@@ -33,7 +36,7 @@ export interface Track {
   order_number: number; store_slug: string; store_name: string; store_phone: string | null; fulfillment_type: Fulfillment | 'table' | null;
   online_state: string | null; status: string; stage: string; payment_status: string; payment_choice: string | null;
   fulfillment_status: string; scheduled_for: string | null; promised_at: string | null; ready_at: string | null;
-  customer_name: string | null; delivery_address: Record<string, string> | null; reject_reason: string | null; items: TrackItem[];
+  customer_name: string | null; delivery_address: Record<string, string> | null; pickup_address?: string | null; reject_reason: string | null; items: TrackItem[];
   subtotal_cents: number; discount_cents: number; delivery_fee_cents: number; tax_cents: number; tip_cents: number; total_cents: number;
   paid_cents: number; balance_due_cents: number; created_at: string; can_cancel: boolean; can_pay: boolean;
   delivery: { provider: string; status: string; tracking_url: string | null; courier_name: string | null; dropoff_eta: string | null } | null;
