@@ -1,6 +1,6 @@
 // Walkthrough of café features against a running stack: cup labels (a label printer prints a sticker per cup) and
-// meal deals (a deal billed as one line whose items reach the kitchen and cup labels separately) and the customer
-// display (paired with a till: the order, the total, then a thank-you).
+// meal deals (a deal billed as one line whose items reach the kitchen and cup labels separately), the customer
+// display (paired with a till: the order, the total, then a thank-you) and gift cards (sold, spent, stopped).
 // Usage: node e2e/cafe.mjs [baseUrl] [screenshotDir]
 // Needs open sign-up on the server (POS_SIGNUP_MODE=open). Creates its own account each run.
 import { createRequire } from 'node:module';
@@ -206,6 +206,63 @@ await dlg.getByRole('button', { name: 'Done' }).click();
 await pos.waitForURL(/\/pos\/new/);
 await cd.waitForTimeout(1500);
 if (!(await cd.locator('[data-test=cd-done]').isVisible())) throw new Error('the thank-you should stay up while the next order starts');
+
+// ---------- gift cards ----------
+const payName = async (name) => {
+  await pos.locator('[data-test=pay]').click();
+  await pos.getByText('Name for the order?').waitFor();
+  await pos.locator('[data-test=name-input]').fill(name);
+  await pos.locator('[data-test=name-continue]').click();
+  await dlg.getByRole('button', { name: 'Pay in full' }).click();
+  await dlg.getByRole('button', { name: 'No tip' }).click();
+};
+step('the till sells a $25 gift card with a new number; it is not taxed');
+await pos.locator('[data-test=sell-gift-card-new]').click();
+await pos.getByRole('button', { name: '$25.00' }).click();
+await pos.locator('[data-test=gift-add]').click();
+const code = (await pos.locator('[data-test=gift-new-code]').textContent()).trim();
+if (!/^\d{4} \d{4} \d{4} \d{4}$/.test(code)) throw new Error(`a new card number should be 16 digits, got ${code}`);
+await shot(pos, 'cafe-08-gift-card-sold');
+await pos.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+await pos.getByText(/Gift card/).first().waitFor();
+await payName('Ana');
+await dlg.locator('[data-test=charge]').getByText('$25.00').waitFor();  // no tax on a gift card
+if (await dlg.locator('[data-test=pay-gift-card]').count()) throw new Error('a gift card cannot pay for a gift card');
+await dlg.getByRole('button', { name: /Cash/ }).click();
+await dlg.getByRole('button', { name: 'Take cash' }).click();
+await dlg.getByText('Paid', { exact: true }).waitFor();
+await dlg.getByRole('button', { name: 'Done' }).click();
+await pos.waitForURL(/\/pos\/new/);
+
+step('a latte paid with the gift card; the rest stays on the card');
+await pos.getByRole('button', { name: /Latte/ }).first().click();
+await pos.waitForURL(/\/pos\/order\//);
+await payName('Ana');
+await dlg.locator('[data-test=pay-gift-card]').click();
+await dlg.locator('[data-test=gift-code]').fill(code.replaceAll(' ', ''));
+await dlg.locator('[data-test=gift-check]').click();
+await dlg.locator('[data-test=gift-balance]').getByText('$25.00').waitFor();
+await shot(pos, 'cafe-09-gift-card-balance');
+await dlg.locator('[data-test=gift-pay]').click();
+await dlg.locator('[data-test=gift-left]').getByText('$19.07').waitFor();  // 25.00 - 5.93
+await shot(pos, 'cafe-10-gift-card-paid');
+await dlg.getByRole('button', { name: 'Done' }).click();
+await pos.waitForURL(/\/pos\/new/);
+
+step('Gift cards (back office): owed $19.07, the card history, a manager stops it');
+await admin.goto(`${base}/admin/gift-cards`);
+await admin.locator('[data-test=gc-outstanding]').getByText('$19.07').waitFor();
+const row = admin.locator(`[data-test=gc-${code.slice(-4)}]`);
+await row.getByRole('button', { name: 'History' }).click();
+const gdlg = admin.getByRole('dialog');
+await gdlg.getByRole('cell', { name: 'Sold (activated)' }).waitFor();
+await gdlg.getByRole('cell', { name: 'Spent', exact: true }).waitFor();
+await shot(admin, 'cafe-11-gift-card-history');
+await gdlg.locator('[data-test=gc-note]').fill('Lost by the customer');
+await gdlg.locator('[data-test=gc-disable]').click();
+await gdlg.locator('[data-test=gc-enable]').waitFor();
+await gdlg.getByText('Close', { exact: true }).click();
+await admin.locator('[data-test=gc-outstanding]').getByText('$0.00').waitFor();
 
 if (errors.length) throw new Error(`console errors:\n${errors.join('\n')}`);
 await browser.close();

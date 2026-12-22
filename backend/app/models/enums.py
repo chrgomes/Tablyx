@@ -81,6 +81,7 @@ class PaymentMethod(StrEnum):
     CASH = "cash"
     CARD_PRESENT = "card_present"  # Stripe Terminal smart reader (Phase 2) / Tap to Pay (native, later)
     CARD_ONLINE = "card_online"  # Stripe Payments, online ordering (Phase 4)
+    GIFT_CARD = "gift_card"  # the business's own gift cards (cafés): stored value, no provider
 
 
 class PaymentState(StrEnum):

@@ -75,6 +75,7 @@ export class AdminShell implements OnInit {
     { path: '/admin/analytics-settings', icon: 'bi-sliders', label: 'Analytics settings', perm: 'analytics.view' },
     { path: '/admin/orders', icon: 'bi-receipt', label: 'Orders' },
     { path: '/admin/transactions', icon: 'bi-cash-coin', label: 'Transactions', perm: 'payments.view' },
+    { path: '/admin/gift-cards', icon: 'bi-gift', label: 'Gift cards', perm: 'payments.view' },
     { path: '/admin/kitchen-performance', icon: 'bi-stopwatch', label: 'Kitchen performance', perm: 'kitchen.manage' },
     { path: '/admin/menus', icon: 'bi-journal-text', label: 'Menus', perm: 'menu.manage' },
     { path: '/admin/products', icon: 'bi-egg-fried', label: 'Products', perm: 'menu.manage' },

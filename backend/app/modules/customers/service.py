@@ -176,7 +176,7 @@ def payment_changed(db: Session, order: Order) -> None:
     if order.payment_status == PaymentStatus.PAID and order.status != OrderStatus.VOIDED:
         if channel_key(order) not in (prog.channels or []):
             return
-        if order.subtotal_cents - order.discount_cents < prog.min_spend_cents:
+        if order.subtotal_cents - order.gift_card_cents - order.discount_cents < prog.min_spend_cents:
             return
         if _earned(db, order.id) is not None:
             return

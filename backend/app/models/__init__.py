@@ -37,6 +37,7 @@ from app.models.platform import (
 )
 from app.models.offline import OfflineKit, OfflineSync
 from app.models.display import CustomerDisplayState
+from app.models.giftcards import GiftCard, GiftCardEvent
 from app.models.stops import TruckStop, TruckStopPrice
 from app.models.payments import (
     LocationPaymentSettings, MerchantAccount, Payment, PaymentEvent, Refund, TerminalReader, WebhookEvent,
@@ -49,6 +50,8 @@ from app.models.tenancy import Location, LocationCounter, Restaurant, TaxCategor
 
 __all__ = [
     "CustomerDisplayState",
+    "GiftCard",
+    "GiftCardEvent",
     "BillingEvent", "SubscriptionInvoice", "TenantSubscription",
     "BetaInvite", "Plan", "PlatformAuditLog", "PlatformUser", "SupportGrant", "TenantFeedback", "TenantNote", "TenantOverride",
     "TenantUsageDaily", "OfflineKit", "OfflineSync", "TruckStop", "TruckStopPrice",

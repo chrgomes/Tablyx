@@ -97,6 +97,8 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
     synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sync_note: Mapped[str | None] = mapped_column(String(200))  # e.g. prices changed while offline
     truck_stop_id: Mapped[uuid.UUID | None] = fk("truck_stops.id", nullable=True, ondelete="SET NULL")  # part 2
+    # Gift cards sold on this order (in subtotal and total, but not sales): reports take them out.
+    gift_card_cents: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
 
     items: Mapped[list["OrderItem"]] = relationship(
         back_populates="order", cascade="all, delete-orphan", order_by="OrderItem.created_at", lazy="selectin"
@@ -138,6 +140,8 @@ class OrderItem(UUIDPk, Timestamps, TenantScoped, Base):
     # ([{"product_id", "name", "quantity"}], quantities already multiplied out).
     catering_package_id: Mapped[uuid.UUID | None] = fk("catering_packages.id", nullable=True, ondelete="SET NULL")
     components: Mapped[list | None] = mapped_column(JSONB)
+    # A gift card sold on this line (cafés): not a sale, not taxed, not discounted, never sent to the kitchen.
+    gift_card_id: Mapped[uuid.UUID | None] = fk("gift_cards.id", nullable=True, ondelete="SET NULL", index=False)
 
     order: Mapped[Order] = relationship(back_populates="items")
     modifiers: Mapped[list["OrderItemModifier"]] = relationship(cascade="all, delete-orphan", lazy="selectin")

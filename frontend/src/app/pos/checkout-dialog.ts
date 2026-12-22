@@ -6,7 +6,7 @@ import { Modal } from '../shared/modal';
 import { MoneyPipe, cashRound, toCents } from '../shared/money';
 import { Toasts } from '../shared/toast';
 
-type Step = 'amount' | 'tip' | 'method' | 'cash' | 'card' | 'done';
+type Step = 'amount' | 'tip' | 'method' | 'cash' | 'card' | 'gift' | 'done';
 const POLL_MS = 2000;
 
 /** Take one payment (or one share of a split bill) for an order: amount → tip → cash or card. */
@@ -71,12 +71,31 @@ const POLL_MS = 2000;
                 <i class="bi bi-cash-stack d-block fs-1"></i>Cash</button></div>
               <div class="col-6"><button class="btn w-100 py-4 fs-4" [class]="config()!.card_enabled ? 'btn-primary' : 'btn-outline-secondary'" [disabled]="!config()!.card_enabled || busy()" (click)="payCard()">
                 <i class="bi bi-credit-card d-block fs-1"></i>Card</button></div>
+              @if (!order().gift_card_cents) {
+                <div class="col-12"><button class="btn btn-outline-primary w-100 py-2" (click)="startGift()" data-test="pay-gift-card">
+                  <i class="bi bi-gift me-1"></i>Gift card</button></div>
+              }
             </div>
             @if (!config()!.card_enabled) { <p class="small text-secondary mt-2 mb-0"><i class="bi bi-info-circle me-1"></i>{{ config()!.card_unavailable_reason }}</p> }
             @else if (config()!.readers.length > 1) {
               <div class="mt-3"><label class="form-label small" for="rdr">Card reader</label>
                 <select id="rdr" class="form-select" [(ngModel)]="readerId">
                   @for (r of config()!.readers; track r.id) { <option [value]="r.id">{{ r.label }} ({{ r.status }})</option> }</select></div>
+            }
+          }
+          @case ('gift') {
+            <div class="text-center mb-3"><div class="text-secondary">{{ label() ?? 'Amount' }}</div><div class="big">{{ amount() | money }}</div>
+              @if (tip()) { <div class="small text-warning">The tip of {{ tip() | money }} cannot go on a gift card: it is left off this payment.</div> }</div>
+            <label class="form-label" for="gcc">Gift card number</label>
+            <div class="input-group input-group-lg mb-2">
+              <input id="gcc" class="form-control font-monospace" [(ngModel)]="giftCode" (ngModelChange)="giftBalance.set(null)" name="gcc" autocomplete="off"
+                     placeholder="Scan or type the number" data-test="gift-code" (keyup.enter)="checkGift()">
+              <button class="btn btn-outline-primary" type="button" [disabled]="!giftCode.trim() || busy()" (click)="checkGift()" data-test="gift-check">Check</button></div>
+            @if (giftBalance(); as g) {
+              @if (g.status === 'active') {
+                <div class="alert alert-info mb-0" data-test="gift-balance">Card ···{{ g.last4 }}: balance <strong>{{ g.balance_cents | money }}</strong>
+                  @if (g.balance_cents < amount()) { <div class="small">It pays {{ g.balance_cents | money }}; the rest ({{ amount() - g.balance_cents | money }}) is paid another way.</div> }</div>
+              } @else { <div class="alert alert-warning mb-0">Card ···{{ g.last4 }} cannot be used ({{ g.status === 'disabled' ? 'stopped' : 'not found' }}).</div> }
             }
           }
           @case ('cash') {
@@ -117,8 +136,9 @@ const POLL_MS = 2000;
             @if (payment(); as p) {
               <div class="text-center py-3">
                 <div class="fs-1 text-success"><i class="bi bi-check-circle-fill"></i></div>
-                <div class="fs-3">{{ p.method === 'cash' ? 'Paid' : 'Approved' }}</div>
-                <div class="text-secondary">{{ p.amount_cents + p.tip_cents | money }} @if (p.card_last4) { · {{ p.card_brand }} •••• {{ p.card_last4 }} }</div>
+                <div class="fs-3">{{ p.method === 'card_present' ? 'Approved' : 'Paid' }}</div>
+                <div class="text-secondary">{{ p.amount_cents + p.tip_cents | money }} @if (p.method === 'gift_card') { · Gift card ···{{ p.card_last4 }} } @else if (p.card_last4) { · {{ p.card_brand }} •••• {{ p.card_last4 }} }</div>
+                @if (giftLeft() !== null) { <div class="small text-secondary" data-test="gift-left">Left on the card: {{ giftLeft() | money }}</div> }
                 @if (p.change_cents) { <div class="alert alert-success fs-3 mt-3 mb-0">Change due: <strong data-test="change-due">{{ p.change_cents | money }}</strong></div> }
                 @if (order().balance_due_cents > 0) { <div class="mt-3">Still to pay: <strong>{{ order().balance_due_cents | money }}</strong></div> }
               </div>
@@ -134,6 +154,11 @@ const POLL_MS = 2000;
           @case ('cash') {
             <button class="btn btn-secondary ms-auto" (click)="step.set('method')">Back</button>
             <button class="btn btn-success btn-lg" [disabled]="busy() || tendered < cashDue()" (click)="payCash()">Take cash</button>
+          }
+          @case ('gift') {
+            <button class="btn btn-secondary ms-auto" (click)="step.set('method')">Back</button>
+            <button class="btn btn-primary btn-lg" [disabled]="busy() || giftBalance()?.status !== 'active' || !giftBalance()?.balance_cents" (click)="payGift()" data-test="gift-pay">
+              Pay {{ giftCharge() | money }}</button>
           }
           @case ('card') {
             @if (inFlight()) { <button class="btn btn-outline-danger ms-auto" [disabled]="busy()" (click)="cancelCard()">Cancel payment</button> }
@@ -176,6 +201,10 @@ export class CheckoutDialog implements OnInit, OnDestroy {
   customTip: number | null = null;
   tendered = 0;
   readerId: string | null = null;
+  giftCode = '';
+  giftBalance = signal<{ last4: string; status: string; balance_cents: number } | null>(null);
+  giftLeft = signal<number | null>(null);
+  giftCharge = computed(() => Math.min(this.amount(), this.giftBalance()?.balance_cents ?? 0));
   private payKey = crypto.randomUUID();
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -236,6 +265,27 @@ export class CheckoutDialog implements OnInit, OnDestroy {
     this.changed.emit(res.order);
   }
 
+  startGift() { this.giftCode = ''; this.giftBalance.set(null); this.step.set('gift'); }
+
+  async checkGift() {
+    if (!this.giftCode.trim()) return;
+    this.busy.set(true);
+    try { this.giftBalance.set(await this.api.post('/pos/gift-cards/check', { code: this.giftCode })); }
+    catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
+  }
+
+  async payGift() {
+    const charge = this.giftCharge(), balance = this.giftBalance()!.balance_cents;
+    this.busy.set(true);
+    try {
+      this.apply(await this.api.post<PaymentResult>(`/orders/${this.order().id}/payments`, {
+        client_payment_id: this.payKey, method: 'gift_card', amount_cents: charge, tip_cents: 0,
+        split_label: this.label(), gift_card_code: this.giftCode }));
+      this.giftLeft.set(balance - charge);
+      this.step.set('done');
+    } catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
+  }
+
   async payCash() {
     this.busy.set(true);
     try { this.apply(await this.api.post<PaymentResult>(`/orders/${this.order().id}/payments`, this.body('cash'))); this.step.set('done'); }
@@ -288,7 +338,7 @@ export class CheckoutDialog implements OnInit, OnDestroy {
   }
 
   next() {
-    this.payment.set(null); this.shares.set([]); this.custom = null; this.customTip = null;
+    this.payment.set(null); this.shares.set([]); this.custom = null; this.customTip = null; this.giftLeft.set(null);
     this.payKey = crypto.randomUUID();
     this.step.set('amount');
   }

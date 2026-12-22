@@ -124,3 +124,54 @@ every 10 seconds in case a message is missed. A failure to update the display ne
 **Limits.** One till per display. The display shows totals, not a tip prompt: tips are chosen on the card reader or
 the till. Card readers show their own screen during card payment.
 
+## Gift cards
+
+**What it does.** The café sells gift cards at the counter and takes them as payment at any of its locations.
+
+* **Selling.** On the POS, *Gift card* (on an empty order, *Sell a gift card*) adds a card of $5 to $500 to the order.
+  For a printed card, scan or type its number; otherwise Tablyx makes a 16-digit number and shows it once, to write
+  on the card or the receipt. The line is not taxed or discounted and never goes to the kitchen. The card can be
+  spent once the order is fully paid; voiding its line before then cancels it.
+* **Spending.** At checkout, *Gift card*: scan or type the number, *Check* shows the balance, and *Pay* takes up to
+  the balance; the rest is paid another way (a split). Tips cannot go on a gift card, and gift cards cannot pay for
+  gift cards.
+* **Refunds.** Refunding a gift card payment puts the amount back on the card at once. Money paid *for* a card that
+  is still active cannot be refunded: a manager first stops the card in *Gift cards* (once the customer hands it
+  back), then refunds the order.
+* **Back office.** *Gift cards* lists every card with its balance and where it was sold, what is owed on active
+  cards (a liability, not income), and each card's history. A manager can stop a lost card and turn it back on; its
+  balance is kept.
+* **Reports.** The value of a card is not a sale when it is sold: sales count when it is spent, as the items bought.
+  The sales report shows *Gift cards sold* separately; payments show *Gift card* as a method.
+
+**Security.** Tablyx keeps only a hash of each card number (salted with the business) and its last 4 characters. Who
+holds the number can spend the card, as with cash: the number is shown once, and the back office shows only the last
+4. Every change of balance is a row in `gift_card_events`, which the app can add to but not change or delete. A
+card's balance is locked while a payment is taken, so two tills cannot spend the same balance.
+
+| Item | Where |
+|---|---|
+| Data | `gift_cards`, `gift_card_events` (append-only), `order_items.gift_card_id`, `orders.gift_card_cents`, `payments.gift_card_id`, `PaymentMethod.GIFT_CARD` (migration `b6c7d8e9f0a1`, row-level security) |
+| Rules | `app/modules/giftcards/service.py` (sell, activate when paid, spend, refund to the card, stop) |
+| API | `POST /orders/{id}/gift-cards`, `POST /pos/gift-cards/check`, `method: gift_card` on `POST /orders/{id}/payments`, `GET /gift-cards`, `GET /gift-cards/{id}`, `POST /gift-cards/{id}/disable`, `/enable` |
+| Pricing and reports | `orders.service.recalculate` keeps gift cards out of tax and discounts; `analytics/facts.py` takes them out of sales; KPI `gift_cards_sold` |
+| Frontend | POS order screen (*Gift card* dialog), checkout (*Gift card* step), back office *Gift cards* (`admin/pages/gift-cards.ts`) |
+
+| Acceptance | Status | Evidence |
+|---|---|---|
+| A card is sold untaxed and undiscounted, and becomes active only when paid | Done | `test_gift_card_life`; walkthrough |
+| A voided line cancels an unpaid card; a number cannot be sold twice | Done | same test |
+| Spending: at most the balance, no tips, not for gift cards; a stopped card cannot be spent | Done | same test; walkthrough |
+| Refunding a gift card payment restores the balance; the sale of an active card cannot be refunded | Done | same test |
+| Back office: owed total, history, stop and turn back on | Done | same test; walkthrough |
+| Reports: cards sold are not sales; spending is | Done | same test |
+| Other businesses cannot see or use a card | Done | same test (row-level security) |
+
+**Limits.**
+
+* Gift cards are for the POS only: online ordering, catering and the offline till do not take them yet.
+* No expiry and no fees, as Ontario's Consumer Protection Act requires (and most provinces have similar rules). The
+  owner should still confirm the rules where they operate, and how their accountant wants unspent balances reported.
+* Loyalty: the value of gift cards on an order does not count towards a stamp's minimum spend; a visit paid with a
+  gift card earns its stamp as usual.
+* Cards cannot be reloaded; sell a new one.

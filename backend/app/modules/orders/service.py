@@ -72,16 +72,21 @@ def authorize(ctx: Ctx, perm: P, approval: Approval | None, location_id: uuid.UU
 def recalculate(ctx: Ctx, order: Order) -> None:
     rates = ctx.db.scalars(select(TaxRate).where(TaxRate.location_id == order.location_id,
                                                  TaxRate.is_active.is_(True)).order_by(TaxRate.sort_order)).all()
-    lines = [pricing.Line(i.tax_category_id, i.line_total_cents) for i in order.items
-             if i.status != OrderItemStatus.VOIDED]
+    from app.modules.giftcards import service as giftcards
+
+    giftcards.lines_changed(ctx.db, order)
+    active = [i for i in order.items if i.status != OrderItemStatus.VOIDED]
+    gift = sum(i.line_total_cents for i in active if i.gift_card_id)  # gift cards: not taxed, not discounted
+    lines = [pricing.Line(i.tax_category_id, i.line_total_cents) for i in active if not i.gift_card_id]
     totals = pricing.compute(
         lines, [pricing.Rate(r.id, r.name, r.rate_percent, frozenset(c.tax_category_id for c in r.categories))
                 for r in rates],
         order.discount_type, order.discount_value, order.delivery_fee_cents or 0)
-    order.subtotal_cents = totals.subtotal_cents
+    order.subtotal_cents = totals.subtotal_cents + gift
     order.discount_cents = totals.discount_cents
     order.tax_cents = totals.tax_cents
-    order.total_cents = totals.total_cents
+    order.total_cents = totals.total_cents + gift
+    order.gift_card_cents = gift
     order.taxes = [OrderTax(tax_rate_id=t.rate.id, name=t.rate.name, rate_percent=t.rate.rate_percent,
                             taxable_cents=t.taxable_cents, amount_cents=t.amount_cents) for t in totals.taxes]
     order.updated_at = utcnow()  # also bumps the version even when only children changed

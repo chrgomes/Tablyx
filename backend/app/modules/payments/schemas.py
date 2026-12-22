@@ -98,12 +98,13 @@ class DefaultReaderIn(Schema):
 # ---------- payments ----------
 class PaymentCreate(Schema):
     client_payment_id: str = Field(min_length=8, max_length=64)  # idempotency: retries return the same payment
-    method: Literal[PaymentMethod.CASH, PaymentMethod.CARD_PRESENT]
+    method: Literal[PaymentMethod.CASH, PaymentMethod.CARD_PRESENT, PaymentMethod.GIFT_CARD]
     amount_cents: int = Field(gt=0, le=10_000_000)
     tip_cents: int = Field(default=0, ge=0, le=10_000_000)
     tendered_cents: int | None = Field(default=None, gt=0, le=10_000_000)  # cash
     reader_id: uuid.UUID | None = None  # card: defaults to the terminal's reader
     split_label: str | None = Field(default=None, max_length=60)
+    gift_card_code: str | None = Field(default=None, max_length=64)  # gift card: the number (scanned or typed)
 
 
 class SimulateIn(Schema):

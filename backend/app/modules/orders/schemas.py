@@ -132,6 +132,7 @@ class ItemOut(Schema):
     void_code: VoidCode | None = None
     created_at: datetime
     modifiers: list[ItemModifierOut]
+    gift_card_id: uuid.UUID | None = None  # a gift card sold on this line
 
 
 class TaxOut(Schema):
@@ -170,6 +171,7 @@ class OrderOut(Schema):
     tip_cents: int
     refunded_cents: int
     balance_due_cents: int
+    gift_card_cents: int = 0  # gift cards sold on the order (in the total, not taxed)
     fulfillment_status: FulfillmentStatus = FulfillmentStatus.NONE
     is_rush: bool = False
     ready_at: datetime | None = None

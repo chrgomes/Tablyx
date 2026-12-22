@@ -57,7 +57,9 @@ export class OrderScreen {
   customizing = signal<PosProduct | null>(null);
   selectedItem = signal<OrderItem | null>(null);
   approval = signal<{ reason: string; action: OrderAction; error: string | null } | null>(null);
-  dialog = signal<'discount' | 'transfer' | 'void' | 'details' | 'refund' | 'customer' | 'name' | null>(null);
+  dialog = signal<'discount' | 'transfer' | 'void' | 'details' | 'refund' | 'customer' | 'name' | 'gift' | null>(null);
+  gift = { amount: 25, code: '' };
+  giftSold = signal<{ last4: string; code: string | null } | null>(null);
   // quick service: here or to go, the optional name prompt, sending to the kitchen once paid
   dineOption = signal<'here' | 'to_go' | null>(null);
   nameDraft = '';
@@ -195,6 +197,12 @@ export class OrderScreen {
       this.loading.set(true);
       try { this.setOrder(await this.api.get<Order>(`/orders/${id}`)); } catch (e) { this.toasts.error(e); this.router.navigateByUrl('/pos/floor'); }
       finally { this.loading.set(false); }
+      const sold = history.state?.giftSold;  // a gift card just sold on a new order: show its number once
+      if (sold) {
+        history.replaceState({ ...history.state, giftSold: null }, '');
+        this.giftSold.set(sold);
+        this.dialog.set('gift');
+      }
     } else {
       this.details.guest_count = this.guests() ? Number(this.guests()) : null;
     }
@@ -321,6 +329,32 @@ export class OrderScreen {
     }
     catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
   }
+  openGift() { this.gift = { amount: 25, code: '' }; this.giftSold.set(null); this.dialog.set('gift'); }
+
+  async sellGift() {
+    this.busy.set(true);
+    try {
+      let o = this.order();
+      const opened = !o;
+      if (!o) {  // a card on its own: open the order first
+        o = await this.api.post<Order>('/orders', {
+          client_order_id: this.clientOrderId, channel: this.channel(), table_id: this.table() ?? null,
+          guest_count: this.details.guest_count, customer_name: this.details.customer_name || null, items: [],
+          dine_option: this.channel() === 'takeout' ? this.dineOption() : null,
+        });
+      }
+      const r = await this.api.post<{ order: Order; last4: string; code: string | null }>(`/orders/${o.id}/gift-cards`,
+        { amount_cents: Math.round(this.gift.amount * 100), code: this.gift.code.trim() || null });
+      const sold = { last4: r.last4, code: r.code };
+      if (opened) {  // the order's own page shows the new number (this screen is replaced)
+        this.router.navigate(['/pos/order', o.id], { replaceUrl: true, state: { giftSold: sold } });
+        return;
+      }
+      this.order.set(r.order);
+      this.giftSold.set(sold);
+    } catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
+  }
+
   async hold() {
     const o = this.order(); if (!o) return;
     try {

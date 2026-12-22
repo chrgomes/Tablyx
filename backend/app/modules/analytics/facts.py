@@ -8,6 +8,7 @@ everywhere. Nothing here is stored: the figures are read live.
 Rules (documented in docs/phase7a-checklist.md):
 * A sale counts on the business day its order **closed**; open and voided orders are not sales.
 * Gross sales = item totals before order discounts (``subtotal_cents``); delivery fees, tax and tips are separate.
+  Gift cards sold (``gift_card_cents``) are not sales: they are taken out (they count when spent, as the items bought).
 * A refund counts on the day it succeeded. Its sales part is the refund × (subtotal − discount) / (total + tip) of
   its order; the rest is tax, fees and tip. Net sales = gross sales − discounts − the sales part of refunds.
 * An item's net sales spreads its order's discount over its lines in proportion to their totals.
@@ -117,6 +118,7 @@ class Facts:
     tax: int = 0
     tips: int = 0
     delivery_fees: int = 0
+    gift_cards_sold: int = 0  # value of gift cards sold (not sales)
     guests: int = 0
     orders_with_guests: int = 0
     net_with_guests: int = 0  # gross − discounts of the orders that recorded a guest count
@@ -237,8 +239,11 @@ def _sales(db: Session, w: Window, f: Filters, hours: Hours, out: Facts) -> None
     rows = db.execute(_order_filters(select(
         Order.closed_at, Order.channel, Order.subtotal_cents, Order.discount_cents, Order.tax_cents, Order.tip_cents,
         Order.delivery_fee_cents, Order.guest_count, Order.server_employee_id, Order.truck_stop_id,
+        Order.gift_card_cents,
     ).where(Order.status == OrderStatus.CLOSED, Order.closed_at >= w.start, Order.closed_at < w.end), w, f)).all()
-    for closed_at, channel, sub, disc, tax, tip, fee, guests, server, stop in rows:
+    for closed_at, channel, sub, disc, tax, tip, fee, guests, server, stop, gift in rows:
+        out.gift_cards_sold += gift or 0
+        sub -= gift or 0  # gift cards are not sales
         out.orders += 1
         out.gross += sub
         out.discounts += disc
@@ -262,14 +267,15 @@ def _sales(db: Session, w: Window, f: Filters, hours: Hours, out: Facts) -> None
 
 
 def _items(db: Session, w: Window, f: Filters, cat: Catalog, out: Facts) -> None:
-    share = cast(Order.discount_cents, Numeric) * OrderItem.line_total_cents / func.nullif(Order.subtotal_cents, 0)
+    share = (cast(Order.discount_cents, Numeric) * OrderItem.line_total_cents
+             / func.nullif(Order.subtotal_cents - Order.gift_card_cents, 0))
     rows = db.execute(_order_filters(select(
         OrderItem.product_id, func.max(OrderItem.name), func.sum(OrderItem.quantity),
         func.sum(OrderItem.line_total_cents),
         func.sum(OrderItem.line_total_cents - func.coalesce(share, 0)), Order.truck_stop_id,
     ).join(Order, Order.id == OrderItem.order_id).where(
         Order.status == OrderStatus.CLOSED, Order.closed_at >= w.start, Order.closed_at < w.end,
-        OrderItem.status != OrderItemStatus.VOIDED), w, f)
+        OrderItem.status != OrderItemStatus.VOIDED, OrderItem.gift_card_id.is_(None)), w, f)
         .group_by(OrderItem.product_id, case((OrderItem.product_id.is_(None), OrderItem.name)),
                   Order.truck_stop_id)).all()
     for pid, name, qty, gross, net, stop in rows:
@@ -289,10 +295,12 @@ def _refunds(db: Session, w: Window, f: Filters, hours: Hours, out: Facts) -> No
     rows = db.execute(_order_filters(select(
         Refund.amount_cents, Refund.succeeded_at, Order.channel, Order.subtotal_cents, Order.discount_cents,
         Order.tax_cents, Order.total_cents, Order.tip_cents, Order.server_employee_id, Order.truck_stop_id,
+        Order.gift_card_cents,
     ).join(Order, Order.id == Refund.order_id).where(
         Refund.state == RefundState.SUCCEEDED, Refund.succeeded_at >= w.start, Refund.succeeded_at < w.end),
         w, f)).all()
-    for amount, at, channel, sub, disc, tax, total, tip, server, stop in rows:
+    for amount, at, channel, sub, disc, tax, total, tip, server, stop, gift in rows:
+        sub -= gift or 0  # the gift card part of a refund is not a sales refund
         paid = (total or 0) + (tip or 0)
         sales = int(D(amount) * (sub - disc) / paid) if paid else 0
         out.refunds += amount

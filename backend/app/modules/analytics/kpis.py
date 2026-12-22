@@ -147,6 +147,8 @@ KPIS: dict[str, Kpi] = {k.key: k for k in [
     Kpi("tips", "Tips", "cents", None, "Tips on orders closed in the period.", lambda f: f.tips),
     Kpi("delivery_fees", "Delivery fees", "cents", None, "Delivery fees charged on closed orders.",
         lambda f: f.delivery_fees),
+    Kpi("gift_cards_sold", "Gift cards sold", "cents", None,
+        "Value of gift cards sold on closed orders. Not sales: they count when spent.", lambda f: f.gift_cards_sold),
     Kpi("discounts", "Discounts", "cents", "down", "Order discounts, promo codes and loyalty rewards.",
         lambda f: f.discounts),
     Kpi("refunds", "Refunds", "cents", "down", "Money returned to customers in the period (sales, tax and tips).",
@@ -223,8 +225,9 @@ PRIMARY = ["gross_sales", "net_sales", "transactions", "guests", "average_transa
            "food_cost_percent", "labour_cost_percent", "prime_cost_percent", "gross_profit",
            "average_ticket_minutes", "order_accuracy"]
 SALES = ["gross_sales", "discounts", "refunds", "net_sales", "tax", "tax_refunded", "tips", "delivery_fees",
-         "transactions", "guests", "average_transaction", "average_per_guest", "food_sales", "beverage_sales",
-         "alcohol_sales", "other_sales", "refunds_count", "voids", "voided_orders", "revenue_per_day", "new_customers"]
+         "gift_cards_sold", "transactions", "guests", "average_transaction", "average_per_guest", "food_sales",
+         "beverage_sales", "alcohol_sales", "other_sales", "refunds_count", "voids", "voided_orders", "revenue_per_day",
+         "new_customers"]
 FINANCIAL = ["net_sales", "cogs", "theoretical_cogs", "waste", "gross_profit", "gross_margin_percent",
              "food_cost_percent", "labour_cost", "labour_hours", "labour_cost_percent", "prime_cost_percent",
              "sales_per_labour_hour", "discount_percent", "refund_percent", "void_percent", "revenue_per_day",

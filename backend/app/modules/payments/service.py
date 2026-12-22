@@ -119,6 +119,7 @@ def recompute_order(db: Session, order: Order) -> None:
         tips += p.tip_cents - (p.refunded_cents - bill_refund)
         refunded += p.refunded_cents
     order.paid_cents, order.tip_cents, order.refunded_cents = paid, tips, refunded
+    was_paid = order.payment_status == PaymentStatus.PAID
     if refunded and paid + tips == 0:
         order.payment_status = PaymentStatus.REFUNDED
     elif refunded:
@@ -132,6 +133,10 @@ def recompute_order(db: Session, order: Order) -> None:
     else:
         order.payment_status = PaymentStatus.UNPAID
     order.updated_at = utcnow()
+    if order.gift_card_cents and not was_paid and order.payment_status == PaymentStatus.PAID:
+        from app.modules.giftcards import service as giftcards  # paid in full: its gift cards become active
+
+        giftcards.order_paid(db, order)
     if order.customer_id:
         from app.modules.customers import service as crm  # visit statistics and loyalty stamps
 
@@ -282,6 +287,21 @@ def create_payment(ctx: Ctx, order_id: uuid.UUID, body) -> Payment:  # body: Pay
         currency="cad", amount_cents=body.amount_cents, tip_cents=body.tip_cents, idempotency_key=key,
         split_label=body.split_label, employee_id=ctx.principal.employee_id, device_id=ctx.principal.device_id)
     actor = Actor(ctx.db, source="staff", ctx=ctx)
+
+    if body.method == PaymentMethod.GIFT_CARD:  # the business's own stored value: no provider involved
+        from app.modules.giftcards import service as giftcards
+
+        card = giftcards.check_spend(ctx.db, ctx.tenant_id, order, body.gift_card_code, body.amount_cents,
+                                     body.tip_cents)
+        payment.gift_card_id, payment.card_last4 = card.id, card.last4
+        ctx.db.add(payment)
+        ctx.db.flush()
+        event(actor, payment, "payment.created", state_to=PaymentState.PENDING, amount_cents=payment.charged_cents)
+        giftcards.spend(ctx.db, card, payment)
+        transition(actor, payment, PaymentState.SUCCEEDED, data={"gift_card": card.last4,
+                                                                 "balance_cents": card.balance_cents})
+        ctx.db.commit()
+        return payment
 
     if body.method == PaymentMethod.CASH:
         if not settings.cash_enabled:
@@ -486,6 +506,9 @@ def create_refund(ctx: Ctx, payment: Payment, body, approver_id: uuid.UUID) -> R
         from app.modules.staff import service as staff
 
         staff.check_cash_allowed(ctx, payment.location_id)
+    from app.modules.giftcards import service as giftcards
+
+    giftcards.check_refund(ctx.db, ctx.db.get(Order, payment.order_id), body.amount_cents)
     actor = Actor(ctx.db, source="staff", ctx=ctx)
     refund = Refund(payment_id=payment.id, order_id=payment.order_id, amount_cents=body.amount_cents,
                     state=RefundState.PENDING, reason=body.reason, idempotency_key=key,
@@ -505,6 +528,11 @@ def create_refund(ctx: Ctx, payment: Payment, body, approver_id: uuid.UUID) -> R
         from app.modules.staff import service as staff  # cash handed back comes out of this till's drawer
 
         staff.record_cash_refund(ctx.db, refund, ctx.principal.device_id, ctx.principal.employee_id)
+        ctx.db.commit()
+        return refund
+    if payment.method == PaymentMethod.GIFT_CARD:  # back onto the card
+        giftcards.refund_to_card(ctx.db, payment, refund.amount_cents, ctx.principal.employee_id)
+        refund_succeeded(actor, refund)
         ctx.db.commit()
         return refund
 

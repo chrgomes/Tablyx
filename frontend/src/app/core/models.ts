@@ -151,6 +151,7 @@ export interface OrderItem {
   modifiers_cents: number; quantity: number; line_total_cents: number; notes: string | null; seat: number | null; course: number | null;
   status: ItemStatus; sent_at: string | null; voided_at: string | null; void_reason: string | null; void_code?: string | null; created_at: string;
   modifiers: { id: Uuid; modifier_id: Uuid | null; group_name: string; name: string; price_delta_cents: number }[];
+  gift_card_id?: Uuid | null;
 }
 export type FulfillmentStatus = 'none' | 'in_kitchen' | 'ready' | 'picked_up';
 export interface Order {
@@ -160,7 +161,7 @@ export interface Order {
   dine_option?: 'here' | 'to_go' | null;
   discount_type: 'percent' | 'amount' | null; discount_value: string | null; discount_reason: string | null;
   subtotal_cents: number; discount_cents: number; tax_cents: number; total_cents: number; paid_cents: number; tip_cents: number;
-  refunded_cents: number; balance_due_cents: number;
+  refunded_cents: number; balance_due_cents: number; gift_card_cents?: number;
   fulfillment_status: FulfillmentStatus; is_rush: boolean; ready_at: string | null; picked_up_at: string | null;
   customer_id?: Uuid | null; loyalty_reward?: boolean; promo_code_id?: Uuid | null;
   opened_at: string; closed_at: string | null; voided_at: string | null; void_reason: string | null; version: number; updated_at: string;
@@ -182,7 +183,7 @@ export const PROVINCES: Record<string, string> = {
 };
 
 // ---------- payments (Phase 2) ----------
-export type PaymentMethod = 'cash' | 'card_present' | 'card_online';
+export type PaymentMethod = 'cash' | 'card_present' | 'card_online' | 'gift_card';
 export type PaymentState = 'pending' | 'processing' | 'succeeded' | 'failed' | 'canceled';
 export interface Refund {
   id: Uuid; payment_id: Uuid; amount_cents: number; state: 'pending' | 'succeeded' | 'failed' | 'canceled'; reason: string;
@@ -237,6 +238,7 @@ export interface Receipt {
 
 export function paymentLabel(p: { method: PaymentMethod; card_brand: string | null; card_last4: string | null; card_network?: string | null; wallet?: string | null }): string {
   if (p.method === 'cash') return 'Cash';
+  if (p.method === 'gift_card') return `Gift card ···${p.card_last4 ?? ''}`;
   const brand = p.card_network === 'interac' ? 'Interac' : (p.card_brand ?? 'Card');
   const nice = brand.charAt(0).toUpperCase() + brand.slice(1);
   const wallet = p.wallet ? ` (${p.wallet.replace('_', ' ')})` : '';
@@ -342,3 +344,14 @@ export interface OnlineOrder extends OrderSummary {
   payment_choice: string | null; reject_reason: string | null; delivery_address: Record<string, string> | null; delivery: OnlineDelivery | null;
 }
 export interface AssistanceRequest { id: Uuid; table_id: Uuid; table_label: string; kind: 'server' | 'bill' | 'other'; note: string | null; status: 'open' | 'done'; created_at: string; }
+
+// ---------- gift cards (cafés) ----------
+export interface GiftCard {
+  id: Uuid; last4: string; status: 'active' | 'disabled' | 'pending'; initial_cents: number; balance_cents: number;
+  location_id: Uuid; location_name: string | null; order_id: Uuid | null; created_at: string; activated_at: string | null; note: string | null;
+}
+export interface GiftCardEvent {
+  id: Uuid; kind: string; amount_cents: number; balance_after_cents: number; location_id: Uuid | null; order_id: Uuid | null;
+  payment_id: Uuid | null; note: string | null; created_at: string;
+}
+export interface GiftCardList { cards: GiftCard[]; outstanding_cents: number; active_count: number; sold_cents: number; redeemed_cents: number; }
