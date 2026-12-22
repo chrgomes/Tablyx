@@ -279,7 +279,7 @@ def test_onboarding_a_restaurant(staff: Staff, client):
 
 def test_plan_catalogue(staff: Staff, tenant: Tenant):
     plans = staff.get("/platform/plans")
-    assert [p["code"] for p in plans["plans"]] == ["starter", "growth", "group"]
+    assert [p["code"] for p in plans["plans"]] == ["solo", "starter", "growth", "group"]
     assert {f["code"] for f in plans["features"]} == {"online_ordering", "catering", "advanced_analytics",
                                                       "multi_location", "custom_roles"}
     staff.post("/platform/plans", {"code": "enterprise", "name": "Enterprise", "price_cents": 99900,
@@ -293,7 +293,7 @@ def test_plan_catalogue(staff: Staff, tenant: Tenant):
     r = staff.post(f"/platform/tenants/{tid}/plan", {"plan_code": "enterprise", "reason": "Retired plan"}, 400)
     assert error(r) == "plan_unavailable"
     assert any(a["action"] == "platform.plan_updated" for a in staff.get("/platform/audit"))
-    assert [p["code"] for p in tenant.get("/subscription")["plans"]] == ["starter", "growth", "group"]
+    assert [p["code"] for p in tenant.get("/subscription")["plans"]] == ["solo", "starter", "growth", "group"]
 
 
 def test_new_signups_start_on_the_signup_plan(client, monkeypatch):
