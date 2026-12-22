@@ -1,4 +1,5 @@
 import uuid
+from typing import Literal
 from datetime import datetime
 from decimal import Decimal
 
@@ -30,6 +31,9 @@ class ItemIn(Schema):
     course: int | None = Field(default=None, ge=1, le=10)
 
 
+DineOption = Literal["here", "to_go"]
+
+
 class OrderCreate(Schema):
     client_order_id: str | None = Field(default=None, min_length=8, max_length=64)
     channel: OrderChannel
@@ -38,6 +42,7 @@ class OrderCreate(Schema):
     customer_name: str | None = Field(default=None, max_length=120)
     customer_phone: str | None = Field(default=None, max_length=40)
     notes: str | None = Field(default=None, max_length=1000)
+    dine_option: DineOption | None = None  # counter (takeout) orders: eat here or to go
     items: list[ItemIn] = Field(default=[], max_length=200)
 
 
@@ -47,6 +52,7 @@ class OrderPatch(Schema):
     customer_name: str | None = Field(default=None, max_length=120)
     customer_phone: str | None = Field(default=None, max_length=40)
     notes: str | None = Field(default=None, max_length=1000)
+    dine_option: DineOption | None = None
 
 
 class AddItemsIn(Schema):
@@ -150,6 +156,7 @@ class OrderOut(Schema):
     device_id: uuid.UUID | None
     customer_name: str | None
     customer_phone: str | None
+    dine_option: str | None
     guest_count: int | None
     notes: str | None
     discount_type: DiscountType | None

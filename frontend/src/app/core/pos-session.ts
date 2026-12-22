@@ -16,6 +16,13 @@ export class PosSession {
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   readonly idleMinutes = 5;
 
+  /** How this terminal's location works (quick service). */
+  readonly service = computed(() => this.device()?.location ?? null);
+  readonly counter = computed(() => !!this.service()?.counter_mode);
+  readonly showFloor = computed(() => this.service()?.show_floor !== false);
+  /** Where the POS opens: the floor plan, or a new counter order. */
+  homeUrl(): string { return this.showFloor() ? '/pos/floor' : '/pos/new?channel=takeout'; }
+
   has(perm: string): boolean { return this.me()?.permissions.includes(perm) ?? false; }
 
   async checkDevice(): Promise<CurrentDevice | null> {

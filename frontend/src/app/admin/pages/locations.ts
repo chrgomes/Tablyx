@@ -2,7 +2,7 @@ import { Component, OnInit, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../../core/api';
 import { AdminSession } from '../../core/admin-session';
-import { BusinessHours, Location, PROVINCES, TaxRate } from '../../core/models';
+import { BUSINESS_TYPE_DEFAULTS, BUSINESS_TYPES, BusinessHours, BusinessType, Location, PROVINCES, TaxRate } from '../../core/models';
 import { Modal } from '../../shared/modal';
 import { Toasts } from '../../shared/toast';
 import { AdminContext } from '../admin-context';
@@ -46,7 +46,7 @@ type RateForm = { id?: string; name: string; rate_percent: string; tax_category_
         @if (ctx.location(); as loc) {
           <div class="card mb-3"><div class="card-body d-flex">
             <div class="me-auto"><div class="fw-semibold">{{ loc.name }}</div>
-              <div class="small text-secondary">{{ provinces[loc.province] }} · {{ loc.timezone }}</div></div>
+              <div class="small text-secondary">{{ provinces[loc.province] }} · {{ loc.timezone }} · <span data-testid="loc-type">{{ typeLabel(loc.business_type) }}</span></div></div>
             @if (session.has('locations.manage')) { <button class="btn btn-sm btn-outline-secondary" (click)="editLoc(loc)">Edit</button> }
           </div></div>
           <div class="card">
@@ -93,6 +93,26 @@ type RateForm = { id?: string; name: string; rate_percent: string; tax_category_
           <div class="col-md-6"><label class="form-label" for="lpc">Postal code</label><input id="lpc" class="form-control" name="pc" [(ngModel)]="loc.postal_code"></div>
           <div class="col-md-6"><label class="form-label" for="lph">Phone</label><input id="lph" class="form-control" name="phone" [(ngModel)]="loc.phone"></div>
           <div class="col-md-6"><label class="form-label" for="ltz">Time zone</label><input id="ltz" class="form-control" name="tz" [(ngModel)]="loc.timezone"></div>
+          <div class="col-12" data-testid="service-settings">
+            <div class="form-label mb-1">How this location works</div>
+            <div class="row g-2 align-items-center">
+              <div class="col-md-6"><label class="visually-hidden" for="lbt">Business type</label>
+                <select id="lbt" class="form-select" name="business_type" [ngModel]="loc.business_type" (ngModelChange)="changeType($event)">
+                  @for (b of businessTypes; track b.value) { <option [value]="b.value">{{ b.label }}</option> }
+                </select></div>
+              @if (typeChanged) { <div class="col-md-6 small text-secondary" data-testid="type-defaults-note"><i class="bi bi-info-circle me-1"></i>The settings below now match a {{ typeLabel(loc.business_type!).toLowerCase() }}. Change any before saving. Orders, menus and history are kept.</div> }
+            </div>
+            <div class="row g-1 mt-1">
+              <div class="col-md-6 form-check form-switch ms-2"><input id="lcm" class="form-check-input" type="checkbox" role="switch" name="counter_mode" [(ngModel)]="loc.counter_mode">
+                <label class="form-check-label" for="lcm">Counter service <span class="small text-secondary d-block">The POS opens on a new order, called by number.</span></label></div>
+              <div class="col-md-5 form-check form-switch ms-2"><input id="lfp" class="form-check-input" type="checkbox" role="switch" name="fire_after_payment" [(ngModel)]="loc.fire_after_payment">
+                <label class="form-check-label" for="lfp">Send to the kitchen after payment <span class="small text-secondary d-block">Counter orders go to the kitchen once paid in full.</span></label></div>
+              <div class="col-md-6 form-check form-switch ms-2"><input id="lan" class="form-check-input" type="checkbox" role="switch" name="ask_customer_name" [(ngModel)]="loc.ask_customer_name">
+                <label class="form-check-label" for="lan">Ask for a name <span class="small text-secondary d-block">Optional: the cashier can skip it.</span></label></div>
+              <div class="col-md-5 form-check form-switch ms-2"><input id="lsf" class="form-check-input" type="checkbox" role="switch" name="show_floor" [(ngModel)]="loc.show_floor">
+                <label class="form-check-label" for="lsf">Tables and floor plan <span class="small text-secondary d-block">Show the Floor screen on the POS.</span></label></div>
+            </div>
+          </div>
           <div class="col-12">
             <div class="form-label mb-1">Business hours</div>
             <div class="small text-secondary mb-2">Reports count a sale toward the business day that was open when the order was closed,
@@ -150,6 +170,15 @@ export class LocationsPage implements OnInit {
   canTax = this.session.has('taxes.manage');
   rates = signal<TaxRate[]>([]);
   loc: LocForm | null = null;
+  businessTypes = BUSINESS_TYPES;
+  typeChanged = false;
+  typeLabel(t: BusinessType | undefined) { return BUSINESS_TYPES.find((b) => b.value === t)?.label ?? 'Restaurant'; }
+  /** A new business type brings its default settings into the form; the owner can change any before saving. */
+  changeType(t: BusinessType) {
+    if (!this.loc) return;
+    this.loc = { ...this.loc, business_type: t, ...BUSINESS_TYPE_DEFAULTS[t] };
+    this.typeChanged = true;
+  }
   rate: RateForm | null = null;
 
   constructor() { effect(() => { const id = this.ctx.location()?.id; if (id) this.loadRates(id); }); }
@@ -161,9 +190,12 @@ export class LocationsPage implements OnInit {
   catNames(ids: string[]) { return this.ctx.taxCategories().filter((c) => ids.includes(c.id)).map((c) => c.name).join(', ') || '—'; }
 
   editLoc(l?: Location) {
+    this.typeChanged = false;
+    const type: BusinessType = this.ctx.location()?.business_type ?? 'restaurant';
     this.loc = l ? { ...l, days: toRows(l.business_hours ?? DEFAULT_HOURS) }
       : { name: '', province: this.ctx.location()?.province ?? 'ON', restaurant_id: this.ctx.restaurant()?.id ?? '',
-          timezone: 'America/Toronto', seed_default_taxes: true, days: toRows(DEFAULT_HOURS) };
+          timezone: 'America/Toronto', seed_default_taxes: true, days: toRows(DEFAULT_HOURS),
+          business_type: type, ...BUSINESS_TYPE_DEFAULTS[type] };
   }
   async saveLoc() {
     if (!this.loc) return;

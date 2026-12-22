@@ -12852,7 +12852,7 @@
      "inventory"
     ],
     "summary": "Valuation",
-    "description": "What the stock on hand is worth (on hand × current average cost; negative stock counts as zero).",
+    "description": "What the stock on hand is worth (on hand \u00d7 current average cost; negative stock counts as zero).",
     "operationId": "valuation_api_v1_inventory_valuation_get",
     "parameters": [
      {
@@ -23822,6 +23822,9 @@
       "type": "string",
       "title": "Location Name"
      },
+     "location": {
+      "$ref": "#/components/schemas/DeviceLocationOut"
+     },
      "restaurant_name": {
       "type": "string",
       "title": "Restaurant Name"
@@ -23836,6 +23839,7 @@
     "required": [
      "device",
      "location_name",
+     "location",
      "restaurant_name",
      "tenant_id"
     ],
@@ -25046,6 +25050,40 @@
      "unknown"
     ],
     "title": "DeviceCategory"
+   },
+   "DeviceLocationOut": {
+    "properties": {
+     "business_type": {
+      "type": "string",
+      "title": "Business Type"
+     },
+     "counter_mode": {
+      "type": "boolean",
+      "title": "Counter Mode"
+     },
+     "fire_after_payment": {
+      "type": "boolean",
+      "title": "Fire After Payment"
+     },
+     "ask_customer_name": {
+      "type": "boolean",
+      "title": "Ask Customer Name"
+     },
+     "show_floor": {
+      "type": "boolean",
+      "title": "Show Floor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "business_type",
+     "counter_mode",
+     "fire_after_payment",
+     "ask_customer_name",
+     "show_floor"
+    ],
+    "title": "DeviceLocationOut",
+    "description": "What the POS needs to know about how its location works (quick service)."
    },
    "DeviceOut": {
     "properties": {
@@ -27179,6 +27217,17 @@
       ],
       "title": "Customer Name"
      },
+     "dine_option": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dine Option"
+     },
      "server_name": {
       "anyOf": [
        {
@@ -28830,6 +28879,50 @@
    },
    "LocationIn": {
     "properties": {
+     "counter_mode": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Counter Mode"
+     },
+     "fire_after_payment": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fire After Payment"
+     },
+     "ask_customer_name": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ask Customer Name"
+     },
+     "show_floor": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Show Floor"
+     },
      "address_line1": {
       "anyOf": [
        {
@@ -28931,6 +29024,17 @@
        }
       ],
       "title": "Business Hours"
+     },
+     "business_type": {
+      "type": "string",
+      "enum": [
+       "restaurant",
+       "quick_service",
+       "food_truck",
+       "food_cart"
+      ],
+      "title": "Business Type",
+      "default": "restaurant"
      }
     },
     "type": "object",
@@ -29040,6 +29144,26 @@
       "type": "object",
       "title": "Business Hours"
      },
+     "business_type": {
+      "type": "string",
+      "title": "Business Type"
+     },
+     "counter_mode": {
+      "type": "boolean",
+      "title": "Counter Mode"
+     },
+     "fire_after_payment": {
+      "type": "boolean",
+      "title": "Fire After Payment"
+     },
+     "ask_customer_name": {
+      "type": "boolean",
+      "title": "Ask Customer Name"
+     },
+     "show_floor": {
+      "type": "boolean",
+      "title": "Show Floor"
+     },
      "is_active": {
       "type": "boolean",
       "title": "Is Active"
@@ -29055,6 +29179,11 @@
      "province",
      "timezone",
      "business_hours",
+     "business_type",
+     "counter_mode",
+     "fire_after_payment",
+     "ask_customer_name",
+     "show_floor",
      "is_active"
     ],
     "title": "LocationOut"
@@ -29124,6 +29253,50 @@
    },
    "LocationPatch": {
     "properties": {
+     "counter_mode": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Counter Mode"
+     },
+     "fire_after_payment": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fire After Payment"
+     },
+     "ask_customer_name": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ask Customer Name"
+     },
+     "show_floor": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Show Floor"
+     },
      "address_line1": {
       "anyOf": [
        {
@@ -29241,6 +29414,28 @@
        }
       ],
       "title": "Business Hours"
+     },
+     "business_type": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "restaurant",
+         "quick_service",
+         "food_truck",
+         "food_cart"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Business Type"
+     },
+     "apply_defaults": {
+      "type": "boolean",
+      "title": "Apply Defaults",
+      "default": false
      }
     },
     "type": "object",
@@ -30955,6 +31150,21 @@
       ],
       "title": "Notes"
      },
+     "dine_option": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "here",
+         "to_go"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dine Option"
+     },
      "items": {
       "items": {
        "$ref": "#/components/schemas/ItemIn"
@@ -31085,6 +31295,17 @@
        }
       ],
       "title": "Customer Phone"
+     },
+     "dine_option": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dine Option"
      },
      "guest_count": {
       "anyOf": [
@@ -31431,6 +31652,7 @@
      "device_id",
      "customer_name",
      "customer_phone",
+     "dine_option",
      "guest_count",
      "notes",
      "discount_type",
@@ -31538,6 +31760,21 @@
        }
       ],
       "title": "Notes"
+     },
+     "dine_option": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "here",
+         "to_go"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dine Option"
      }
     },
     "type": "object",
@@ -37746,6 +37983,17 @@
        }
       ],
       "title": "Invite"
+     },
+     "business_type": {
+      "type": "string",
+      "enum": [
+       "restaurant",
+       "quick_service",
+       "food_truck",
+       "food_cart"
+      ],
+      "title": "Business Type",
+      "default": "restaurant"
      }
     },
     "type": "object",
@@ -41317,6 +41565,17 @@
       ],
       "title": "Customer Name"
      },
+     "dine_option": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dine Option"
+     },
      "server_name": {
       "anyOf": [
        {
@@ -42131,6 +42390,17 @@
        }
       ],
       "title": "Customer Name"
+     },
+     "dine_option": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dine Option"
      },
      "server_name": {
       "anyOf": [

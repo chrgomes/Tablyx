@@ -34,11 +34,27 @@ export interface Restaurant {
   phone: string | null; email: string | null; website: string | null; is_active: boolean;
 }
 
-export interface Location {
+export type Location = {
   id: Uuid; restaurant_id: Uuid; name: string; address_line1: string | null; address_line2: string | null;
   city: string | null; province: string; postal_code: string | null; phone: string | null; timezone: string; is_active: boolean;
   business_hours: BusinessHours;
-}
+} & ServiceSettings & { business_type: BusinessType };
+
+/** Quick service: what kind of business a location is. The type only picks starting values for its service settings. */
+export type BusinessType = 'restaurant' | 'quick_service' | 'food_truck' | 'food_cart';
+export interface ServiceSettings { counter_mode: boolean; fire_after_payment: boolean; ask_customer_name: boolean; show_floor: boolean; }
+export const BUSINESS_TYPES: { value: BusinessType; label: string; icon: string; hint: string }[] = [
+  { value: 'restaurant', label: 'Restaurant', icon: 'bi-shop', hint: 'Tables, servers, courses' },
+  { value: 'quick_service', label: 'Quick service', icon: 'bi-cup-straw', hint: 'Order and pay at the counter' },
+  { value: 'food_truck', label: 'Food truck', icon: 'bi-truck', hint: 'Counter service on the move' },
+  { value: 'food_cart', label: 'Cart or stand', icon: 'bi-basket', hint: 'One device, cash friendly' },
+];
+export const BUSINESS_TYPE_DEFAULTS: Record<BusinessType, ServiceSettings> = {
+  restaurant: { counter_mode: false, fire_after_payment: false, ask_customer_name: false, show_floor: true },
+  quick_service: { counter_mode: true, fire_after_payment: true, ask_customer_name: true, show_floor: false },
+  food_truck: { counter_mode: true, fire_after_payment: true, ask_customer_name: true, show_floor: false },
+  food_cart: { counter_mode: true, fire_after_payment: true, ask_customer_name: true, show_floor: false },
+};
 /** Weekday "0" (Monday) … "6" (Sunday) -> [open, close] in HH:MM ("24:00" = midnight; a close before the open runs past midnight), or null when closed. */
 export type BusinessHours = Record<string, [string, string] | null>;
 export type SalesClass = 'food' | 'beverage' | 'alcohol' | 'other';
@@ -71,7 +87,7 @@ export interface Device extends Capabilities {
   id: Uuid; name: string; location_id: Uuid; role: DeviceRole; status: 'active' | 'disabled' | 'revoked';
   default_reader_id?: Uuid | null; last_seen_at: string | null; registered_by_employee_id: Uuid | null; created_at: string;
 }
-export interface CurrentDevice { device: Device; location_name: string; restaurant_name: string; tenant_id: Uuid; }
+export interface CurrentDevice { device: Device; location_name: string; restaurant_name: string; tenant_id: Uuid; location: ServiceSettings & { business_type: BusinessType }; }
 
 export interface MenuCategory { id: Uuid; menu_id: Uuid; name: string; description: string | null; color: string | null; sort_order: number; is_active: boolean; product_ids: Uuid[]; sales_class: SalesClass; }
 export interface Menu { id: Uuid; restaurant_id: Uuid; name: string; description: string | null; is_active: boolean; sort_order: number; location_ids: Uuid[]; categories: MenuCategory[]; }
@@ -123,6 +139,7 @@ export interface Order {
   id: Uuid; location_id: Uuid; order_number: number; client_order_id: string | null; channel: OrderChannel; status: OrderStatus;
   payment_status: string; table_id: Uuid | null; server_employee_id: Uuid | null; created_by_employee_id: Uuid | null;
   customer_name: string | null; customer_phone: string | null; guest_count: number | null; notes: string | null;
+  dine_option?: 'here' | 'to_go' | null;
   discount_type: 'percent' | 'amount' | null; discount_value: string | null; discount_reason: string | null;
   subtotal_cents: number; discount_cents: number; tax_cents: number; total_cents: number; paid_cents: number; tip_cents: number;
   refunded_cents: number; balance_due_cents: number;
@@ -190,7 +207,7 @@ export interface PaymentEventEntry { kind: string; state_from: string | null; st
 export interface Receipt {
   business: { name: string; legal_name: string | null; gst_hst_number: string | null; qst_number: string | null; phone: string | null; address: string[] };
   header: string | null; footer: string | null;
-  order: { id: Uuid; number: number; channel: OrderChannel; status: OrderStatus; opened_at: string; closed_at: string | null; guest_count: number | null; table_id: Uuid | null };
+  order: { id: Uuid; number: number; channel: OrderChannel; status: OrderStatus; opened_at: string; closed_at: string | null; guest_count: number | null; table_id: Uuid | null; customer_name?: string | null; dine_option?: 'here' | 'to_go' | null };
   items: { name: string; variant_name: string | null; quantity: number; modifiers: string[]; line_total_cents: number }[];
   subtotal_cents: number; discount_cents: number; discount_reason: string | null;
   taxes: { name: string; rate_percent: string; amount_cents: number }[];
@@ -232,13 +249,13 @@ export interface TicketItem {
 }
 export interface KitchenTicket {
   id: Uuid; order_id: Uuid; station_id: Uuid | null; station_name: string; order_number: number; fire_number: number;
-  channel: OrderChannel; table_label: string | null; customer_name: string | null; server_name: string | null; order_notes: string | null;
+  channel: OrderChannel; table_label: string | null; customer_name: string | null; dine_option?: 'here' | 'to_go' | null; server_name: string | null; order_notes: string | null;
   status: TicketStatus; priority: boolean; fired_at: string; started_at: string | null; done_at: string | null; voided_at: string | null;
   recall_count: number; items: TicketItem[];
 }
 /** One order on the expo screen with every station's ticket for it. */
 export interface ExpoOrder {
-  order_id: Uuid; order_number: number; channel: OrderChannel; table_label: string | null; customer_name: string | null;
+  order_id: Uuid; order_number: number; channel: OrderChannel; table_label: string | null; customer_name: string | null; dine_option?: 'here' | 'to_go' | null;
   server_name: string | null; order_notes: string | null; is_rush: boolean; fulfillment_status: FulfillmentStatus;
   first_fired_at: string; ready_at: string | null; picked_up_at: string | null; tickets: KitchenTicket[];
 }

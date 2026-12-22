@@ -222,7 +222,8 @@ def _expo_out(order: Order, tickets: list[KitchenTicket]) -> ExpoOrderOut:
     last = tickets[-1]
     return ExpoOrderOut(
         order_id=order.id, order_number=order.order_number, channel=order.channel, table_label=last.table_label,
-        customer_name=order.customer_name, server_name=last.server_name, order_notes=order.notes,
+        customer_name=order.customer_name, dine_option=order.dine_option, server_name=last.server_name,
+        order_notes=order.notes,
         is_rush=order.is_rush, fulfillment_status=order.fulfillment_status,
         first_fired_at=min(t.fired_at for t in tickets), ready_at=order.ready_at, picked_up_at=order.picked_up_at,
         tickets=[TicketOut.model_validate(t) for t in tickets])

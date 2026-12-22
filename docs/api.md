@@ -232,3 +232,18 @@ requires a cash drawer and none is open on the till.
 `invalid_period` (400) for an unknown, inverted, future or over-a-year range. Money is in cents; percentages have
 one decimal; a KPI whose inputs are missing has `value: null` and a `note`. Remake errors: `item_not_sent` (409), `order_not_editable` (409, voided
 orders), `invalid_remake_reason` (400). Employee dates: `invalid_dates` (400) when the end is before the start.
+
+## Quick service (part 1)
+
+* `POST /auth/register` takes `business_type`: `restaurant` (default), `quick_service`, `food_truck` or `food_cart`.
+  It sets up the first location with that type's settings; a food cart signs up on the Solo plan unless an invite
+  sets the plan.
+* Locations carry `business_type`, `counter_mode`, `fire_after_payment`, `ask_customer_name` and `show_floor`.
+  `POST /locations` fills unset settings from the type. `PATCH /locations/{id}` changes only what it is sent; with
+  `business_type` and `"apply_defaults": true` it resets the four settings to the type's defaults first.
+* `GET /devices/current` includes `location` (the type and the four settings) so the POS can lay itself out.
+* Orders take `dine_option` (`here` or `to_go`) on create and patch, for takeout (counter) orders only
+  (`invalid_dine_option` otherwise). It is copied onto kitchen tickets and shown on receipts.
+* At a location with `fire_after_payment`, a takeout order's pending items are sent to the kitchen when a payment
+  brings its balance to zero (audited as `order.sent` with `after_payment`). `POST /orders/{id}/send` still works.
+

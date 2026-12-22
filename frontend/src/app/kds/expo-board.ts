@@ -28,7 +28,8 @@ import { Toasts } from '../shared/toast';
               <div class="fs-4 fw-bold">#{{ o.order_number }}
                 @if (o.is_rush) { <span class="badge text-bg-danger align-middle fs-6">RUSH</span> }
                 @if (o.fulfillment_status === 'ready') { <span class="badge text-bg-success align-middle fs-6">READY</span> }</div>
-              <div class="small">{{ channel(o) }} @if (o.table_label) { · Table {{ o.table_label }} } @else if (o.customer_name) { · {{ o.customer_name }} }</div>
+              <div class="small">{{ channel(o) }} @if (o.table_label) { · Table {{ o.table_label }} } @else if (o.customer_name) { · {{ o.customer_name }} }
+                @if (o.dine_option) { <span class="badge ms-1" [class]="o.dine_option === 'to_go' ? 'text-bg-warning' : 'text-bg-info'">{{ o.dine_option === 'to_go' ? 'TO GO' : 'HERE' }}</span> }</div>
             </div>
             <div class="text-end lh-sm">
               @if (view() === 'active') {

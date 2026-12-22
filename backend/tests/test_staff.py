@@ -103,7 +103,9 @@ def test_timesheet_edits_and_schedule(staff):
     term.get("/staff/timesheets?location_id=" + loc, status=403)  # not for servers
 
 
-def _today_entries(t: Tenant, emp_id: str, hours: float, offset_h: int = 9):
+def _today_entries(t: Tenant, emp_id: str, hours: float, offset_h: int = 12):
+    """A shift today, starting after opening (11:30 by default): business days start at opening, so a shift before
+    it would belong to yesterday's business day, and on the first day of a pay period to the previous period."""
     tz = ZoneInfo("America/Toronto")
     day = datetime.now(tz).date()
     start = datetime.combine(day, time(offset_h), tz)

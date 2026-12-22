@@ -18,8 +18,12 @@ FEATURES: dict[str, tuple[str, list[str]]] = {
 
 LIMIT_KINDS = {"locations": "locations", "devices": "devices and screens", "staff": "staff accounts"}
 
-# Kept in step with the seed in migration b4c5d6e7f8a9 (tests reset plans to these). Empty limits = unlimited.
+# Kept in step with the seeds in migrations b4c5d6e7f8a9 and f8a9b0c1d2e3 (tests reset plans to these).
+# Empty limits = unlimited.
 DEFAULT_PLANS: list[dict] = [
+    dict(code="solo", name="Solo", description="Food carts and stands", price_cents=3900,
+         extra_location_price_cents=0, included_locations=1, max_locations=1, max_devices=2,
+         devices_per_location=None, max_staff=5, features=[], sort_order=5, is_active=True),
     dict(code="starter", name="Starter", description="One restaurant", price_cents=7900, extra_location_price_cents=0,
          included_locations=1, max_locations=1, max_devices=6, devices_per_location=None, max_staff=25,
          features=[], sort_order=10, is_active=True),

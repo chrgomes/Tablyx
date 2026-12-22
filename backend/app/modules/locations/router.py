@@ -1,5 +1,6 @@
 import uuid
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import Field, field_validator
@@ -19,6 +20,7 @@ from app.models import (
     TaxRate,
     TaxRateCategory,
 )
+from app.models.tenancy import BUSINESS_TYPE_DEFAULTS
 from app.modules.analytics.business_day import validate_business_hours
 from app.modules.common import apply_patch, get_or_404, sync_links
 from app.modules.locations.service import seed_location_taxes
@@ -26,6 +28,7 @@ from app.modules.locations.tax_defaults import PROVINCES
 from app.modules.platform.entitlements import check_limit
 
 router = APIRouter(tags=["locations"])
+SERVICE_FIELDS = {"counter_mode", "fire_after_payment", "ask_customer_name", "show_floor"}
 
 
 def _province(v: str | None) -> str | None:
@@ -49,7 +52,18 @@ def _hours(v: dict | None) -> dict | None:
     return None if v is None else validate_business_hours(v)
 
 
-class LocationIn(LocationFields):
+BusinessType = Literal["restaurant", "quick_service", "food_truck", "food_cart"]
+
+
+class ServiceSettings(Schema):
+    """How the location works (quick service). Left empty, a setting takes its business type's default."""
+    counter_mode: bool | None = None
+    fire_after_payment: bool | None = None
+    ask_customer_name: bool | None = None
+    show_floor: bool | None = None
+
+
+class LocationIn(LocationFields, ServiceSettings):
     restaurant_id: uuid.UUID
     name: Name
     province: str
@@ -57,17 +71,21 @@ class LocationIn(LocationFields):
     is_active: bool = True
     seed_default_taxes: bool = True
     business_hours: dict | None = None  # None = the default hours
+    business_type: BusinessType = "restaurant"
 
     _p = field_validator("province")(classmethod(lambda cls, v: _province(v)))
     _h = field_validator("business_hours")(classmethod(lambda cls, v: _hours(v)))
 
 
-class LocationPatch(LocationFields):
+class LocationPatch(LocationFields, ServiceSettings):
     name: Name | None = None
     province: str | None = None
     timezone: str | None = None
     is_active: bool | None = None
     business_hours: dict | None = None
+    business_type: BusinessType | None = None
+    # with a new business type: reset the service settings to its defaults (settings sent here still win)
+    apply_defaults: bool = False
 
     _p = field_validator("province")(classmethod(lambda cls, v: _province(v)))
     _h = field_validator("business_hours")(classmethod(lambda cls, v: _hours(v)))
@@ -79,6 +97,11 @@ class LocationOut(Stamped, LocationFields):
     province: str
     timezone: str
     business_hours: dict
+    business_type: str
+    counter_mode: bool
+    fire_after_payment: bool
+    ask_customer_name: bool
+    show_floor: bool
     is_active: bool
 
 
@@ -145,7 +168,9 @@ def create_location(body: LocationIn, ctx: Ctx = Depends(require(P.LOCATIONS_MAN
         raise AppError("Only users with access to all locations can create locations", code="location_denied")
     get_or_404(ctx.db, Restaurant, body.restaurant_id, "Restaurant")
     check_limit(ctx.db, ctx.tenant_id, "locations")
-    loc = Location(**body.model_dump(exclude={"seed_default_taxes", "business_hours"}))
+    service = {**BUSINESS_TYPE_DEFAULTS[body.business_type],
+               **body.model_dump(include=SERVICE_FIELDS, exclude_none=True)}
+    loc = Location(**body.model_dump(exclude={"seed_default_taxes", "business_hours", *SERVICE_FIELDS}), **service)
     if body.business_hours:
         loc.business_hours = body.business_hours
     ctx.db.add(loc)
@@ -170,7 +195,12 @@ def patch_location(location_id: uuid.UUID, body: LocationPatch, ctx: Ctx = Depen
     loc = get_or_404(ctx.db, Location, location_id, "Location")
     if body.is_active and not loc.is_active:  # reopening a location counts against the plan like a new one
         check_limit(ctx.db, ctx.tenant_id, "locations")
-    changes = apply_patch(loc, body.model_dump(exclude_unset=True, exclude={"business_hours"}))
+    data = body.model_dump(exclude_unset=True, exclude={"business_hours", "apply_defaults"})
+    data = {k: v for k, v in data.items() if v is not None or k not in SERVICE_FIELDS | {"business_type"}}
+    if body.apply_defaults and body.business_type:
+        # changing the type offers its defaults; orders, menus and history are never touched
+        data = {**BUSINESS_TYPE_DEFAULTS[body.business_type], **data}
+    changes = apply_patch(loc, data)
     if body.business_hours is not None and body.business_hours != loc.business_hours:
         changes["business_hours"] = [loc.business_hours, body.business_hours]
         loc.business_hours = body.business_hours

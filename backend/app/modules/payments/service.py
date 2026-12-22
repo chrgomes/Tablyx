@@ -160,6 +160,21 @@ def maybe_close(actor: Actor, order: Order) -> None:
                 data={"total_cents": order.total_cents, "paid_cents": order.paid_cents, "tip_cents": order.tip_cents})
 
 
+def fire_if_paid(actor: Actor, order: Order) -> None:
+    """Quick service "send to the kitchen after payment": once a counter order is fully paid, its pending items
+    go to the kitchen. A part payment sends nothing."""
+    from app.modules.orders import service as orders
+
+    if order.status not in PAYABLE or order.balance_due_cents > 0 or order.total_cents <= 0:
+        return
+    if not orders.fires_after_payment(actor.db, order):
+        return
+    pending, tickets = orders.send_pending(actor.db, order)
+    if pending:
+        actor.audit("order.sent", entity_type="order", entity_id=order.id, location_id=order.location_id,
+                    data={"items": len(pending), "tickets": len(tickets), "after_payment": True})
+
+
 def lock_order(db: Session, order_id: uuid.UUID) -> Order:
     db.flush()  # populate_existing would otherwise overwrite unflushed changes on loaded rows
     order = db.scalar(select(Order).where(Order.id == order_id).with_for_update()
@@ -208,6 +223,8 @@ def transition(actor: Actor, payment: Payment, to: PaymentState, *, failure_code
             from app.modules.catering import service as catering  # the deposit confirms a catering order
 
             catering.payment_succeeded(actor.db, order)
+        if to == PaymentState.SUCCEEDED:
+            fire_if_paid(actor, order)
         maybe_close(actor, order)
     return True
 
@@ -776,7 +793,8 @@ def receipt(db: Session, order: Order) -> dict:
         "header": settings.receipt_header, "footer": settings.receipt_footer,
         "order": {"id": order.id, "number": order.order_number, "channel": order.channel.value,
                   "status": order.status.value, "opened_at": order.opened_at, "closed_at": order.closed_at,
-                  "guest_count": order.guest_count, "table_id": order.table_id},
+                  "guest_count": order.guest_count, "table_id": order.table_id,
+                  "customer_name": order.customer_name, "dine_option": order.dine_option},
         "items": [{"name": i.name, "variant_name": i.variant_name, "quantity": i.quantity,
                    "modifiers": [m.name for m in i.modifiers], "line_total_cents": i.line_total_cents}
                   for i in order.items if i.status != OrderItemStatus.VOIDED],

@@ -141,6 +141,7 @@ class TicketOut(Schema):
     channel: OrderChannel
     table_label: str | None
     customer_name: str | None
+    dine_option: str | None = None
     server_name: str | None
     order_notes: str | None
     status: TicketStatus
@@ -164,6 +165,7 @@ class ExpoOrderOut(Schema):
     channel: OrderChannel
     table_label: str | None
     customer_name: str | None
+    dine_option: str | None = None
     server_name: str | None
     order_notes: str | None
     is_rush: bool

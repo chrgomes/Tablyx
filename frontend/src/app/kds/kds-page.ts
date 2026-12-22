@@ -133,6 +133,7 @@ const SPLIT_STORE = 'kds.split';
               @if (t.priority) { <span class="badge text-bg-danger align-middle fs-6">RUSH</span> }
               @if (t.recall_count) { <span class="badge text-bg-warning align-middle fs-6">RECALLED</span> }</div>
             <div class="small">{{ channel(t) }} @if (t.table_label) { · Table {{ t.table_label }} } @else if (t.customer_name) { · {{ t.customer_name }} }
+              @if (t.dine_option) { <span class="badge ms-1" [class]="t.dine_option === 'to_go' ? 'text-bg-warning' : 'text-bg-info'" data-test="ticket-dine">{{ t.dine_option === 'to_go' ? 'TO GO' : 'HERE' }}</span> }
               @if (station() === null) { · <strong>{{ t.station_name }}</strong> }
               @if (t.fire_number > 1) { · send {{ t.fire_number }} }</div>
           </div>

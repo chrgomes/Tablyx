@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api, toApiError } from '../core/api';
 import { AdminSession } from '../core/admin-session';
-import { PROVINCES } from '../core/models';
+import { BUSINESS_TYPES, BusinessType, PROVINCES } from '../core/models';
 
 @Component({
   selector: 'app-register',
@@ -15,7 +15,7 @@ import { PROVINCES } from '../core/models';
       <img class="auth-logo" src="brand/tablyx-logo.png" alt="Tablyx">
       <div class="card shadow">
         <div class="card-body p-4">
-          <h1 class="h4">Create your restaurant account</h1>
+          <h1 class="h4">Create your Tablyx account</h1>
           @if (checking()) { <div class="text-center p-4"><span class="spinner-border"></span></div> }
           @else if (!inv() && inviteOnly()) {
             <div class="alert alert-info mt-3 mb-0" data-testid="invite-only"><strong>Tablyx is in beta.</strong> Sign-up is by invitation for now.
@@ -26,14 +26,27 @@ import { PROVINCES } from '../core/models';
             <div class="alert alert-warning border-0 bg-brand-2 text-white" data-testid="beta-terms"><i class="bi bi-stars me-1"></i>
               <strong>You're invited to the Tablyx beta.</strong> Your restaurant gets the {{ i.plan_name }} plan free until
               {{ i.free_until | date: 'longDate' }}. We'll ask what you think along the way: there is a "Send feedback" button in the app.</div>
-          } @else { <p class="text-secondary">Start with one restaurant and location. You can add more later.</p> }
+          } @else { <p class="text-secondary">Start with one business and location. You can add more later.</p> }
           @if (error()) { <div class="alert alert-danger py-2">{{ error() }}</div> }
           <form (ngSubmit)="submit()" #f="ngForm">
+            <h2 class="h6 text-uppercase text-secondary mt-3" id="bt-label">What kind of business?</h2>
+            <div class="row g-2 mb-1" role="radiogroup" aria-labelledby="bt-label" data-testid="business-types">
+              @for (b of businessTypes; track b.value) {
+                <div class="col-6 col-md-3">
+                  <input type="radio" class="btn-check" name="business_type" [id]="'bt-' + b.value" [value]="b.value" [(ngModel)]="m.business_type">
+                  <label class="btn btn-outline-secondary w-100 h-100 text-start p-2" [for]="'bt-' + b.value">
+                    <i class="bi fs-4 d-block" [class]="b.icon"></i><span class="fw-semibold d-block">{{ b.label }}</span>
+                    <span class="small opacity-75">{{ b.hint }}</span></label>
+                </div>
+              }
+            </div>
+            <div class="form-text mb-2">This sets up your screens to suit. You can change it, or any setting it turns on, later in the location's settings.
+              @if (m.business_type === 'food_cart' && !inv()) { Food carts and stands start on the <strong>Solo</strong> plan ($39 a month). }</div>
             <h2 class="h6 text-uppercase text-secondary mt-3">Business</h2>
             <div class="row g-3">
               <div class="col-md-6"><label class="form-label" for="co">Company name</label>
                 <input id="co" class="form-control" name="company_name" [(ngModel)]="m.company_name" required maxlength="200"></div>
-              <div class="col-md-6"><label class="form-label" for="rn">Restaurant name</label>
+              <div class="col-md-6"><label class="form-label" for="rn">{{ m.business_type === 'restaurant' ? 'Restaurant' : 'Business' }} name</label>
                 <input id="rn" class="form-control" name="restaurant_name" [(ngModel)]="m.restaurant_name" required maxlength="200"></div>
             </div>
             <h2 class="h6 text-uppercase text-secondary mt-4">First location</h2>
@@ -94,7 +107,8 @@ export class RegisterPage implements OnInit {
   zones = ['America/St_Johns', 'America/Halifax', 'America/Moncton', 'America/Toronto', 'America/Winnipeg',
     'America/Regina', 'America/Edmonton', 'America/Vancouver', 'America/Whitehorse', 'America/Yellowknife', 'America/Iqaluit'];
   m = { company_name: '', restaurant_name: '', location_name: '', province: 'ON', address_line1: '', postal_code: '', city: '',
-    timezone: 'America/Toronto', owner_first_name: '', owner_last_name: '', email: '', password: '' };
+    timezone: 'America/Toronto', owner_first_name: '', owner_last_name: '', email: '', password: '', business_type: 'restaurant' as BusinessType };
+  businessTypes = BUSINESS_TYPES;
   busy = signal(false);
   error = signal<string | null>(null);
 
