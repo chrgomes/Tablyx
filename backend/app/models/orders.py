@@ -90,6 +90,10 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     void_reason: Mapped[str | None] = mapped_column(String(200))
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    # Sold offline on a tablet and uploaded later (quick service part 3).
+    offline_kit_id: Mapped[uuid.UUID | None] = fk("offline_kits.id", nullable=True, ondelete="SET NULL")
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sync_note: Mapped[str | None] = mapped_column(String(200))  # e.g. prices changed while offline
 
     items: Mapped[list["OrderItem"]] = relationship(
         back_populates="order", cascade="all, delete-orphan", order_by="OrderItem.created_at", lazy="selectin"

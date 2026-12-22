@@ -28,7 +28,7 @@ from app.modules.locations.tax_defaults import PROVINCES
 from app.modules.platform.entitlements import check_limit
 
 router = APIRouter(tags=["locations"])
-SERVICE_FIELDS = {"counter_mode", "fire_after_payment", "ask_customer_name", "show_floor"}
+SERVICE_FIELDS = {"counter_mode", "fire_after_payment", "ask_customer_name", "show_floor", "offline_cash"}
 
 
 def _province(v: str | None) -> str | None:
@@ -61,6 +61,7 @@ class ServiceSettings(Schema):
     fire_after_payment: bool | None = None
     ask_customer_name: bool | None = None
     show_floor: bool | None = None
+    offline_cash: bool | None = None  # cash-only offline mode on one tablet; counter service only
 
 
 class LocationIn(LocationFields, ServiceSettings):
@@ -102,6 +103,7 @@ class LocationOut(Stamped, LocationFields):
     fire_after_payment: bool
     ask_customer_name: bool
     show_floor: bool
+    offline_cash: bool
     is_active: bool
 
 
@@ -170,6 +172,7 @@ def create_location(body: LocationIn, ctx: Ctx = Depends(require(P.LOCATIONS_MAN
     check_limit(ctx.db, ctx.tenant_id, "locations")
     service = {**BUSINESS_TYPE_DEFAULTS[body.business_type],
                **body.model_dump(include=SERVICE_FIELDS, exclude_none=True)}
+    service["offline_cash"] = service["offline_cash"] and service["counter_mode"]
     loc = Location(**body.model_dump(exclude={"seed_default_taxes", "business_hours", *SERVICE_FIELDS}), **service)
     if body.business_hours:
         loc.business_hours = body.business_hours
@@ -201,6 +204,9 @@ def patch_location(location_id: uuid.UUID, body: LocationPatch, ctx: Ctx = Depen
         # changing the type offers its defaults; orders, menus and history are never touched
         data = {**BUSINESS_TYPE_DEFAULTS[body.business_type], **data}
     changes = apply_patch(loc, data)
+    if loc.offline_cash and not loc.counter_mode:  # offline mode is for counter service only
+        changes["offline_cash"] = [True, False]
+        loc.offline_cash = False
     if body.business_hours is not None and body.business_hours != loc.business_hours:
         changes["business_hours"] = [loc.business_hours, body.business_hours]
         loc.business_hours = body.business_hours

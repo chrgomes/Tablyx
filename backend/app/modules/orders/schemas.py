@@ -189,6 +189,9 @@ class OrderOut(Schema):
     reject_reason: str | None = None
     delivery_address: dict | None = None
     delivery_fee_cents: int = 0
+    # sold offline on a tablet and uploaded later (quick service part 3)
+    synced_at: datetime | None = None
+    sync_note: str | None = None
     opened_at: datetime
     closed_at: datetime | None
     voided_at: datetime | None
@@ -221,6 +224,8 @@ class OrderSummaryOut(Schema):
     fulfillment_type: FulfillmentType | None = None
     scheduled_for: datetime | None = None
     promised_at: datetime | None = None
+    synced_at: datetime | None = None  # sold offline, uploaded at this time
+    sync_note: str | None = None
     opened_at: datetime
     closed_at: datetime | None
     updated_at: datetime

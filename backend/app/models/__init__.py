@@ -35,6 +35,7 @@ from app.models.platform import (
     TenantOverride,
     TenantUsageDaily,
 )
+from app.models.offline import OfflineKit, OfflineSync
 from app.models.payments import (
     LocationPaymentSettings, MerchantAccount, Payment, PaymentEvent, Refund, TerminalReader, WebhookEvent,
 )
@@ -47,7 +48,7 @@ from app.models.tenancy import Location, LocationCounter, Restaurant, TaxCategor
 __all__ = [
     "BillingEvent", "SubscriptionInvoice", "TenantSubscription",
     "BetaInvite", "Plan", "PlatformAuditLog", "PlatformUser", "SupportGrant", "TenantFeedback", "TenantNote", "TenantOverride",
-    "TenantUsageDaily",
+    "TenantUsageDaily", "OfflineKit", "OfflineSync",
     "AlertEvent", "AlertRule", "DashboardPreference", "DayClose", "Forecast", "Insight", "KpiMeasurement", "KpiSetting",
     "KpiTarget", "MarketingSpend", "ReportSchedule", "SavedComparisonPeriod", "SavedReport",
     "CustomerAddress", "CustomerNote", "LoyaltyAccount", "LoyaltyEvent", "LoyaltyProgram",

@@ -20,6 +20,7 @@ from app.models.enums import DeviceCategory, DeviceRole, DeviceStatus
 from app.modules.auth.router import device_from_cookie
 from app.modules.auth.service import DEVICE_COOKIE, now
 from app.modules.common import apply_patch, get_or_404
+from app.modules.offline import service as offline
 from app.modules.platform.entitlements import check_limit
 
 router = APIRouter(tags=["devices"])
@@ -53,6 +54,7 @@ class DevicePatch(Schema):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     location_id: uuid.UUID | None = None
     status: DeviceStatus | None = None
+    offline_enabled: bool | None = None  # this tablet may sell cash orders offline (one per location)
 
 
 class DeviceOut(Stamped, Capabilities):
@@ -61,6 +63,7 @@ class DeviceOut(Stamped, Capabilities):
     role: DeviceRole
     status: DeviceStatus
     default_reader_id: uuid.UUID | None = None
+    offline_enabled: bool = False
     last_seen_at: datetime | None
     registered_by_employee_id: uuid.UUID | None
 
@@ -72,6 +75,7 @@ class DeviceLocationOut(Schema):
     fire_after_payment: bool
     ask_customer_name: bool
     show_floor: bool
+    offline_cash: bool = False
 
 
 class CurrentDeviceOut(Schema):
@@ -98,11 +102,14 @@ def register_device(body: RegisterDeviceIn, response: Response, ctx: Ctx = Depen
     if ctx.principal.scope != "admin":
         raise AppError("Sign in with email and password to register a terminal", code="admin_only")
     ctx.principal.require_location(body.location_id)
-    get_or_404(ctx.db, Location, body.location_id, "Location")
+    loc = get_or_404(ctx.db, Location, body.location_id, "Location")
     check_limit(ctx.db, ctx.tenant_id, "devices")
+    # the first POS tablet at a location that sells offline becomes its offline tablet (changeable in Devices)
+    first_offline = (body.role == DeviceRole.POS and loc.offline_cash and loc.counter_mode and ctx.db.scalar(
+        select(Device.id).where(Device.location_id == loc.id, Device.offline_enabled.is_(True))) is None)
     d = Device(name=body.name, location_id=body.location_id, role=body.role, status=DeviceStatus.ACTIVE,
                registered_by_employee_id=ctx.principal.employee_id, last_seen_at=now(),
-               **body.capabilities.model_dump())
+               offline_enabled=first_offline, **body.capabilities.model_dump())
     ctx.db.add(d)
     ctx.db.flush()
     _set_device_cookie(response, d)
@@ -165,7 +172,22 @@ def patch_device(device_id: uuid.UUID, body: DevicePatch, ctx: Ctx = Depends(req
     if "location_id" in data:
         ctx.principal.require_location(data["location_id"])
         get_or_404(ctx.db, Location, data["location_id"], "Location")
+        if data["location_id"] != d.location_id:
+            data.setdefault("offline_enabled", False)  # the offline tablet is chosen again at the new location
+    if data.get("offline_enabled"):
+        if d.role != DeviceRole.POS:
+            raise AppError("Only a POS terminal can sell offline", code="wrong_device_role")
+        loc_id = data.get("location_id", d.location_id)
+        for other in ctx.db.scalars(select(Device).where(Device.location_id == loc_id, Device.id != d.id,
+                                                         Device.offline_enabled.is_(True))):
+            other.offline_enabled = False  # one offline tablet per location
+            offline.revoke_kits(ctx.db, other.id)
+            audit(ctx, "device.updated", entity_type="device", entity_id=other.id, location_id=loc_id,
+                  data={"offline_enabled": [True, False]})
+        ctx.db.flush()
     changes = apply_patch(d, data)
+    if "offline_enabled" in changes and not d.offline_enabled:
+        offline.revoke_kits(ctx.db, d.id)
     audit(ctx, "device.updated", entity_type="device", entity_id=d.id, location_id=d.location_id, data=changes)
     ctx.db.commit()
     return d
@@ -177,6 +199,8 @@ def revoke_device(device_id: uuid.UUID, ctx: Ctx = Depends(require(P.DEVICES_MAN
     ctx.principal.require_location(d.location_id)
     d.status = DeviceStatus.REVOKED
     d.token_hash = None
+    d.offline_enabled = False
+    offline.revoke_kits(ctx.db, d.id)
     audit(ctx, "device.revoked", entity_type="device", entity_id=d.id, location_id=d.location_id)
     ctx.db.commit()
     return d

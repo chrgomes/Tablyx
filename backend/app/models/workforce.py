@@ -10,7 +10,9 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, Index, Integer, String, func, text
+from sqlalchemy import (
+    BigInteger, Boolean, CheckConstraint, DateTime, Index, Integer, String, UniqueConstraint, func, text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -83,6 +85,7 @@ class CashDrawerSession(UUIDPk, Timestamps, TenantScoped, Base):
     __tablename__ = "cash_drawer_sessions"
     __table_args__ = (
         Index("uq_cash_drawer_sessions_open", "device_id", unique=True, postgresql_where=text("status = 'open'")),
+        UniqueConstraint("tenant_id", "client_session_id"),
     )
     location_id: Mapped[uuid.UUID] = fk("locations.id", ondelete="RESTRICT")
     device_id: Mapped[uuid.UUID] = fk("devices.id", ondelete="RESTRICT")
@@ -99,6 +102,8 @@ class CashDrawerSession(UUIDPk, Timestamps, TenantScoped, Base):
     over_short_cents: Mapped[int | None] = mapped_column(BigInteger)  # counted − expected
     count_detail: Mapped[dict | None] = mapped_column(JSONB)  # denominations, if counted that way
     notes: Mapped[str | None] = mapped_column(String(300))
+    # Opened on an offline tablet: the tablet's id for it, so a retried upload does not open it twice.
+    client_session_id: Mapped[str | None] = mapped_column(String(64))
     movements: Mapped[list["CashDrawerMovement"]] = relationship(lazy="selectin",
                                                                  order_by="CashDrawerMovement.created_at")
 
