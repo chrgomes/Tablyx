@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, Timestamps, TenantScoped, UUIDPk, fk, str_enum
@@ -12,6 +12,9 @@ class Device(UUIDPk, Timestamps, TenantScoped, Base):
     """A registered terminal (POS now, KDS later) bound to one location."""
 
     __tablename__ = "devices"
+    # Quick service offline mode: at most one offline tablet per location.
+    __table_args__ = (Index("uq_devices_offline_location", "location_id", unique=True,
+                            postgresql_where=text("offline_enabled")),)
     location_id: Mapped[uuid.UUID] = fk("locations.id", ondelete="RESTRICT")
     name: Mapped[str] = mapped_column(String(100))
     role: Mapped[DeviceRole] = mapped_column(str_enum(DeviceRole), default=DeviceRole.POS)
@@ -37,3 +40,5 @@ class Device(UUIDPk, Timestamps, TenantScoped, Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failed_pin_count: Mapped[int] = mapped_column(Integer, default=0)
     pin_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # This tablet may sell cash orders without internet (quick service part 3).
+    offline_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

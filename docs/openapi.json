@@ -21871,6 +21871,150 @@
     }
    }
   },
+  "/api/v1/pos/offline/kit": {
+   "post": {
+    "tags": [
+     "offline"
+    ],
+    "summary": "Offline Kit",
+    "description": "Download (or refresh) this tablet's offline kit: menu, tax rates, who may sell, receipt details, kitchen\nprinting and a block of order numbers. Valid for 72 hours. Only the location's offline tablet gets one.",
+    "operationId": "offline_kit_api_v1_pos_offline_kit_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KitIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/pos/offline/sync": {
+   "post": {
+    "tags": [
+     "offline"
+    ],
+    "summary": "Offline Sync",
+    "description": "Upload sales and drawer counts made offline, in the order they happened. Authenticated by the tablet itself\n(its device cookie), so it can upload while the POS is locked. Sending the same events again is safe: each is\nsaved once and reported as a duplicate after that.",
+    "operationId": "offline_sync_api_v1_pos_offline_sync_post",
+    "parameters": [
+     {
+      "name": "pos_device",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Pos Device"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SyncIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SyncOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/locations/{location_id}/offline": {
+   "get": {
+    "tags": [
+     "offline"
+    ],
+    "summary": "Offline Status",
+    "description": "The location's offline tablet: its current kit, and its recent uploads.",
+    "operationId": "offline_status_api_v1_locations__location_id__offline_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OfflineStatusOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -25072,6 +25216,11 @@
      "show_floor": {
       "type": "boolean",
       "title": "Show Floor"
+     },
+     "offline_cash": {
+      "type": "boolean",
+      "title": "Offline Cash",
+      "default": false
      }
     },
     "type": "object",
@@ -25230,6 +25379,11 @@
       ],
       "title": "Default Reader Id"
      },
+     "offline_enabled": {
+      "type": "boolean",
+      "title": "Offline Enabled",
+      "default": false
+     },
      "last_seen_at": {
       "anyOf": [
        {
@@ -25305,6 +25459,17 @@
         "type": "null"
        }
       ]
+     },
+     "offline_enabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Offline Enabled"
      }
     },
     "type": "object",
@@ -25442,6 +25607,99 @@
     ],
     "title": "DrawerCashIn"
    },
+   "DrawerCloseEvent": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "drawer_close",
+      "title": "Type"
+     },
+     "id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 8,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "title": "Id"
+     },
+     "drawer_session_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Drawer Session Id"
+     },
+     "drawer_client_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 8,
+        "pattern": "^[A-Za-z0-9_-]+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Drawer Client Id"
+     },
+     "employee_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Employee Id"
+     },
+     "closed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Closed At"
+     },
+     "counted_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Counted Cents"
+     },
+     "count_detail": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "integer"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Count Detail"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "id",
+     "employee_id",
+     "closed_at",
+     "counted_cents"
+    ],
+    "title": "DrawerCloseEvent"
+   },
    "DrawerCloseIn": {
     "properties": {
      "counted_cents": {
@@ -25575,6 +25833,47 @@
      "created_at"
     ],
     "title": "DrawerMovementOut"
+   },
+   "DrawerOpenEvent": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "drawer_open",
+      "title": "Type"
+     },
+     "id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 8,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "title": "Id"
+     },
+     "employee_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Employee Id"
+     },
+     "opened_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Opened At"
+     },
+     "opening_float_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Opening Float Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "id",
+     "employee_id",
+     "opened_at",
+     "opening_float_cents"
+    ],
+    "title": "DrawerOpenEvent"
    },
    "DrawerOpenIn": {
     "properties": {
@@ -28308,6 +28607,37 @@
     ],
     "title": "KdsConfigOut"
    },
+   "KitIn": {
+    "properties": {
+     "kit_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kit Id"
+     },
+     "next_number": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Number"
+     }
+    },
+    "type": "object",
+    "title": "KitIn",
+    "description": "Ask for a fresh offline kit. ``next_number`` is the next order number the tablet would use from its current\nblock: the block is kept while it still has room, so numbers are not skipped needlessly."
+   },
    "KitchenSettingsIn": {
     "properties": {
      "warn_after_minutes": {
@@ -28923,6 +29253,17 @@
       ],
       "title": "Show Floor"
      },
+     "offline_cash": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Offline Cash"
+     },
      "address_line1": {
       "anyOf": [
        {
@@ -29164,6 +29505,10 @@
       "type": "boolean",
       "title": "Show Floor"
      },
+     "offline_cash": {
+      "type": "boolean",
+      "title": "Offline Cash"
+     },
      "is_active": {
       "type": "boolean",
       "title": "Is Active"
@@ -29184,6 +29529,7 @@
      "fire_after_payment",
      "ask_customer_name",
      "show_floor",
+     "offline_cash",
      "is_active"
     ],
     "title": "LocationOut"
@@ -29296,6 +29642,17 @@
        }
       ],
       "title": "Show Floor"
+     },
+     "offline_cash": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Offline Cash"
      },
      "address_line1": {
       "anyOf": [
@@ -30606,6 +30963,352 @@
     ],
     "title": "NotificationStatus"
    },
+   "OfflineCashIn": {
+    "properties": {
+     "client_payment_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 8,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "title": "Client Payment Id"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Amount Cents"
+     },
+     "rounding_cents": {
+      "type": "integer",
+      "maximum": 2.0,
+      "minimum": -2.0,
+      "title": "Rounding Cents"
+     },
+     "tendered_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Tendered Cents"
+     },
+     "change_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Change Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "client_payment_id",
+     "amount_cents",
+     "rounding_cents",
+     "tendered_cents",
+     "change_cents"
+    ],
+    "title": "OfflineCashIn"
+   },
+   "OfflineItemIn": {
+    "properties": {
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "variant_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Id"
+     },
+     "tax_category_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Tax Category Id"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "variant_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 80
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Name"
+     },
+     "unit_price_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Unit Price Cents"
+     },
+     "modifiers": {
+      "items": {
+       "$ref": "#/components/schemas/OfflineModifierIn"
+      },
+      "type": "array",
+      "maxItems": 40,
+      "title": "Modifiers"
+     },
+     "quantity": {
+      "type": "integer",
+      "maximum": 999.0,
+      "minimum": 1.0,
+      "title": "Quantity"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "line_total_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Line Total Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tax_category_id",
+     "name",
+     "unit_price_cents",
+     "quantity",
+     "line_total_cents"
+    ],
+    "title": "OfflineItemIn"
+   },
+   "OfflineModifierIn": {
+    "properties": {
+     "modifier_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Modifier Id"
+     },
+     "group_name": {
+      "type": "string",
+      "maxLength": 120,
+      "title": "Group Name"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "title": "Name"
+     },
+     "price_delta_cents": {
+      "type": "integer",
+      "maximum": 10000000.0,
+      "minimum": -10000000.0,
+      "title": "Price Delta Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "group_name",
+     "name",
+     "price_delta_cents"
+    ],
+    "title": "OfflineModifierIn"
+   },
+   "OfflineStatusOut": {
+    "properties": {
+     "device_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Device Id"
+     },
+     "device_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Device Name"
+     },
+     "kit_issued_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kit Issued At"
+     },
+     "kit_valid_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kit Valid Until"
+     },
+     "number_start": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number Start"
+     },
+     "number_end": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number End"
+     },
+     "last_sync_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Sync At"
+     },
+     "offline_orders_7d": {
+      "type": "integer",
+      "title": "Offline Orders 7D"
+     },
+     "recent_syncs": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Recent Syncs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "device_id",
+     "device_name",
+     "kit_issued_at",
+     "kit_valid_until",
+     "number_start",
+     "number_end",
+     "last_sync_at",
+     "offline_orders_7d",
+     "recent_syncs"
+    ],
+    "title": "OfflineStatusOut",
+    "description": "For the back office: the location's offline tablet and its uploads."
+   },
+   "OfflineTaxIn": {
+    "properties": {
+     "tax_rate_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tax Rate Id"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 40,
+      "title": "Name"
+     },
+     "rate_percent": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Rate Percent"
+     },
+     "taxable_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Taxable Cents"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Amount Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "rate_percent",
+     "taxable_cents",
+     "amount_cents"
+    ],
+    "title": "OfflineTaxIn"
+   },
    "OnboardIn": {
     "properties": {
      "company_name": {
@@ -30853,6 +31556,29 @@
        }
       ],
       "title": "Promised At"
+     },
+     "synced_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Synced At"
+     },
+     "sync_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sync Note"
      },
      "opened_at": {
       "type": "string",
@@ -31180,6 +31906,161 @@
      "channel"
     ],
     "title": "OrderCreate"
+   },
+   "OrderEvent": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "order",
+      "title": "Type"
+     },
+     "id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 8,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "title": "Id"
+     },
+     "order_number": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Order Number"
+     },
+     "employee_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Employee Id"
+     },
+     "opened_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Opened At"
+     },
+     "closed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Closed At"
+     },
+     "dine_option": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "here",
+         "to_go"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dine Option"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/OfflineItemIn"
+      },
+      "type": "array",
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Items"
+     },
+     "subtotal_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Subtotal Cents"
+     },
+     "tax_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Tax Cents"
+     },
+     "total_cents": {
+      "type": "integer",
+      "maximum": 100000000.0,
+      "minimum": 0.0,
+      "title": "Total Cents"
+     },
+     "taxes": {
+      "items": {
+       "$ref": "#/components/schemas/OfflineTaxIn"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "title": "Taxes"
+     },
+     "payment": {
+      "$ref": "#/components/schemas/OfflineCashIn"
+     },
+     "drawer_session_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Drawer Session Id"
+     },
+     "drawer_client_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 8,
+        "pattern": "^[A-Za-z0-9_-]+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Drawer Client Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "id",
+     "order_number",
+     "employee_id",
+     "opened_at",
+     "closed_at",
+     "items",
+     "subtotal_cents",
+     "tax_cents",
+     "total_cents",
+     "payment"
+    ],
+    "title": "OrderEvent",
+    "description": "A cash sale made offline: paid in full, so it arrives closed."
    },
    "OrderItemStatus": {
     "type": "string",
@@ -31573,6 +32454,29 @@
       "title": "Delivery Fee Cents",
       "default": 0
      },
+     "synced_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Synced At"
+     },
+     "sync_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sync Note"
+     },
      "opened_at": {
       "type": "string",
       "format": "date-time",
@@ -31942,6 +32846,29 @@
        }
       ],
       "title": "Promised At"
+     },
+     "synced_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Synced At"
+     },
+     "sync_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sync Note"
      },
      "opened_at": {
       "type": "string",
@@ -40903,6 +41830,175 @@
      "is_active"
     ],
     "title": "SupplierOut"
+   },
+   "SyncIn": {
+    "properties": {
+     "kit_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Kit Id"
+     },
+     "events": {
+      "items": {
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/OrderEvent"
+        },
+        {
+         "$ref": "#/components/schemas/DrawerOpenEvent"
+        },
+        {
+         "$ref": "#/components/schemas/DrawerCloseEvent"
+        }
+       ],
+       "discriminator": {
+        "propertyName": "type",
+        "mapping": {
+         "drawer_close": "#/components/schemas/DrawerCloseEvent",
+         "drawer_open": "#/components/schemas/DrawerOpenEvent",
+         "order": "#/components/schemas/OrderEvent"
+        }
+       }
+      },
+      "type": "array",
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Events"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kit_id",
+     "events"
+    ],
+    "title": "SyncIn"
+   },
+   "SyncOut": {
+    "properties": {
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/SyncResult"
+      },
+      "type": "array",
+      "title": "Results"
+     },
+     "saved": {
+      "type": "integer",
+      "title": "Saved"
+     },
+     "duplicates": {
+      "type": "integer",
+      "title": "Duplicates"
+     },
+     "rejected": {
+      "type": "integer",
+      "title": "Rejected"
+     }
+    },
+    "type": "object",
+    "required": [
+     "results",
+     "saved",
+     "duplicates",
+     "rejected"
+    ],
+    "title": "SyncOut"
+   },
+   "SyncResult": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "type": {
+      "type": "string",
+      "title": "Type"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "saved",
+       "duplicate",
+       "rejected"
+      ],
+      "title": "Status"
+     },
+     "order_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Id"
+     },
+     "order_number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Number"
+     },
+     "drawer_session_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Drawer Session Id"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "type",
+     "status"
+    ],
+    "title": "SyncResult"
    },
    "TableIn": {
     "properties": {
