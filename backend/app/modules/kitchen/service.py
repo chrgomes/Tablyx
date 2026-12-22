@@ -128,6 +128,7 @@ def fire(db: Session, order: Order, items: list[OrderItem], *, rush: bool = Fals
             location_id=order.location_id, order_id=order.id, station_id=st.id, station_name=st.name,
             order_number=order.order_number, fire_number=previous + 1, channel=order.channel,
             table_label=table.label if table else None, customer_name=order.customer_name, server_name=server,
+            dine_option=order.dine_option,
             order_notes=order.notes, status=TicketStatus.NEW, priority=order.is_rush, fired_at=utcnow(),
         )
         t.items = [KitchenTicketItem(

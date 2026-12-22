@@ -11,7 +11,8 @@ from app.core.errors import AppError, Conflict, Forbidden, NotFound
 from app.core.permissions import P
 from app.core.security import pin_lookup_key
 from app.models import (
-    DiningTable, Employee, Modifier, ModifierGroup, Order, OrderItem, OrderItemModifier, OrderTax, Product, TaxRate,
+    DiningTable, Employee, Location, Modifier, ModifierGroup, Order, OrderItem, OrderItemModifier, OrderTax, Product,
+    TaxRate,
 )
 from app.models.enums import ENABLED_CHANNELS, OrderChannel, OrderItemStatus, OrderStatus
 from app.modules.menu.catalog import offered_product_ids, price_for_location
@@ -187,12 +188,14 @@ def create(ctx: Ctx, body: OrderCreate) -> tuple[Order, bool]:
         if body.channel != OrderChannel.DINE_IN:
             raise AppError("Only dine-in orders have a table", code="invalid_table")
         check_table(ctx, body.table_id, location_id)
+    check_dine_option(body.channel, body.dine_option)
 
     order = Order(
         location_id=location_id, order_number=next_order_number(ctx, location_id),
         client_order_id=body.client_order_id, channel=body.channel, table_id=body.table_id,
         guest_count=body.guest_count, customer_name=body.customer_name, customer_phone=body.customer_phone,
-        notes=body.notes, server_employee_id=p.employee_id, created_by_employee_id=p.employee_id,
+        notes=body.notes, dine_option=body.dine_option,
+        server_employee_id=p.employee_id, created_by_employee_id=p.employee_id,
         device_id=p.device_id, status=OrderStatus.OPEN,
     )
     ctx.db.add(order)
@@ -210,3 +213,35 @@ def create(ctx: Ctx, body: OrderCreate) -> tuple[Order, bool]:
     audit(ctx, "order.created", entity_type="order", entity_id=order.id,
           data={"order_number": order.order_number, "channel": order.channel.value, "items": len(order.items)})
     return order, True
+
+
+def check_dine_option(channel: OrderChannel, dine_option: str | None) -> None:
+    """"Here or to go" belongs to counter orders, which the POS opens as takeout."""
+    if dine_option is not None and channel != OrderChannel.TAKEOUT:
+        raise AppError("Only counter (takeout) orders can be marked here or to go", code="invalid_dine_option")
+
+
+def send_pending(db, order: Order, *, rush: bool = False) -> tuple[list[OrderItem], list]:  # noqa: ANN001
+    """Fire the order's pending items to the kitchen. Returns the items sent and the tickets made."""
+    from app.modules.kitchen import service as kitchen
+
+    pending = [i for i in order.items if i.status == OrderItemStatus.PENDING]
+    if not pending:
+        return [], []
+    ts = utcnow()
+    for i in pending:
+        i.status = OrderItemStatus.SENT
+        i.sent_at = ts
+    if order.status == OrderStatus.HELD:
+        order.status = OrderStatus.OPEN
+    order.updated_at = ts
+    return pending, kitchen.fire(db, order, pending, rush=rush)
+
+
+def fires_after_payment(db, order: Order) -> bool:  # noqa: ANN001
+    """Quick service: a counter order at a location set to "send to the kitchen after payment" goes to the kitchen
+    once it is fully paid. Online, QR, delivery and catering orders keep their own flow."""
+    if order.channel != OrderChannel.TAKEOUT or order.online_state is not None:
+        return False
+    loc = db.get(Location, order.location_id)
+    return bool(loc and loc.fire_after_payment)

@@ -56,7 +56,14 @@ export class OrderScreen {
   customizing = signal<PosProduct | null>(null);
   selectedItem = signal<OrderItem | null>(null);
   approval = signal<{ reason: string; action: OrderAction; error: string | null } | null>(null);
-  dialog = signal<'discount' | 'transfer' | 'void' | 'details' | 'refund' | 'customer' | null>(null);
+  dialog = signal<'discount' | 'transfer' | 'void' | 'details' | 'refund' | 'customer' | 'name' | null>(null);
+  // quick service: here or to go, the optional name prompt, sending to the kitchen once paid
+  dineOption = signal<'here' | 'to_go' | null>(null);
+  nameDraft = '';
+  private namePrompted = false;
+  isCounter = computed(() => this.session.counter() && (this.order()?.channel ?? this.channel()) === 'takeout');
+  firesAfterPayment = computed(() => this.isCounter() && !!this.session.service()?.fire_after_payment);
+  currentDine = computed(() => this.order()?.dine_option ?? this.dineOption());
   checkout = signal(false);
   payments = signal<Payment[]>([]);
   settled = computed(() => this.payments().filter((p) => p.state === 'succeeded'));
@@ -90,7 +97,8 @@ export class OrderScreen {
     const o = this.order();
     const ch = o?.channel ?? this.channel();
     const tableLabel = o ? this.tableLabel() : this.label();
-    return ch === 'dine_in' ? `Table ${tableLabel ?? ''}` : 'Takeout';
+    if (ch === 'dine_in') return `Table ${tableLabel ?? ''}`;
+    return this.session.counter() && ch === 'takeout' ? 'Counter' : 'Takeout';
   });
   private tableLabel = signal<string | null>(null);
 
@@ -243,6 +251,7 @@ export class OrderScreen {
         const created = await this.api.post<Order>('/orders', {
           client_order_id: this.clientOrderId, channel: this.channel(), table_id: this.table() ?? null,
           guest_count: this.details.guest_count, customer_name: this.details.customer_name || null, items: [choice],
+          dine_option: this.channel() === 'takeout' ? this.dineOption() : null,
         });
         this.tableLabel.set(this.label() ?? null);
         this.order.set(created);
@@ -389,14 +398,38 @@ export class OrderScreen {
   }
   async pay() {
     const o = this.order(); if (!o) return;
-    if (this.pendingCount()) { await this.send(); }
+    if (this.isCounter() && this.session.service()?.ask_customer_name && !o.customer_name && !this.namePrompted) {
+      this.nameDraft = ''; this.dialog.set('name'); return;
+    }
+    // at a counter set to "send after payment", the server sends the order once it is fully paid
+    if (this.pendingCount() && !this.firesAfterPayment()) { await this.send(); }
     this.checkout.set(true);
+  }
+  /** The optional name prompt: Continue with a name, or Skip. Either way, on to payment. */
+  async nameDone(save: boolean) {
+    const o = this.order(); const name = this.nameDraft.trim();
+    this.namePrompted = true;
+    this.dialog.set(null);
+    if (o && save && name) {
+      try { this.order.set(await this.api.patch<Order>(`/orders/${o.id}`, { customer_name: name })); } catch (e) { this.toasts.error(e); return; }
+    }
+    await this.pay();
+  }
+  async setDine(v: 'here' | 'to_go') {
+    const o = this.order();
+    if (!o) { this.dineOption.set(v); return; }
+    try { this.order.set(await this.api.patch<Order>(`/orders/${o.id}`, { dine_option: v })); } catch (e) { this.toasts.error(e); }
   }
   onPaid(o: Order) { this.order.set(o); this.loadPayments(); }
   checkoutFinished() {
     this.checkout.set(false);
     const o = this.order();
-    if (o?.status === 'closed') { this.toasts.success(`Order #${o.order_number} paid and closed`); this.done(); }
+    if (o?.status === 'closed') {
+      if (this.isCounter()) {
+        this.toasts.show(`Order #${o.order_number} paid${this.firesAfterPayment() ? ' · sent to the kitchen' : ''}`, 'success', 6000);
+        this.router.navigateByUrl('/pos/new?channel=takeout');  // ready for the next customer
+      } else { this.toasts.success(`Order #${o.order_number} paid and closed`); this.done(); }
+    }
   }
   showReceipt(id: string) { this.router.navigate(['/pos/receipt', id]); }
   refundable(p: Payment) { return p.amount_cents + p.tip_cents - p.refunded_cents - p.refunds.filter((r) => r.state === 'pending').reduce((a, r) => a + r.amount_cents, 0); }

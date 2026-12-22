@@ -44,6 +44,7 @@ See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase8c-checklis
 | [docs/phase8a1-checklist.md](docs/phase8a1-checklist.md) | Phase 8a.1 beta tester invites, invite-only sign-up, feedback from the apps |
 | [docs/phase8b-checklist.md](docs/phase8b-checklist.md) | Phase 8b trials, read-only accounts, invoices, billing by hand, Stripe Billing (test mode) |
 | [docs/phase8c-checklist.md](docs/phase8c-checklist.md) | Phase 8c usage counts, platform reports and CSV, consent-based read-only support access |
+| [docs/quick-service-checklist.md](docs/quick-service-checklist.md) | Quick service part 1: business types at sign-up, the counter flow, the Solo plan |
 
 ## Repository layout
 

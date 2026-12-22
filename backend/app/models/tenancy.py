@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
@@ -26,6 +27,14 @@ DEFAULT_BUSINESS_HOURS = {"0": ["11:30", "22:00"], "1": ["11:30", "22:00"], "2":
                           "3": ["11:30", "22:00"], "4": ["11:30", "24:00"], "5": ["11:30", "24:00"],
                           "6": ["11:30", "22:00"]}
 DEFAULT_BUSINESS_HOURS_JSON = json.dumps(DEFAULT_BUSINESS_HOURS, separators=(",", ":"))
+
+
+BUSINESS_TYPES = ("restaurant", "quick_service", "food_truck", "food_cart")
+_QUICK = dict(counter_mode=True, fire_after_payment=True, ask_customer_name=True, show_floor=False)
+BUSINESS_TYPE_DEFAULTS: dict[str, dict[str, bool]] = {
+    "restaurant": dict(counter_mode=False, fire_after_payment=False, ask_customer_name=False, show_floor=True),
+    "quick_service": _QUICK, "food_truck": _QUICK, "food_cart": _QUICK,
+}
 
 
 class Tenant(UUIDPk, Timestamps, Base):
@@ -65,6 +74,8 @@ class Restaurant(UUIDPk, Timestamps, TenantScoped, Base):
 
 class Location(UUIDPk, Timestamps, TenantScoped, Base):
     __tablename__ = "locations"
+    __table_args__ = (CheckConstraint(
+        "business_type IN ('restaurant', 'quick_service', 'food_truck', 'food_cart')", name="business_type"),)
     restaurant_id: Mapped[uuid.UUID] = fk("restaurants.id", ondelete="CASCADE")
     name: Mapped[str] = mapped_column(String(200))
     address_line1: Mapped[str | None] = mapped_column(String(200))
@@ -78,6 +89,14 @@ class Location(UUIDPk, Timestamps, TenantScoped, Base):
     # or null when closed. A close at or before the open runs past midnight ("24:00" = midnight).
     business_hours: Mapped[dict] = mapped_column(JSONB, default=lambda: dict(DEFAULT_BUSINESS_HOURS),
                                                  server_default=text(f"'{DEFAULT_BUSINESS_HOURS_JSON}'::jsonb"))
+    # Quick service (business types): what kind of business this location is, and how its POS works. The type only
+    # picks starting values for the settings below (BUSINESS_TYPE_DEFAULTS); each can be changed on its own.
+    business_type: Mapped[str] = mapped_column(String(20), default="restaurant", server_default="restaurant")
+    # counter_mode: the POS opens on a new counter order
+    counter_mode: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    fire_after_payment: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    ask_customer_name: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # optional prompt
+    show_floor: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")  # tables on the POS
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     restaurant: Mapped[Restaurant] = relationship(back_populates="locations")

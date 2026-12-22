@@ -24,6 +24,8 @@ class RegisterTenantIn(Schema):
     postal_code: str | None = Field(default=None, max_length=10)
     timezone: str = "America/Toronto"
     invite: str | None = Field(default=None, max_length=100)  # a beta invite token (8a.1)
+    # quick service: sets up the first location for this kind of business (food carts start on the Solo plan)
+    business_type: Literal["restaurant", "quick_service", "food_truck", "food_cart"] = "restaurant"
 
     @field_validator("province")
     @classmethod

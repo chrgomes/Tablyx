@@ -22,7 +22,7 @@ import { MoneyPipe } from './money';
         @if (r.business.phone) { <div class="center">{{ r.business.phone }}</div> }
         @if (r.header) { <div class="center mt-1">{{ r.header }}</div> }
         <hr>
-        <div class="row2"><span>Order #{{ r.order.number }} · {{ r.order.channel === 'dine_in' ? 'Dine in' : 'Takeout' }}</span><span>{{ (r.order.closed_at ?? r.order.opened_at) | date: 'short' }}</span></div>
+        <div class="row2"><span>Order #{{ r.order.number }} · {{ r.order.channel === 'dine_in' ? 'Dine in' : r.order.dine_option === 'here' ? 'Eat here' : r.order.dine_option === 'to_go' ? 'To go' : 'Takeout' }}@if (r.order.customer_name) { · {{ r.order.customer_name }} }</span><span>{{ (r.order.closed_at ?? r.order.opened_at) | date: 'short' }}</span></div>
         <hr>
         @for (i of r.items; track $index) {
           <div class="row2"><span>{{ i.quantity }} {{ i.name }}@if (i.variant_name) { ({{ i.variant_name }}) }</span><span>{{ i.line_total_cents | money }}</span></div>

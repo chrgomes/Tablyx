@@ -22,6 +22,7 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
     __table_args__ = (
         UniqueConstraint("tenant_id", "client_order_id"),
         UniqueConstraint("location_id", "order_number"),
+        CheckConstraint("dine_option IN ('here', 'to_go')", name="dine_option"),
         CheckConstraint("total_cents >= 0", name="total_nonneg"),
         Index("ix_orders_online_state_fire_at", "online_state", "fire_at"),
         Index("ix_orders_location_closed", "location_id", "closed_at"),  # sales reports (Phase 7)
@@ -38,6 +39,7 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
     created_by_employee_id: Mapped[uuid.UUID | None] = fk("employees.id", nullable=True, ondelete="SET NULL")
     device_id: Mapped[uuid.UUID | None] = fk("devices.id", nullable=True, ondelete="SET NULL")
     customer_name: Mapped[str | None] = mapped_column(String(120))
+    dine_option: Mapped[str | None] = mapped_column(String(10))  # counter orders: "here" | "to_go"
     customer_phone: Mapped[str | None] = mapped_column(String(40))
     guest_count: Mapped[int | None] = mapped_column(Integer)
     notes: Mapped[str | None] = mapped_column(Text)

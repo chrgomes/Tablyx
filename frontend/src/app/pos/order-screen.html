@@ -44,6 +44,14 @@
       </div>
       <button class="btn btn-outline-secondary btn-sm" (click)="openDialog('details')" [disabled]="!editable()" aria-label="Order details"><i class="bi bi-pencil"></i></button>
     </div>
+    @if (isCounter()) {
+      <div class="px-2 py-1 border-bottom d-flex gap-2" role="group" aria-label="Eat here or to go" data-test="dine-option">
+        <button class="btn btn-sm flex-fill" [class]="currentDine() === 'here' ? 'btn-dark' : 'btn-outline-secondary'" [disabled]="!editable()"
+                (click)="setDine('here')" [attr.aria-pressed]="currentDine() === 'here'" data-test="dine-here"><i class="bi bi-shop me-1"></i>Here</button>
+        <button class="btn btn-sm flex-fill" [class]="currentDine() === 'to_go' ? 'btn-dark' : 'btn-outline-secondary'" [disabled]="!editable()"
+                (click)="setDine('to_go')" [attr.aria-pressed]="currentDine() === 'to_go'" data-test="dine-to-go"><i class="bi bi-bag me-1"></i>To go</button>
+      </div>
+    }
     @if (session.has('customers.view')) {
       <div class="customer-bar px-3 py-1 border-bottom small" data-test="customer-bar">
         @if (customer(); as c) {
@@ -132,8 +140,9 @@
       <div class="actions p-2 border-top d-grid gap-2">
         @if (editable()) {
           <div class="d-flex gap-2">
-            <button class="btn btn-success btn-lg flex-grow-1" [disabled]="!pendingCount() || busy()" (click)="send()" data-test="send">
-              <i class="bi bi-send me-1"></i>Send @if (pendingCount()) { ({{ pendingCount() }}) } @if (rush()) { · Rush }</button>
+            <button class="btn btn-lg flex-grow-1" [class]="firesAfterPayment() ? 'btn-outline-success' : 'btn-success'" [disabled]="!pendingCount() || busy()" (click)="send()" data-test="send"
+                    [title]="firesAfterPayment() ? 'Orders go to the kitchen once paid. Send now to start before payment.' : ''">
+              <i class="bi bi-send me-1"></i>{{ firesAfterPayment() ? 'Send now' : 'Send' }} @if (pendingCount()) { ({{ pendingCount() }}) } @if (rush()) { · Rush }</button>
             <button class="btn btn-lg flex-shrink-0 rush-btn" [class]="rush() ? 'btn-danger' : 'btn-outline-danger'" [disabled]="!pendingCount() || busy()"
                     (click)="rush.set(!rush())" [attr.aria-pressed]="rush()" title="Send as a rush order" aria-label="Rush"><i class="bi bi-lightning-fill"></i></button>
           </div>
@@ -190,6 +199,16 @@
 }
 
 @switch (dialog()) {
+  @case ('name') {
+    <app-modal title="Name for the order?" (closed)="dialog.set(null)">
+      <form id="nf" (ngSubmit)="nameDone(true)">
+        <label class="form-label" for="ncn">We'll call order #{{ order()?.order_number }}. A name is optional.</label>
+        <input id="ncn" class="form-control form-control-lg" name="cn" [(ngModel)]="nameDraft" maxlength="120" autocomplete="off" data-test="name-input">
+      </form>
+      <div footer><button class="btn btn-outline-secondary" (click)="nameDone(false)" data-test="name-skip">Skip</button>
+        <button class="btn btn-primary" form="nf" data-test="name-continue">Continue</button></div>
+    </app-modal>
+  }
   @case ('details') {
     <app-modal title="Order details" (closed)="dialog.set(null)">
       <div class="row g-3">

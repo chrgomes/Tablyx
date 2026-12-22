@@ -65,9 +65,19 @@ class DeviceOut(Stamped, Capabilities):
     registered_by_employee_id: uuid.UUID | None
 
 
+class DeviceLocationOut(Schema):
+    """What the POS needs to know about how its location works (quick service)."""
+    business_type: str
+    counter_mode: bool
+    fire_after_payment: bool
+    ask_customer_name: bool
+    show_floor: bool
+
+
 class CurrentDeviceOut(Schema):
     device: DeviceOut
     location_name: str
+    location: DeviceLocationOut
     restaurant_name: str
     tenant_id: uuid.UUID
 
@@ -117,7 +127,7 @@ def current_device(db: Session = Depends(get_db), pos_device: str | None = Cooki
     loc = db.get(Location, d.location_id)
     rest = db.get(Restaurant, loc.restaurant_id)
     return CurrentDeviceOut(device=DeviceOut.model_validate(d), location_name=loc.name, restaurant_name=rest.name,
-                            tenant_id=d.tenant_id)
+                            tenant_id=d.tenant_id, location=DeviceLocationOut.model_validate(loc, from_attributes=True))
 
 
 @router.post("/devices/current/heartbeat", response_model=DeviceOut)

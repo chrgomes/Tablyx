@@ -62,8 +62,14 @@ import { PosStore } from './pos-store';
         <nav class="navbar navbar-dark bg-dark px-2 py-1 flex-nowrap">
           <span class="navbar-brand me-3 text-truncate">{{ session.device()!.location_name }}</span>
           <div class="btn-group me-auto">
-            <a class="btn btn-dark" routerLink="floor" routerLinkActive="active"><i class="bi bi-grid-3x3-gap"></i><span class="d-none d-md-inline ms-1">Floor</span></a>
-            <a class="btn btn-dark" routerLink="new" [queryParams]="{ channel: 'takeout' }"><i class="bi bi-bag"></i><span class="d-none d-md-inline ms-1">Takeout</span></a>
+            @if (session.showFloor()) {
+              <a class="btn btn-dark" routerLink="floor" routerLinkActive="active" data-test="nav-floor"><i class="bi bi-grid-3x3-gap"></i><span class="d-none d-md-inline ms-1">Floor</span></a>
+            }
+            @if (session.counter()) {
+              <a class="btn btn-dark" routerLink="new" [queryParams]="{ channel: 'takeout' }" data-test="nav-new-order"><i class="bi bi-plus-circle"></i><span class="d-none d-md-inline ms-1">New order</span></a>
+            } @else {
+              <a class="btn btn-dark" routerLink="new" [queryParams]="{ channel: 'takeout' }"><i class="bi bi-bag"></i><span class="d-none d-md-inline ms-1">Takeout</span></a>
+            }
             <a class="btn btn-dark" routerLink="orders" routerLinkActive="active"><i class="bi bi-receipt"></i><span class="d-none d-md-inline ms-1">Orders</span></a>
             <a class="btn btn-dark" routerLink="catering" routerLinkActive="active" data-test="nav-catering"><i class="bi bi-box2-heart"></i><span class="d-none d-md-inline ms-1">Catering</span></a>
             <a class="btn btn-dark" routerLink="online" routerLinkActive="active" data-test="nav-online"><i class="bi bi-globe"></i><span class="d-none d-md-inline ms-1">Online</span>
@@ -258,7 +264,11 @@ export class PosShell implements OnInit {
       this.loadAssist();
       this.loadClock();
       await this.store.refreshMenu().catch((e) => this.toasts.error(e));
-      if (this.router.url === '/pos' || this.router.url === '/pos/') this.router.navigateByUrl('/pos/floor');
+      await this.session.checkDevice().catch(() => undefined);  // pick up changes to the location's settings
+      const url = this.router.url;
+      if (url === '/pos' || url === '/pos/' || (url.startsWith('/pos/floor') && !this.session.showFloor())) {
+        this.router.navigateByUrl(this.session.homeUrl());
+      }
     } catch (e) {
       const err = toApiError(e);
       this.pinError.set(err.message);

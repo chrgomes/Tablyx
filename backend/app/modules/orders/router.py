@@ -130,6 +130,8 @@ def patch_order(order_id: uuid.UUID, body: OrderPatch, ctx: Ctx = Depends(POS)):
         if order.channel != OrderChannel.DINE_IN:
             raise AppError("Only dine-in orders have a table", code="invalid_table")
         svc.check_table(ctx, data["table_id"], order.location_id)
+    if data.get("dine_option"):
+        svc.check_dine_option(order.channel, data["dine_option"])
     changes = apply_patch(order, data)
     if "table_id" in changes:
         audit(ctx, "order.table_changed", entity_type="order", entity_id=order.id, data=changes["table_id"])
@@ -226,17 +228,9 @@ def send_order(order_id: uuid.UUID, body: SendIn | None = None, ctx: Ctx = Depen
     """Fire pending items to the kitchen: one ticket per station (see kitchen routing), shown on
     kitchen screens and printed on the station's cloud printer."""
     order = svc.load_editable(ctx, order_id)
-    pending = [i for i in order.items if i.status == OrderItemStatus.PENDING]
+    pending, tickets = svc.send_pending(ctx.db, order, rush=bool(body and body.rush))
     if not pending:
         raise Conflict("Nothing new to send", code="nothing_to_send")
-    ts = utcnow()
-    for i in pending:
-        i.status = OrderItemStatus.SENT
-        i.sent_at = ts
-    if order.status == OrderStatus.HELD:
-        order.status = OrderStatus.OPEN
-    order.updated_at = ts
-    tickets = kitchen.fire(ctx.db, order, pending, rush=bool(body and body.rush))
     audit(ctx, "order.sent", entity_type="order", entity_id=order.id,
           data={"items": len(pending), "tickets": len(tickets), "rush": bool(body and body.rush)})
     return _commit(ctx, order)

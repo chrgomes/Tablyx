@@ -80,6 +80,7 @@ class KitchenTicket(UUIDPk, Timestamps, TenantScoped, Base):
     channel: Mapped[OrderChannel] = mapped_column(str_enum(OrderChannel))
     table_label: Mapped[str | None] = mapped_column(String(40))
     customer_name: Mapped[str | None] = mapped_column(String(120))
+    dine_option: Mapped[str | None] = mapped_column(String(10))  # counter orders: "here" | "to_go"
     server_name: Mapped[str | None] = mapped_column(String(80))
     order_notes: Mapped[str | None] = mapped_column(Text)
     status: Mapped[TicketStatus] = mapped_column(str_enum(TicketStatus), default=TicketStatus.NEW)

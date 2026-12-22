@@ -45,6 +45,8 @@ def ticket_document(t: KitchenTicket, kind: PrintJobKind, tz: str, items=None) -
     elif t.customer_name:
         where += f"  {t.customer_name}"
     doc.append(_line(where))
+    if t.dine_option:
+        doc.append(_line("EAT HERE" if t.dine_option == "here" else "TO GO", "large", "center"))
     meta = f"Fired {when}"
     if t.fire_number > 1:
         meta += f"  (send {t.fire_number})"

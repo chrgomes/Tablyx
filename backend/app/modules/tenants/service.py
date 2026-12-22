@@ -12,6 +12,7 @@ from app.core.db import set_tenant
 from app.core.permissions import SYSTEM_ROLE_DEPARTMENTS, SYSTEM_ROLES
 from app.core.security import hash_password
 from app.models import Employee, Location, Restaurant, Role, TaxCategory, Tenant
+from app.models.tenancy import BUSINESS_TYPE_DEFAULTS
 from app.modules.locations.service import seed_location_taxes
 from app.modules.locations.tax_defaults import DEFAULT_TAX_CATEGORIES
 
@@ -24,7 +25,9 @@ def slugify(name: str) -> str:
 def create_tenant(db: Session, data, plan_code: str | None = None) -> tuple[Tenant, Employee]:  # noqa: ANN001
     tenant_id = uuid.uuid4()
     set_tenant(db, tenant_id)
-    plan_code = plan_code or get_settings().signup_plan
+    business_type = getattr(data, "business_type", None) or "restaurant"
+    # A food cart or stand starts on Solo unless an invite chose the plan.
+    plan_code = plan_code or ("solo" if business_type == "food_cart" else get_settings().signup_plan)
     tenant = Tenant(id=tenant_id, name=data.company_name, slug=slugify(data.company_name), timezone=data.timezone,
                     plan_code=plan_code)
     db.add(tenant)
@@ -47,6 +50,7 @@ def create_tenant(db: Session, data, plan_code: str | None = None) -> tuple[Tena
     location = Location(
         restaurant_id=restaurant.id, name=data.location_name, province=data.province, city=data.city,
         address_line1=data.address_line1, postal_code=data.postal_code, timezone=data.timezone,
+        business_type=business_type, **BUSINESS_TYPE_DEFAULTS[business_type],
     )
     db.add(location)
     db.flush()
