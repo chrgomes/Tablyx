@@ -20,6 +20,8 @@ export class PosSession {
   readonly service = computed(() => this.device()?.location ?? null);
   readonly counter = computed(() => !!this.service()?.counter_mode);
   readonly showFloor = computed(() => this.service()?.show_floor !== false);
+  /** This tablet sells cash orders when there is no internet (quick service part 3). */
+  readonly offlineTablet = computed(() => !!this.device()?.device.offline_enabled && !!this.service()?.offline_cash && !!this.service()?.counter_mode);
   /** Where the POS opens: the floor plan, or a new counter order. */
   homeUrl(): string { return this.showFloor() ? '/pos/floor' : '/pos/new?channel=takeout'; }
 
@@ -29,14 +31,20 @@ export class PosSession {
     try {
       const d = await this.api.anon.get<CurrentDevice>('/devices/current');
       this.device.set(d);
+      localStorage.setItem('pos.device', JSON.stringify(d));
       this.api.anon.post('/devices/current/heartbeat', detectCapabilities()).catch(() => undefined);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) this.device.set(null);
+      if (e instanceof ApiError && e.status === 401) { this.device.set(null); localStorage.removeItem('pos.device'); }
+      else if (!this.device() && this.cachedDevice()) this.device.set(this.cachedDevice());  // offline: as last seen
       else throw e;
     } finally {
       this.deviceChecked.set(true);
     }
     return this.device();
+  }
+
+  private cachedDevice(): CurrentDevice | null {
+    try { return JSON.parse(localStorage.getItem('pos.device') ?? 'null'); } catch { return null; }
   }
 
   async pinLogin(pin: string): Promise<void> {

@@ -44,7 +44,12 @@ import { AdminContext } from '../admin-context';
                   <select class="form-select form-select-sm" [ngModel]="d.default_reader_id ?? ''" (ngModelChange)="setReader(d, $event)" [attr.aria-label]="'Card reader for ' + d.name">
                     <option value="">None</option>
                     @for (r of readersAt(d.location_id); track r.id) { <option [value]="r.id">{{ r.label }}</option> }</select>
-                } @else { — }</td>
+                } @else { — }
+                @if (d.role === 'pos' && d.status === 'active' && offlineAt(d.location_id)) {
+                  <div class="form-check form-switch mt-1 mb-0" [title]="'Sells cash orders on this tablet when the internet is down. One tablet per location.'">
+                    <input class="form-check-input" type="checkbox" role="switch" [id]="'off-' + d.id" [checked]="!!d.offline_enabled" (change)="setOffline(d, $any($event.target).checked)" [attr.data-test]="'offline-' + d.name">
+                    <label class="form-check-label" [for]="'off-' + d.id">Offline tablet</label></div>
+                }</td>
               <td class="small">{{ d.last_seen_at ? (d.last_seen_at | date: 'short') : '—' }}</td>
               <td><span class="badge" [class]="d.status === 'active' ? 'text-bg-success' : d.status === 'disabled' ? 'text-bg-warning' : 'text-bg-danger'">{{ d.status }}</span></td>
               <td class="text-end text-nowrap">
@@ -137,6 +142,14 @@ export class DevicesPage implements OnInit {
       this.toasts.success('Device registered');
       await this.load();
     } catch (e) { this.toasts.error(e); }
+  }
+
+  offlineAt(locationId: string) { const l = this.ctx.locations().find((x) => x.id === locationId); return !!l?.offline_cash && !!l?.counter_mode; }
+
+  async setOffline(d: Device, on: boolean) {
+    const other = on && this.devices().find((x) => x.id !== d.id && x.location_id === d.location_id && x.offline_enabled);
+    if (other && !confirm(`"${other.name}" is the offline tablet now. Use "${d.name}" instead? Orders not yet uploaded from "${other.name}" are still accepted when it reconnects.`)) { await this.load(); return; }
+    try { await this.api.admin.patch(`/devices/${d.id}`, { offline_enabled: on }); await this.load(); } catch (e) { this.toasts.error(e); await this.load(); }
   }
 
   async rename(d: Device) {

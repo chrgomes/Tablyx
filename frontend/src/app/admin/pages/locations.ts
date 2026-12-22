@@ -111,6 +111,8 @@ type RateForm = { id?: string; name: string; rate_percent: string; tax_category_
                 <label class="form-check-label" for="lan">Ask for a name <span class="small text-secondary d-block">Optional: the cashier can skip it.</span></label></div>
               <div class="col-md-5 form-check form-switch ms-2"><input id="lsf" class="form-check-input" type="checkbox" role="switch" name="show_floor" [(ngModel)]="loc.show_floor">
                 <label class="form-check-label" for="lsf">Tables and floor plan <span class="small text-secondary d-block">Show the Floor screen on the POS.</span></label></div>
+              <div class="col-md-6 form-check form-switch ms-2"><input id="loc-offline" class="form-check-input" type="checkbox" role="switch" name="offline_cash" [(ngModel)]="loc.offline_cash" [disabled]="!loc.counter_mode" data-test="offline-cash">
+                <label class="form-check-label" for="loc-offline">Offline cash mode <span class="small text-secondary d-block">With no internet, one tablet keeps taking cash orders for up to 72 hours and uploads them when it reconnects. Needs counter service; choose the tablet in Devices.</span></label></div>
             </div>
           </div>
           <div class="col-12">

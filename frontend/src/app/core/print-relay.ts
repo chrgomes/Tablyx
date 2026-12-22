@@ -60,7 +60,18 @@ export class PrintRelay {
   }
   private async doRefresh() {
     let printers: RelayPrinter[];
-    try { printers = await this.api.get<RelayPrinter[]>('/device-print/printers'); } catch { return; }
+    try {
+      printers = await this.api.get<RelayPrinter[]>('/device-print/printers');
+      localStorage.setItem('print.relay.printers', JSON.stringify(printers));
+    } catch {
+      // offline: reconnect the printers this terminal knew about, so offline sales can still print (quick service)
+      if (this.states().length) return;
+      try { printers = JSON.parse(localStorage.getItem('print.relay.printers') ?? '[]'); } catch { return; }
+      if (!printers.length) return;
+      this.states.set(printers.map((p) => ({ printer: p, link: null, error: null, printed: 0, busy: false })));
+      for (const s of this.states()) await this.reconnect(s.printer.id);
+      return;
+    }
     const old = new Map(this.states().map((s) => [s.printer.id, s]));
     for (const [id, s] of old) if (!printers.some((p) => p.id === id)) s.link?.close();
     this.states.set(printers.map((p) => ({ ...(old.get(p.id) ?? { link: null, error: null, printed: 0, busy: false }), printer: p })));
@@ -169,6 +180,25 @@ export class PrintRelay {
     } finally {
       this.draining.delete(printerId);
       this.patch(printerId, { busy: false });
+    }
+  }
+
+  /** Is this printer connected to this terminal right now? */
+  isConnected(printerId: string): boolean { return !!this.find(printerId)?.link; }
+
+  /** Send bytes made on this terminal (offline tickets and receipts) straight to a connected printer. */
+  async printBytes(printerId: string, bytes: Uint8Array): Promise<boolean> {
+    const link = this.find(printerId)?.link;
+    if (!link) return false;
+    try {
+      await link.write(bytes);
+      this.patch(printerId, { printed: (this.find(printerId)?.printed ?? 0) + 1, error: null });
+      return true;
+    } catch (e) {
+      const msg = friendly(e instanceof Error ? e.message : String(e));
+      await link.close().catch(() => undefined);
+      this.patch(printerId, { link: null, error: msg });
+      return false;
     }
   }
 

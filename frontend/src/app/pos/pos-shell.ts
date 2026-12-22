@@ -16,10 +16,12 @@ import { BillingBanner } from '../shared/billing-banner';
 import { FeedbackButton } from '../shared/feedback-button';
 import { Toasts } from '../shared/toast';
 import { PosStore } from './pos-store';
+import { OfflinePos } from './offline-pos';
+import { OfflineService } from '../core/offline';
 
 @Component({
   selector: 'app-pos-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton, FormsModule, Modal, MoneyPipe, FeedbackButton, BillingBanner],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton, FormsModule, Modal, MoneyPipe, FeedbackButton, BillingBanner, OfflinePos],
   template: `
     @if (!session.deviceChecked()) {
       <div class="vh-100 d-flex align-items-center justify-content-center"><span class="spinner-border"></span></div>
@@ -44,6 +46,8 @@ import { PosStore } from './pos-store';
           <a class="btn btn-primary" [routerLink]="session.device()!.device.role === 'kds' ? '/kds' : '/board'">Open it</a>
         </div>
       </div>
+    } @else if (off.selling()) {
+      <app-offline-pos />
     } @else if (!session.unlocked()) {
       <div class="vh-100 d-flex flex-column align-items-center justify-content-center bg-dark text-light p-3">
         <div class="text-center mb-4">
@@ -56,6 +60,7 @@ import { PosStore } from './pos-store';
           <app-pin-pad [busy]="busy()" [error]="!!pinError()" (entered)="unlock($event)" />
         </div>
         <div class="mt-4 small text-secondary">{{ clock() }}</div>
+        @if (off.pending().length) { <div class="mt-2 small text-warning" data-test="locked-unsynced">{{ off.unsyncedOrders() }} offline order{{ off.unsyncedOrders() === 1 ? '' : 's' }} waiting to upload</div> }
       </div>
     } @else {
       <div class="pos d-flex flex-column vh-100">
@@ -142,6 +147,19 @@ import { PosStore } from './pos-store';
             <button class="btn btn-sm btn-info" (click)="punch('break/end')">End break</button></div>
         }
         <app-billing-banner [me]="session.me()" [quiet]="true" />
+        @if (off.pending().length || off.rejected().length || off.syncing()) {
+          <div class="alert rounded-0 m-0 py-2 d-flex align-items-center" [class]="off.rejected().length ? 'alert-danger' : 'alert-info'" data-test="sync-strip">
+            <i class="bi bi-cloud-upload me-2"></i>
+            <span class="me-auto">
+              @if (off.syncing()) { Uploading offline sales… }
+              @else if (off.pending().length) { {{ off.unsyncedOrders() }} offline order{{ off.unsyncedOrders() === 1 ? '' : 's' }} waiting to upload. }
+              @if (off.rejected().length) { {{ off.rejected().length }} upload{{ off.rejected().length === 1 ? ' was' : 's were' }} refused: {{ off.rejected()[0].message }} }
+            </span>
+            @if (!off.syncing()) {
+              <button class="btn btn-sm btn-outline-dark" (click)="off.rejected().length ? off.retryRejected() : off.sync()" data-test="sync-now">{{ off.rejected().length ? 'Try again' : 'Upload now' }}</button>
+            }
+          </div>
+        }
         <div class="flex-grow-1 overflow-hidden"><router-outlet /></div>
         @if (myShift(); as m) {
           <app-modal title="My shift today" (closed)="myShift.set(null)">
@@ -179,6 +197,7 @@ import { PosStore } from './pos-store';
 })
 export class PosShell implements OnInit {
   session = inject(PosSession);
+  off = inject(OfflineService);
   private api = inject(Api).pos;
   private live = inject(LiveEvents);
   private destroyRef = inject(DestroyRef);
@@ -210,6 +229,8 @@ export class PosShell implements OnInit {
     setInterval(() => this.clock.set(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })), 15000);
     try { await this.session.checkDevice(); } catch { this.offline.set(true); this.session.deviceChecked.set(true); }
     if (this.session.device()?.device.role === 'pos') {
+      this.off.start(this.session.offlineTablet());  // cash-only offline mode (quick service part 3)
+      setInterval(() => this.keepKitFresh(), 10 * 60_000);
       this.live.on('orders', () => { this.loadReady(); this.loadOnline(); }, this.destroyRef, 30_000);
       this.live.on('assist', () => this.loadAssist(), this.destroyRef, 30_000);
       this.printRelay.start(this.destroyRef);  // USB / Bluetooth printers attached to this terminal
@@ -258,13 +279,29 @@ export class PosShell implements OnInit {
     this.busy.set(true);
     this.pinError.set(null);
     try {
-      await this.session.pinLogin(pin);
+      try {
+        await this.session.pinLogin(pin);
+      } catch (e) {
+        // no connection: an offline tablet carries on with the offline screen and the same PIN
+        if (toApiError(e).status === 0 && this.off.ready()) {
+          this.off.networkFailed();
+          await this.off.unlock(pin);
+          return;
+        }
+        throw e;
+      }
+      const me = this.session.me()!;
+      if (me.employee_id) {
+        this.off.signedInOnline(pin, { id: me.employee_id, name: me.display_name || me.first_name, permissions: me.permissions })
+          .catch(() => undefined);
+      }
       this.loadReady();
       this.loadOnline();
       this.loadAssist();
       this.loadClock();
       await this.store.refreshMenu().catch((e) => this.toasts.error(e));
       await this.session.checkDevice().catch(() => undefined);  // pick up changes to the location's settings
+      this.off.enabled.set(this.session.offlineTablet());
       const url = this.router.url;
       if (url === '/pos' || url === '/pos/' || (url.startsWith('/pos/floor') && !this.session.showFloor())) {
         this.router.navigateByUrl(this.session.homeUrl());
@@ -278,7 +315,15 @@ export class PosShell implements OnInit {
     }
   }
 
-  lock() { this.clockStatus.set(null); this.clockMenu.set(false); this.session.lock(); }
+  lock() { this.clockStatus.set(null); this.clockMenu.set(false); this.off.lock(); this.session.lock(); }
+
+  /** Keep the offline kit no older than 6 hours while someone is signed in and nothing waits to upload. */
+  private async keepKitFresh() {
+    const kit = this.off.kit();
+    if (!this.off.enabled() || !this.session.unlocked() || !this.off.reachable() || this.off.pending().length) return;
+    if (kit && Date.now() - new Date(kit.issued_at).getTime() < 6 * 3600_000) return;
+    await this.off.refreshKit().catch(() => undefined);
+  }
 
   async loadClock() {
     try { this.clockStatus.set(await this.api.get<ClockStatus>('/pos/clock')); } catch { this.clockStatus.set(null); }

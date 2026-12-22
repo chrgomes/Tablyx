@@ -4,7 +4,7 @@ Quick service mode is planned in three parts (see the quick service plan doc):
 * **Part 1 (this one):** a business type for each location, chosen at sign-up; the counter flow on the POS
   (no tables, take payment, then the order goes to the kitchen, called by number with an optional name, here or to go);
   and the Solo plan for carts and stands.
-* **Part 3 (next):** cash-only offline mode on one device.
+* **Part 3:** cash-only offline mode on one device ([offline-cash-checklist.md](offline-cash-checklist.md)).
 * **Part 2:** food truck extras (stops, event menus, reports by stop).
 
 Checked by `tests/test_quick_service.py` (13 tests) and the `e2e/quickservice.mjs` browser walkthrough.

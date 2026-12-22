@@ -244,7 +244,7 @@ def test_drawer_opened_online_takes_offline_cash(cart):
     t, m, term, kit = cart["t"], cart["m"], cart["term"], cart["kit"]
     drawer = term.post("/pos/drawer/open", {"opening_float_cents": 15000}, status=201)
     kit = term.post("/pos/offline/kit", {})
-    assert kit["drawer"]["open"]["id"] == drawer["id"]
+    assert kit["drawer"]["open"]["id"] == drawer["id"] and kit["drawer"]["open"]["expected_cents"] == 15000
     ev = sale(m, kit, kit["number_start"], emp=_sam(t), drawer_session_id=drawer["id"])
     upload(term, kit["kit_id"], [ev])
     close = {"type": "drawer_close", "id": uuid.uuid4().hex, "drawer_session_id": drawer["id"],

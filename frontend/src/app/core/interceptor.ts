@@ -6,6 +6,7 @@ import { SCOPE } from './api';
 import { AdminSession } from './admin-session';
 import { PlatformSession } from './platform-session';
 import { PosSession } from './pos-session';
+import { OfflineService } from './offline';
 
 const withToken = (req: HttpRequest<unknown>, token: string | null) =>
   token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
@@ -31,7 +32,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   if (scope === 'pos') {
+    const off = inject(OfflineService);
     return next(withToken(req, pos.token())).pipe(catchError((e: unknown) => {
+      if (e instanceof HttpErrorResponse && e.status === 0) off.networkFailed();  // the offline tablet switches over
       if (e instanceof HttpErrorResponse && e.status === 401) {
         pos.lock();
         if (e.error?.error?.code === 'device_revoked') pos.device.set(null);

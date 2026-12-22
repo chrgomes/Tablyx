@@ -185,8 +185,8 @@ def issue_kit(ctx: Ctx, body: KitIn) -> dict:
         "drawer": {
             "required": bool(s and s.require_cash_drawer),
             "default_float_cents": s.default_float_cents if s else 20000,
-            "open": {"id": drawer.id, "opened_at": drawer.opened_at,
-                     "opening_float_cents": drawer.opening_float_cents} if drawer else None,
+            "open": {"id": drawer.id, "opened_at": drawer.opened_at, "opening_float_cents": drawer.opening_float_cents,
+                     "expected_cents": staff.expected_cents(drawer)} if drawer else None,
         },
     }
 

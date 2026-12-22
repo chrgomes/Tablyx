@@ -247,3 +247,20 @@ orders), `invalid_remake_reason` (400). Employee dates: `invalid_dates` (400) wh
 * At a location with `fire_after_payment`, a takeout order's pending items are sent to the kitchen when a payment
   brings its balance to zero (audited as `order.sent` with `after_payment`). `POST /orders/{id}/send` still works.
 
+## Quick service (part 3): offline cash mode
+
+See [offline-cash-checklist.md](offline-cash-checklist.md) for the behaviour.
+
+* Locations carry `offline_cash` (needs `counter_mode`; turning counter service off turns it off). Devices carry
+  `offline_enabled`, at most one per location, POS devices only; `PATCH /devices/{id}` with `offline_enabled` moves
+  the role and revokes the other tablets' kits. `GET /devices/current` includes `location.offline_cash`.
+* `POST /pos/offline/kit` (PIN session on the offline tablet, `pos.access`), body `{kit_id?, next_number?}`: returns
+  the offline kit (menu, `tax_rates`, `staff` without PINs, `receipt`, `kitchen`, `drawer`, the number block
+  `number_start`..`number_end`, `valid_until` = 72 hours, `server_time`). With the previous kit and its next number
+  it keeps the block while at least 100 numbers are left. Errors: `offline_off`, `offline_not_this_device`.
+* `POST /pos/offline/sync` (device cookie; works while the POS is locked), body `{kit_id, events: [...]}` (1–50),
+  each event `order`, `drawer_open` or `drawer_close` with the tablet's own `id`. Each result is `saved`,
+  `duplicate` or `rejected` (with `code`; `retry` means send it again). Orders come back with `order_number` and any
+  `note`. `409 offline_kit_unknown` when the kit is not this tablet's.
+* `GET /locations/{id}/offline` (`devices.manage`): the offline tablet, its current kit and the latest uploads.
+* Orders carry `synced_at` and `sync_note` (null for orders taken online).
