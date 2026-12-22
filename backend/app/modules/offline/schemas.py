@@ -3,12 +3,14 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import EmailStr, Field
 
 from app.core.schemas import Schema
 
 ClientId = Annotated[str, Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
 Cents = Annotated[int, Field(ge=0, le=100_000_000)]
+# at least 128 random bits, URL-safe base64 (the tablet makes 16 random bytes: 22 characters)
+ReceiptToken = Annotated[str, Field(min_length=22, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
 
 
 class KitIn(Schema):
@@ -74,6 +76,17 @@ class OrderEvent(Schema):
     # the drawer the cash went into: one opened online (its id) or one opened offline (the tablet's id for it)
     drawer_session_id: uuid.UUID | None = None
     drawer_client_id: ClientId | None = None
+    # the receipt code the tablet showed as a QR code; the order keeps only its hash
+    receipt_token: ReceiptToken | None = None
+
+
+class ReceiptEmailEvent(Schema):
+    """An email address taken at the till for a sale's receipt, sent once the sale has uploaded."""
+    type: Literal["receipt_email"]
+    id: ClientId
+    order_id: ClientId  # the sale's client id; the sale goes first in the queue
+    email: EmailStr
+    receipt_token: ReceiptToken | None = None  # for the link in the email
 
 
 class DrawerOpenEvent(Schema):
@@ -96,7 +109,7 @@ class DrawerCloseEvent(Schema):
     notes: str | None = Field(default=None, max_length=300)
 
 
-SyncEvent = Annotated[OrderEvent | DrawerOpenEvent | DrawerCloseEvent, Field(discriminator="type")]
+SyncEvent = Annotated[OrderEvent | DrawerOpenEvent | DrawerCloseEvent | ReceiptEmailEvent, Field(discriminator="type")]
 
 
 class SyncIn(Schema):

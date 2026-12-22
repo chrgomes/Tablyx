@@ -289,3 +289,8 @@ See [offline-cash-checklist.md](offline-cash-checklist.md) for the behaviour.
   `note`. `409 offline_kit_unknown` when the kit is not this tablet's.
 * `GET /locations/{id}/offline` (`devices.manage`): the offline tablet, its current kit and the latest uploads.
 * Orders carry `synced_at` and `sync_note` (null for orders taken online).
+* Receipts: an `order` event may carry `receipt_token` (22–64 URL-safe characters; the order stores its SHA-256).
+  A `receipt_email` event `{id, order_id (the sale's client id), email, receipt_token?}` queues an email receipt for
+  a sale that has uploaded (`order_not_found` otherwise; the result's `note` says when email is not set up).
+  `GET /public/receipts/{token}` (no sign-in) returns the receipt of an uploaded offline sale, without ids, staff or
+  card details (`404 receipt_not_found`).

@@ -32,6 +32,7 @@ from app.models.enums import (
     DeviceRole, DrawerMovementKind, DrawerStatus, FulfillmentStatus, OrderChannel, OrderItemStatus, OrderStatus,
     PaymentMethod, PaymentState, PrinterProtocol,
 )
+from app.modules.offline.receipts import email_receipt
 from app.modules.offline.schemas import (
     DrawerCloseEvent, DrawerOpenEvent, KitIn, OrderEvent, SyncIn, SyncOut, SyncResult,
 )
@@ -334,6 +335,10 @@ def save_order(db: Session, device: Device, loc: Location, ev: OrderEvent, now: 
         fulfillment_status=FulfillmentStatus.PICKED_UP, picked_up_at=closed_at,
         opened_at=opened_at, closed_at=closed_at, offline_kit_id=kit.id if kit else None, synced_at=now,
         sync_note="; ".join(notes)[:200] or None)
+    if ev.receipt_token:  # the QR receipt the customer took finds this order from now on
+        from app.modules.offline.receipts import receipt_hash
+
+        order.receipt_hash = receipt_hash(ev.receipt_token)
     from app.modules.stops.service import stamp
 
     stamp(db, order, closed_at)  # the truck stop it was sold at
@@ -439,7 +444,8 @@ def sync(db: Session, device: Device, body: SyncIn, ip: str | None) -> SyncOut:
     results: list[SyncResult] = []
     handlers = {"order": lambda ev, now: save_order(db, device, loc, ev, now),
                 "drawer_open": lambda ev, now: open_drawer(db, device, ev, now),
-                "drawer_close": lambda ev, now: close_drawer(db, device, ev, now)}
+                "drawer_close": lambda ev, now: close_drawer(db, device, ev, now),
+                "receipt_email": lambda ev, now: email_receipt(db, device, loc, ev, now)}
     for ev in body.events:
         now = utcnow()
         try:

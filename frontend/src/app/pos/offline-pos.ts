@@ -6,6 +6,7 @@ import { OfflineSale, OfflineService, SaleLine } from '../core/offline';
 import { PosSession } from '../core/pos-session';
 import { PrintRelay } from '../core/print-relay';
 import { receiptDocument, render, ticketDocument } from '../core/ticket-print';
+import { qrSvg } from '../core/receipt-link';
 import { Modal } from '../shared/modal';
 import { MoneyPipe, toCents } from '../shared/money';
 import { PinPad } from '../shared/pin-pad';
@@ -138,14 +139,38 @@ import { ItemChoice, ProductDialog } from './product-dialog';
       </app-modal>
     }
     @if (done(); as s) {
-      <app-modal title="Order #{{ s.order_number }} paid" (closed)="done.set(null)">
-        <div class="text-center">
-          <div class="display-3 fw-bold" data-test="offline-done-number">#{{ s.order_number }}</div>
-          <div class="fs-4">Change <strong>{{ s.change_cents | money }}</strong></div>
-          <p class="small text-secondary mt-2 mb-0">{{ printedNote() }} Saved on this tablet; it uploads when the connection is back.</p>
+      <app-modal [title]="reshown() ? 'Receipt for order #' + s.order_number : 'Order #' + s.order_number + ' paid'" (closed)="closeDone()">
+        @if (!reshown()) {
+          <div class="text-center">
+            <div class="display-3 fw-bold" data-test="offline-done-number">#{{ s.order_number }}</div>
+            <div class="fs-4">Change <strong>{{ s.change_cents | money }}</strong></div>
+            <p class="small text-secondary mt-2 mb-0">{{ printedNote() }} Saved on this tablet; it uploads when the connection is back.</p>
+          </div>
+          <hr>
+        }
+        <div class="d-flex gap-3 align-items-center flex-wrap justify-content-center">
+          @if (qr(); as q) {
+            <div class="text-center">
+              <img [src]="q" alt="QR code for the receipt" class="qr border rounded" data-test="offline-qr" [attr.data-link]="off.receiptLink(s)">
+              <div class="small text-secondary mt-1">Scan with a phone camera for the receipt</div>
+            </div>
+          }
+          <div class="flex-grow-1" style="min-width: 220px">
+            @if (s.receipt_email) {
+              <div class="alert alert-info py-2 small mb-0" data-test="offline-email-queued"><i class="bi bi-envelope-check me-1"></i>The receipt will be emailed to
+                <strong>{{ s.receipt_email }}</strong> once this tablet is back online.</div>
+            } @else {
+              <label class="form-label small mb-1" for="oe">Or email the receipt (sent once back online)</label>
+              <div class="input-group">
+                <input id="oe" class="form-control" type="email" inputmode="email" autocomplete="off" placeholder="customer@example.com" maxlength="254"
+                  [(ngModel)]="receiptEmail" (keydown.enter)="emailReceipt(s)" data-test="offline-email">
+                <button class="btn btn-outline-primary" (click)="emailReceipt(s)" [disabled]="!validEmail()" data-test="offline-email-send">Email</button>
+              </div>
+            }
+          </div>
         </div>
-        <div footer><button class="btn btn-outline-secondary" (click)="printReceipt(s)" data-test="offline-receipt"><i class="bi bi-printer me-1"></i>Receipt</button>
-          <button class="btn btn-primary btn-lg" (click)="done.set(null)" data-test="offline-next">New order</button></div>
+        <div footer><button class="btn btn-outline-secondary" (click)="printReceipt(s)" data-test="offline-receipt"><i class="bi bi-printer me-1"></i>Print</button>
+          <button class="btn btn-primary btn-lg" (click)="closeDone()" data-test="offline-next">{{ reshown() ? 'Close' : 'New order' }}</button></div>
       </app-modal>
     }
     @if (drawerOpen()) {
@@ -182,7 +207,7 @@ import { ItemChoice, ProductDialog } from './product-dialog';
               <span class="fw-semibold me-2">#{{ s.order_number }}</span>
               <span class="me-auto small">{{ time(s.closed_at) }} · {{ s.customer_name || s.employee_name }}</span>
               <span class="me-2">{{ s.totals.total_cents | money }}</span>
-              <button class="btn btn-sm btn-outline-secondary" (click)="recentOpen.set(false); printReceipt(s)">Receipt</button></li>
+              <button class="btn btn-sm btn-outline-secondary" (click)="recentOpen.set(false); showReceipt(s)" [attr.data-test]="'offline-recent-receipt-' + s.order_number">Receipt</button></li>
           } @empty { <li class="list-group-item text-secondary px-0">No offline sales on this tablet yet.</li> }
         </ul>
         @if (off.rejected().length) {
@@ -198,6 +223,7 @@ import { ItemChoice, ProductDialog } from './product-dialog';
     .product { min-height: 88px; text-align: left; }
     .ticket { width: 340px; max-width: 45vw; }
     .btn { min-height: 44px; }
+    .qr { width: 280px; height: 280px; background: #fff; image-rendering: pixelated; }
     @media print { .no-print { display: none !important; } }`,
 })
 export class OfflinePos {
@@ -216,6 +242,9 @@ export class OfflinePos {
   paying = signal(false);
   tendered: number | null = null;
   done = signal<OfflineSale | null>(null);
+  reshown = signal(false);  // the receipt of an earlier sale, opened from Recent
+  qr = computed(() => { const s = this.done(); const link = s ? this.off.receiptLink(s) : null; return link ? qrSvg(link) : null; });
+  receiptEmail = '';
   printedNote = signal('');
   printing = signal<ReturnType<OfflineService['receipt']> | null>(null);
   drawerOpen = signal(false);
@@ -325,6 +354,8 @@ export class OfflinePos {
       this.paying.set(false);
       this.printedNote.set(await this.printTickets(sale));
       this.clear();
+      this.receiptEmail = '';
+      this.reshown.set(false);
       this.done.set(sale);
     } catch (e) { this.toasts.error(e); } finally { this.busy.set(false); }
   }
@@ -363,6 +394,20 @@ export class OfflinePos {
     this.printing.set(r);  // no receipt printer: the browser's print dialog
   }
   browserPrint() { window.print(); }
+
+  showReceipt(s: OfflineSale) { this.receiptEmail = ''; this.reshown.set(true); this.done.set(s); }
+  closeDone() { this.done.set(null); this.reshown.set(false); }
+  validEmail() { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(this.receiptEmail.trim()); }
+
+  async emailReceipt(s: OfflineSale) {
+    if (!this.validEmail()) return;
+    const email = this.receiptEmail.trim().toLowerCase();
+    try {
+      await this.off.emailReceipt(s, email);
+      this.done.set({ ...s, receipt_email: email });
+      this.receiptEmail = '';
+    } catch (e) { this.toasts.error(e); }
+  }
 
   openDrawerDialog() { this.countResult.set(null); this.counted = null; this.drawerOpen.set(true); }
   async openDrawer() {

@@ -21,6 +21,7 @@ export const routes: Routes = [
   { path: 'board', loadComponent: () => import('./board/board-page').then((m) => m.BoardPage) },
   { path: 'order', loadChildren: () => import('./portal/portal.routes').then((m) => m.PORTAL_ROUTES) },
   { path: 'catering/:token', loadComponent: () => import('./portal/catering-quote').then((m) => m.CateringQuotePage) },
+  { path: 'r/:token', loadComponent: () => import('./portal/receipt-page').then((m) => m.ReceiptPage) },
   { path: 't/:token', loadComponent: () => import('./portal/table-page').then((m) => m.TableOrderPage) },
   { path: '**', redirectTo: '' },
 ];

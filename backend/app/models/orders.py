@@ -84,6 +84,8 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
     loyalty_reward: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # SHA-256 of the customer's tracking link token (the token itself is only in the link).
     tracking_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # offline sales: SHA-256 of the receipt code the tablet showed the customer as a QR code
+    receipt_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
 
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
