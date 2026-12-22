@@ -192,6 +192,7 @@ class OrderOut(Schema):
     # sold offline on a tablet and uploaded later (quick service part 3)
     synced_at: datetime | None = None
     sync_note: str | None = None
+    truck_stop_id: uuid.UUID | None = None  # the truck stop it was sold at (quick service part 2)
     opened_at: datetime
     closed_at: datetime | None
     voided_at: datetime | None
@@ -226,6 +227,7 @@ class OrderSummaryOut(Schema):
     promised_at: datetime | None = None
     synced_at: datetime | None = None  # sold offline, uploaded at this time
     sync_note: str | None = None
+    truck_stop_id: uuid.UUID | None = None  # the truck stop it was sold at (quick service part 2)
     opened_at: datetime
     closed_at: datetime | None
     updated_at: datetime

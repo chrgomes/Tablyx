@@ -39,6 +39,12 @@ def stage(order: Order, delivery: Delivery | None) -> str:
     return "accepted"
 
 
+def _pickup(db: Session, order: Order, loc: Location) -> str | None:
+    from app.modules.stops.service import pickup_address
+
+    return pickup_address(db, order, loc) if order.fulfillment_type == FulfillmentType.PICKUP else None
+
+
 def track_out(db: Session, order: Order) -> TrackOut:
     sf = db.get(Storefront, order.location_id)
     loc = db.get(Location, order.location_id)
@@ -51,7 +57,8 @@ def track_out(db: Session, order: Order) -> TrackOut:
         payment_status=order.payment_status, payment_choice=order.payment_choice,
         fulfillment_status=order.fulfillment_status, scheduled_for=order.scheduled_for,
         promised_at=order.promised_at, ready_at=order.ready_at, customer_name=order.customer_name,
-        delivery_address=order.delivery_address, reject_reason=order.reject_reason, items=items_out(order),
+        delivery_address=order.delivery_address, pickup_address=_pickup(db, order, loc),
+        reject_reason=order.reject_reason, items=items_out(order),
         subtotal_cents=order.subtotal_cents, discount_cents=order.discount_cents,
         delivery_fee_cents=order.delivery_fee_cents, tax_cents=order.tax_cents, tip_cents=order.tip_cents,
         total_cents=order.total_cents, paid_cents=order.paid_cents, balance_due_cents=order.balance_due_cents,

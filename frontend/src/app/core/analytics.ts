@@ -37,9 +37,15 @@ export interface Dashboard extends ReportMeta {
   cards: KpiCard[]; daily: DailyRow[]; hourly: HourRow[]; channels: ChannelRow[]; categories: CategoryRow[];
   sales_classes: ClassRow[]; payments: PaymentRow[]; top_products: ProductRow[]; by_location?: LocationRow[];
 }
+export interface StopRow {
+  stop_id: string | null; place_name: string; address: string | null; starts_at: string | null; ends_at: string | null;
+  orders: number; net_cents: number; tips_cents: number; average_cents: number | null; items: number; top_items: { name: string; quantity: number }[];
+}
 export interface SalesReport extends ReportMeta {
   totals: KpiCard[]; daily: DailyRow[]; hourly: HourRow[]; channels: ChannelRow[]; categories: CategoryRow[];
   sales_classes: ClassRow[]; products: ProductRow[]; payments: PaymentRow[]; employees?: EmployeeRow[]; by_location?: LocationRow[];
+  /** Truck stops (quick service part 2): the rows add up to the period's net sales ("No stop" last). */
+  by_stop?: StopRow[];
 }
 export interface FinancialReport extends ReportMeta {
   totals: KpiCard[]; notes: string[]; labour_by_department?: { department: string; label: string; hours: number; cost_cents: number }[];

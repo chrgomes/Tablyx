@@ -94,6 +94,7 @@ class Order(UUIDPk, Timestamps, TenantScoped, Base):
     offline_kit_id: Mapped[uuid.UUID | None] = fk("offline_kits.id", nullable=True, ondelete="SET NULL")
     synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sync_note: Mapped[str | None] = mapped_column(String(200))  # e.g. prices changed while offline
+    truck_stop_id: Mapped[uuid.UUID | None] = fk("truck_stops.id", nullable=True, ondelete="SET NULL")  # part 2
 
     items: Mapped[list["OrderItem"]] = relationship(
         back_populates="order", cascade="all, delete-orphan", order_by="OrderItem.created_at", lazy="selectin"

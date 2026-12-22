@@ -70,6 +70,7 @@ const STEPS_DELIVERY = ['received', 'accepted', 'preparing', 'out_for_delivery',
           <div class="d-flex fw-bold"><span class="me-auto">Total</span><span>{{ o.total_cents + o.tip_cents | money }}</span></div>
           <div class="small text-secondary mt-1">{{ o.payment_status === 'paid' ? 'Paid' : o.payment_choice === 'in_store' ? 'Pay ' + (o.fulfillment_type === 'delivery' ? 'on delivery' : 'at pickup') : 'Not paid yet' }}</div>
         </div></div>
+        @if (o.pickup_address) { <p class="small" data-test="track-pickup"><i class="bi bi-geo-alt me-1"></i>Pick up at <strong>{{ o.pickup_address }}</strong></p> }
         @if (o.delivery_address; as a) { <p class="small text-secondary"><i class="bi bi-geo-alt me-1"></i>{{ a['line1'] }}@if (a['line2']) {, {{ a['line2'] }}}, {{ a['city'] }} {{ a['postal_code'] }}</p> }
         <div class="d-flex gap-2">
           <a class="btn btn-outline-secondary" [routerLink]="['/order', o.store_slug]">Back to menu</a>

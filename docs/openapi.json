@@ -16037,6 +16037,25 @@
        "title": "Employee Id"
       },
       "description": "The server on the order (needs analytics.labour)"
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "One truck stop: only orders sold at it",
+       "title": "Stop Id"
+      },
+      "description": "One truck stop: only orders sold at it"
      }
     ],
     "responses": {
@@ -16224,6 +16243,25 @@
        "title": "Employee Id"
       },
       "description": "The server on the order (needs analytics.labour)"
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "One truck stop: only orders sold at it",
+       "title": "Stop Id"
+      },
+      "description": "One truck stop: only orders sold at it"
      }
     ],
     "responses": {
@@ -16411,6 +16449,25 @@
        "title": "Employee Id"
       },
       "description": "The server on the order (needs analytics.labour)"
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "One truck stop: only orders sold at it",
+       "title": "Stop Id"
+      },
+      "description": "One truck stop: only orders sold at it"
      }
     ],
     "responses": {
@@ -16598,6 +16655,25 @@
        "title": "Employee Id"
       },
       "description": "The server on the order (needs analytics.labour)"
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "One truck stop: only orders sold at it",
+       "title": "Stop Id"
+      },
+      "description": "One truck stop: only orders sold at it"
      }
     ],
     "responses": {
@@ -16785,6 +16861,25 @@
        "title": "Employee Id"
       },
       "description": "The server on the order (needs analytics.labour)"
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "One truck stop: only orders sold at it",
+       "title": "Stop Id"
+      },
+      "description": "One truck stop: only orders sold at it"
      }
     ],
     "responses": {
@@ -16972,6 +17067,25 @@
        "title": "Employee Id"
       },
       "description": "The server on the order (needs analytics.labour)"
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "One truck stop: only orders sold at it",
+       "title": "Stop Id"
+      },
+      "description": "One truck stop: only orders sold at it"
      }
     ],
     "responses": {
@@ -17159,6 +17273,25 @@
        "title": "Employee Id"
       },
       "description": "The server on the order (needs analytics.labour)"
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "One truck stop: only orders sold at it",
+       "title": "Stop Id"
+      },
+      "description": "One truck stop: only orders sold at it"
      }
     ],
     "responses": {
@@ -17346,6 +17479,25 @@
        "title": "Employee Id"
       },
       "description": "The server on the order (needs analytics.labour)"
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "One truck stop: only orders sold at it",
+       "title": "Stop Id"
+      },
+      "description": "One truck stop: only orders sold at it"
      }
     ],
     "responses": {
@@ -17534,6 +17686,25 @@
        "title": "Employee Id"
       },
       "description": "The server on the order (needs analytics.labour)"
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "One truck stop: only orders sold at it",
+       "title": "Stop Id"
+      },
+      "description": "One truck stop: only orders sold at it"
      }
     ],
     "responses": {
@@ -17722,6 +17893,25 @@
        "title": "Employee Id"
       },
       "description": "The server on the order (needs analytics.labour)"
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "One truck stop: only orders sold at it",
+       "title": "Stop Id"
+      },
+      "description": "One truck stop: only orders sold at it"
      }
     ],
     "responses": {
@@ -18350,6 +18540,25 @@
        "title": "Employee Id"
       },
       "description": "The server on the order (needs analytics.labour)"
+     },
+     {
+      "name": "stop_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "One truck stop: only orders sold at it",
+       "title": "Stop Id"
+      },
+      "description": "One truck stop: only orders sold at it"
      }
     ],
     "responses": {
@@ -22015,6 +22224,353 @@
     }
    }
   },
+  "/api/v1/locations/{location_id}/stops": {
+   "get": {
+    "tags": [
+     "truck stops"
+    ],
+    "summary": "List Stops",
+    "description": "The truck's schedule: stops from two weeks ago to two months ahead (or between ``start`` and ``end``).",
+    "operationId": "list_stops_api_v1_locations__location_id__stops_get",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/StopOut"
+         },
+         "title": "Response List Stops Api V1 Locations  Location Id  Stops Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "truck stops"
+    ],
+    "summary": "Create Stop",
+    "operationId": "create_stop_api_v1_locations__location_id__stops_post",
+    "parameters": [
+     {
+      "name": "location_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Location Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StopIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StopOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/stops/{stop_id}": {
+   "patch": {
+    "tags": [
+     "truck stops"
+    ],
+    "summary": "Patch Stop",
+    "operationId": "patch_stop_api_v1_stops__stop_id__patch",
+    "parameters": [
+     {
+      "name": "stop_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Stop Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StopPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StopOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "truck stops"
+    ],
+    "summary": "Delete Stop",
+    "operationId": "delete_stop_api_v1_stops__stop_id__delete",
+    "parameters": [
+     {
+      "name": "stop_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Stop Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/stops/{stop_id}/end": {
+   "post": {
+    "tags": [
+     "truck stops"
+    ],
+    "summary": "End Stop",
+    "operationId": "end_stop_api_v1_stops__stop_id__end_post",
+    "parameters": [
+     {
+      "name": "stop_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Stop Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StopOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/pos/stops": {
+   "get": {
+    "tags": [
+     "truck stops"
+    ],
+    "summary": "Pos Stops",
+    "description": "The current stop, the next ones and the menus a stop can use, for the POS header.",
+    "operationId": "pos_stops_api_v1_pos_stops_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PosStopsOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/pos/stops/start": {
+   "post": {
+    "tags": [
+     "truck stops"
+    ],
+    "summary": "Pos Start",
+    "operationId": "pos_start_api_v1_pos_stops_start_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StartNowIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StopOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/pos/stops/end": {
+   "post": {
+    "tags": [
+     "truck stops"
+    ],
+    "summary": "Pos End",
+    "operationId": "pos_end_api_v1_pos_stops_end_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StopOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -25220,6 +25776,11 @@
      "offline_cash": {
       "type": "boolean",
       "title": "Offline Cash",
+      "default": false
+     },
+     "truck_stops": {
+      "type": "boolean",
+      "title": "Truck Stops",
       "default": false
      }
     },
@@ -29264,6 +29825,17 @@
       ],
       "title": "Offline Cash"
      },
+     "truck_stops": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Truck Stops"
+     },
      "address_line1": {
       "anyOf": [
        {
@@ -29509,6 +30081,11 @@
       "type": "boolean",
       "title": "Offline Cash"
      },
+     "truck_stops": {
+      "type": "boolean",
+      "title": "Truck Stops",
+      "default": false
+     },
      "is_active": {
       "type": "boolean",
       "title": "Is Active"
@@ -29653,6 +30230,17 @@
        }
       ],
       "title": "Offline Cash"
+     },
+     "truck_stops": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Truck Stops"
      },
      "address_line1": {
       "anyOf": [
@@ -30012,6 +30600,25 @@
      "percent"
     ],
     "title": "LoyaltyRewardType"
+   },
+   "MenuChoice": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "MenuChoice"
    },
    "MenuIn": {
     "properties": {
@@ -31580,6 +32187,18 @@
       ],
       "title": "Sync Note"
      },
+     "truck_stop_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Truck Stop Id"
+     },
      "opened_at": {
       "type": "string",
       "format": "date-time",
@@ -32477,6 +33096,18 @@
       ],
       "title": "Sync Note"
      },
+     "truck_stop_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Truck Stop Id"
+     },
      "opened_at": {
       "type": "string",
       "format": "date-time",
@@ -32869,6 +33500,18 @@
        }
       ],
       "title": "Sync Note"
+     },
+     "truck_stop_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Truck Stop Id"
      },
      "opened_at": {
       "type": "string",
@@ -35197,6 +35840,46 @@
     ],
     "title": "PosCustomerOut",
     "description": "What the POS shows for an attached customer."
+   },
+   "PosStopsOut": {
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "title": "Enabled"
+     },
+     "current": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/StopOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "upcoming": {
+      "items": {
+       "$ref": "#/components/schemas/StopOut"
+      },
+      "type": "array",
+      "title": "Upcoming"
+     },
+     "menus": {
+      "items": {
+       "$ref": "#/components/schemas/MenuChoice"
+      },
+      "type": "array",
+      "title": "Menus"
+     }
+    },
+    "type": "object",
+    "required": [
+     "enabled",
+     "current",
+     "upcoming",
+     "menus"
+    ],
+    "title": "PosStopsOut"
    },
    "PreferencesIn": {
     "properties": {
@@ -37727,6 +38410,43 @@
        }
       ],
       "title": "Stripe"
+     },
+     "stops_mode": {
+      "type": "boolean",
+      "title": "Stops Mode",
+      "default": false
+     },
+     "current_stop": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Stop"
+     },
+     "upcoming_stops": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Upcoming Stops",
+      "default": []
+     },
+     "pickup_address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pickup Address"
      }
     },
     "type": "object",
@@ -40695,6 +41415,86 @@
     ],
     "title": "StaffSettingsOut"
    },
+   "StartNowIn": {
+    "properties": {
+     "stop_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stop Id"
+     },
+     "place_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Place Name"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 250
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "ends_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends At"
+     },
+     "menu_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Menu Id"
+     }
+    },
+    "type": "object",
+    "title": "StartNowIn",
+    "description": "Start selling here, now (\"We're at Ontario Place until 8\"). With ``stop_id``, a stop entered ahead starts\nearly; otherwise a new stop is made from the place, address and end time."
+   },
    "StationIn": {
     "properties": {
      "location_id": {
@@ -41030,6 +41830,243 @@
     ],
     "title": "StockUnit",
     "description": "Units of measurement. Mass and volume convert within their family; \"each\" counts pieces."
+   },
+   "StopIn": {
+    "properties": {
+     "place_name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Place Name"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 250
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At"
+     },
+     "ends_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Ends At"
+     },
+     "menu_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Menu Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "place_name",
+     "starts_at",
+     "ends_at"
+    ],
+    "title": "StopIn"
+   },
+   "StopOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "place_name": {
+      "type": "string",
+      "title": "Place Name"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At"
+     },
+     "ends_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Ends At"
+     },
+     "menu_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Menu Id"
+     },
+     "menu_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Menu Name"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "orders": {
+      "type": "integer",
+      "title": "Orders",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "location_id",
+     "place_name",
+     "address",
+     "notes",
+     "starts_at",
+     "ends_at",
+     "menu_id",
+     "status"
+    ],
+    "title": "StopOut"
+   },
+   "StopPatch": {
+    "properties": {
+     "place_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Place Name"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 250
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "starts_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Starts At"
+     },
+     "ends_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends At"
+     },
+     "menu_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Menu Id"
+     }
+    },
+    "type": "object",
+    "title": "StopPatch"
    },
    "StorefrontIn": {
     "properties": {
@@ -44380,6 +45417,17 @@
        }
       ],
       "title": "Delivery Address"
+     },
+     "pickup_address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pickup Address"
      },
      "reject_reason": {
       "anyOf": [

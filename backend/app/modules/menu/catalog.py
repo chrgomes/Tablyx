@@ -16,12 +16,25 @@ class Priced:
     variants: list[ProductVariant]
 
 
-def offered_product_ids(db: Session, location_id: uuid.UUID) -> set[uuid.UUID]:
+def _event_menu(db: Session, location_id: uuid.UUID, ahead: bool) -> uuid.UUID | None:
+    from app.modules.stops.service import menu_for  # truck stops (quick service part 2)
+
+    return menu_for(db, location_id, ahead=ahead)
+
+
+def offered_product_ids(db: Session, location_id: uuid.UUID, *, ahead: bool = False,
+                        events: bool = True) -> set[uuid.UUID]:
+    """Products on the location's menus, or on the event menu of its current truck stop (``ahead``: of the stop
+    online orders are taken for; ``events=False``: always the usual menus, e.g. for catering on another day)."""
     q = (select(CategoryProduct.product_id)
          .join(MenuCategory, MenuCategory.id == CategoryProduct.category_id)
          .join(Menu, Menu.id == MenuCategory.menu_id)
-         .join(MenuLocation, MenuLocation.menu_id == Menu.id)
-         .where(MenuLocation.location_id == location_id, Menu.is_active.is_(True), MenuCategory.is_active.is_(True)))
+         .where(Menu.is_active.is_(True), MenuCategory.is_active.is_(True)))
+    event = _event_menu(db, location_id, ahead) if events else None
+    if event is not None:
+        q = q.where(Menu.id == event)
+    else:
+        q = q.join(MenuLocation, MenuLocation.menu_id == Menu.id).where(MenuLocation.location_id == location_id)
     return set(db.scalars(q))
 
 
@@ -38,11 +51,15 @@ def price_for_location(product: Product, location_id: uuid.UUID) -> Priced | Non
     return Priced(product=product, price_cents=price, variants=[v for v in product.variants if v.is_active])
 
 
-def location_menu(db: Session, location_id: uuid.UUID) -> dict:
-    menus = db.scalars(
-        select(Menu).join(MenuLocation, MenuLocation.menu_id == Menu.id)
-        .where(MenuLocation.location_id == location_id, Menu.is_active.is_(True))
-        .order_by(Menu.sort_order, Menu.name)).all()
+def location_menu(db: Session, location_id: uuid.UUID, *, ahead: bool = False) -> dict:
+    event = _event_menu(db, location_id, ahead)
+    if event is not None:  # a truck stop's event menu replaces the usual ones
+        menus = db.scalars(select(Menu).where(Menu.id == event)).all()
+    else:
+        menus = db.scalars(
+            select(Menu).join(MenuLocation, MenuLocation.menu_id == Menu.id)
+            .where(MenuLocation.location_id == location_id, Menu.is_active.is_(True))
+            .order_by(Menu.sort_order, Menu.name)).all()
     product_ids: set[uuid.UUID] = set()
     menus_out = []
     for m in menus:

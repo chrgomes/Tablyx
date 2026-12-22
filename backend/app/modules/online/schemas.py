@@ -143,6 +143,11 @@ class PublicStoreOut(Schema):
     tips_online: bool
     tip_percentages: list[int]
     stripe: dict | None  # {publishable_key, account} when paying online is possible
+    # Truck stops (quick service part 2): ordering follows the stop; ``hours`` are not used then.
+    stops_mode: bool = False
+    current_stop: dict | None = None  # {place_name, address, notes, starts_at, ends_at}
+    upcoming_stops: list[dict] = []
+    pickup_address: str | None = None  # where pickup orders are collected now (the stop's address)
 
 
 class CartModifierIn(Schema):
@@ -289,6 +294,7 @@ class TrackOut(Schema):
     ready_at: datetime | None
     customer_name: str | None
     delivery_address: dict | None
+    pickup_address: str | None = None  # the truck stop's place and address, or the location's address
     reject_reason: str | None
     items: list[TrackItemOut]
     subtotal_cents: int

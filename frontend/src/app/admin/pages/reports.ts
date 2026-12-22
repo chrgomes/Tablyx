@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { ChartConfiguration } from 'chart.js';
-import { CHANNELS, COMPARES, ComparisonPeriod, Dashboard, FinancialReport, KpiCard, OpsReport, PERIODS, SalesReport, SavedReport, kpiText } from '../../core/analytics';
+import { CHANNELS, COMPARES, ComparisonPeriod, Dashboard, FinancialReport, KpiCard, OpsReport, PERIODS, SalesReport, SavedReport, StopRow, kpiText } from '../../core/analytics';
 import { Api, openBlob, saveBlob } from '../../core/api';
 import { AdminSession } from '../../core/admin-session';
 import { ChartView, KpiCardView, PALETTE, QUADRANT_COLOURS, ReportTablesView, SERIES, moneyTick } from '../../shared/kpi';
@@ -212,6 +212,23 @@ const TAB_REPORT: Record<string, string> = { overview: 'dashboard', sales: 'sale
                 }</tbody>
               </table></div></div></div>
           </div>
+          @if (s.by_stop) {
+            <div class="card mb-3" data-test="by-stop"><div class="card-header fw-semibold"><i class="bi bi-truck me-1"></i>By stop</div>
+              <div class="table-responsive"><table class="table table-sm mb-0 small">
+                <thead><tr><th>Stop</th><th>When</th><th class="text-end">Orders</th><th class="text-end">Net sales</th><th class="text-end">Tips</th><th class="text-end">Average</th><th>Top items</th></tr></thead>
+                <tbody>@for (r of s.by_stop; track r.stop_id) {
+                  <tr><td class="fw-semibold">{{ r.place_name }}@if (r.address) { <div class="fw-normal text-secondary">{{ r.address }}</div> }</td>
+                    <td class="text-nowrap">@if (r.starts_at) { {{ r.starts_at | date: 'EEE MMM d, h:mm a' }}–{{ r.ends_at | date: 'h:mm a' }} } @else { — }</td>
+                    <td class="text-end">{{ r.orders }}</td><td class="text-end">{{ r.net_cents | money }}</td><td class="text-end">{{ r.tips_cents | money }}</td>
+                    <td class="text-end">{{ r.average_cents === null ? '—' : (r.average_cents | money) }}</td>
+                    <td>@for (i of r.top_items; track i.name; let last = $last) { {{ i.quantity }} {{ i.name }}@if (!last) {, } }</td></tr>
+                } @empty { <tr><td colspan="7" class="text-secondary">No sales in this period.</td></tr> }</tbody>
+                @if (s.by_stop.length) {
+                  <tfoot><tr class="fw-semibold"><td colspan="2">Total</td><td class="text-end">{{ stopSum(s.by_stop, 'orders') }}</td>
+                    <td class="text-end">{{ stopSum(s.by_stop, 'net_cents') | money }}</td><td class="text-end">{{ stopSum(s.by_stop, 'tips_cents') | money }}</td><td colspan="2"></td></tr></tfoot>
+                }
+              </table></div></div>
+          }
           @if (s.employees) {
             <div class="card mb-3"><div class="card-header fw-semibold">By server</div>
               <div class="table-responsive"><table class="table table-sm mb-0 small">
@@ -263,6 +280,7 @@ const TAB_REPORT: Record<string, string> = { overview: 'dashboard', sales: 'sale
     }`,
 })
 export class ReportsPage {
+  stopSum(rows: StopRow[], key: 'orders' | 'net_cents' | 'tips_cents') { return rows.reduce((a, r) => a + r[key], 0); }
   private api = inject(Api).admin;
   private route = inject(ActivatedRoute);
   private router = inject(Router);

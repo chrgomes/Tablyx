@@ -28,7 +28,7 @@ import { PortalStore } from './portal-api';
         </nav>
         <main class="flex-grow-1"><router-outlet /></main>
         <footer class="small text-secondary text-center py-3 border-top">
-          {{ s.restaurant_name }} · {{ s.address }} @if (s.phone) { · <a [href]="'tel:' + s.phone">{{ s.phone }}</a> }
+          {{ s.restaurant_name }}@if (!s.stops_mode) { · {{ s.address }} } @if (s.phone) { · <a [href]="'tel:' + s.phone">{{ s.phone }}</a> }
         </footer>
       </div>
     }`,

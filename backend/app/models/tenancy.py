@@ -30,11 +30,13 @@ DEFAULT_BUSINESS_HOURS_JSON = json.dumps(DEFAULT_BUSINESS_HOURS, separators=(","
 
 
 BUSINESS_TYPES = ("restaurant", "quick_service", "food_truck", "food_cart")
-_QUICK = dict(counter_mode=True, fire_after_payment=True, ask_customer_name=True, show_floor=False, offline_cash=False)
+_QUICK = dict(counter_mode=True, fire_after_payment=True, ask_customer_name=True, show_floor=False, offline_cash=False,
+              truck_stops=False)
 BUSINESS_TYPE_DEFAULTS: dict[str, dict[str, bool]] = {
     "restaurant": dict(counter_mode=False, fire_after_payment=False, ask_customer_name=False, show_floor=True,
-                       offline_cash=False),
-    "quick_service": _QUICK, "food_truck": _QUICK, "food_cart": {**_QUICK, "offline_cash": True},
+                       offline_cash=False, truck_stops=False),
+    "quick_service": _QUICK, "food_truck": {**_QUICK, "truck_stops": True},
+    "food_cart": {**_QUICK, "offline_cash": True},
 }
 
 
@@ -100,6 +102,8 @@ class Location(UUIDPk, Timestamps, TenantScoped, Base):
     show_floor: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")  # tables on the POS
     # Cash-only offline mode on one tablet (quick service part 3); needs counter_mode.
     offline_cash: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Sells from truck stops (quick service part 2): online ordering, menus and reports follow the current stop.
+    truck_stops: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     restaurant: Mapped[Restaurant] = relationship(back_populates="locations")

@@ -45,6 +45,7 @@ See the checklists in [docs/](docs/) (`phase1-checklist.md` to `phase8c-checklis
 | [docs/phase8b-checklist.md](docs/phase8b-checklist.md) | Phase 8b trials, read-only accounts, invoices, billing by hand, Stripe Billing (test mode) |
 | [docs/phase8c-checklist.md](docs/phase8c-checklist.md) | Phase 8c usage counts, platform reports and CSV, consent-based read-only support access |
 | [docs/quick-service-checklist.md](docs/quick-service-checklist.md) | Quick service part 1: business types at sign-up, the counter flow, the Solo plan |
+| [docs/truck-stops-checklist.md](docs/truck-stops-checklist.md) | Quick service part 2: truck stops, event menus, reports by stop (owner guide on running a truck, acceptance) |
 | [docs/offline-cash-checklist.md](docs/offline-cash-checklist.md) | Quick service part 3: cash-only offline mode on one tablet (owner guide, design, acceptance) |
 
 ## Repository layout

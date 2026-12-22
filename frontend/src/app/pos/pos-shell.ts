@@ -18,10 +18,11 @@ import { Toasts } from '../shared/toast';
 import { PosStore } from './pos-store';
 import { OfflinePos } from './offline-pos';
 import { OfflineService } from '../core/offline';
+import { StopButton } from './stop-button';
 
 @Component({
   selector: 'app-pos-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton, FormsModule, Modal, MoneyPipe, FeedbackButton, BillingBanner, OfflinePos],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, PinPad, PrinterRelayButton, FormsModule, Modal, MoneyPipe, FeedbackButton, BillingBanner, OfflinePos, StopButton],
   template: `
     @if (!session.deviceChecked()) {
       <div class="vh-100 d-flex align-items-center justify-content-center"><span class="spinner-border"></span></div>
@@ -115,6 +116,7 @@ import { OfflineService } from '../core/offline';
               }
             </div>
           }
+          <app-stop-button />
           <app-printer-relay class="me-2" [dark]="true" />
           <div class="position-relative me-2">
             @let c = clockStatus();

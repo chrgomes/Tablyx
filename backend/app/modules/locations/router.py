@@ -28,7 +28,8 @@ from app.modules.locations.tax_defaults import PROVINCES
 from app.modules.platform.entitlements import check_limit
 
 router = APIRouter(tags=["locations"])
-SERVICE_FIELDS = {"counter_mode", "fire_after_payment", "ask_customer_name", "show_floor", "offline_cash"}
+SERVICE_FIELDS = {"counter_mode", "fire_after_payment", "ask_customer_name", "show_floor", "offline_cash",
+                  "truck_stops"}
 
 
 def _province(v: str | None) -> str | None:
@@ -62,6 +63,7 @@ class ServiceSettings(Schema):
     ask_customer_name: bool | None = None
     show_floor: bool | None = None
     offline_cash: bool | None = None  # cash-only offline mode on one tablet; counter service only
+    truck_stops: bool | None = None  # sells from truck stops: online ordering, menus and reports follow the stop
 
 
 class LocationIn(LocationFields, ServiceSettings):
@@ -104,6 +106,7 @@ class LocationOut(Stamped, LocationFields):
     ask_customer_name: bool
     show_floor: bool
     offline_cash: bool
+    truck_stops: bool = False
     is_active: bool
 
 

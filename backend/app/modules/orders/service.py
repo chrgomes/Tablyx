@@ -199,6 +199,9 @@ def create(ctx: Ctx, body: OrderCreate) -> tuple[Order, bool]:
         device_id=p.device_id, status=OrderStatus.OPEN,
     )
     ctx.db.add(order)
+    from app.modules.stops.service import stamp
+
+    stamp(ctx.db, order)  # the truck stop it is sold at (quick service part 2)
     if body.items:
         add_items(ctx, order, body.items)
     recalculate(ctx, order)
