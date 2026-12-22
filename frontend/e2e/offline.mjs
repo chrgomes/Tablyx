@@ -250,6 +250,15 @@ await pinIn(pos, '4242');
 await pos.waitForURL(/\/pos\/new/);
 await shot(pos, 'off-09-online-again');
 
+step("the owner's Offline tablet page: the tablet, its last upload and the receipt email");
+await admin.goto(`${base}/admin/offline`);
+await admin.locator('[data-test=offline-device]').getByText('Stand tablet').waitFor();
+await admin.locator('[data-test=offline-last-sync]').getByText('2 offline sales').waitFor();
+await admin.locator('[data-test=offline-receipt-emails]').getByText('lee@example.com').waitFor();
+await admin.locator('[data-test=offline-flagged]').getByText('Nothing to check.').waitFor();
+if (await admin.locator('[data-test=offline-uploads] tbody tr').count() < 1) throw new Error('uploads should be listed');
+await shot(admin, 'off-10-owner-offline-page');
+
 await browser.close();
 if (errors.length) { console.error('Console errors:\n' + errors.join('\n')); process.exit(1); }
 console.log('offline cash walkthrough passed');

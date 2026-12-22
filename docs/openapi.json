@@ -28241,6 +28241,74 @@
     ],
     "title": "FeedbackIn"
    },
+   "FlaggedOrderOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "total_cents": {
+      "type": "integer",
+      "title": "Total Cents"
+     },
+     "closed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closed At"
+     },
+     "synced_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Synced At"
+     },
+     "sync_note": {
+      "type": "string",
+      "title": "Sync Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "order_number",
+     "customer_name",
+     "total_cents",
+     "closed_at",
+     "synced_at",
+     "sync_note"
+    ],
+    "title": "FlaggedOrderOut",
+    "description": "An offline sale the server kept with a note (prices changed, renumbered, sold after the 72-hour limit...)."
+   },
    "FoodCostSummaryOut": {
     "properties": {
      "net_sales_cents": {
@@ -31886,6 +31954,20 @@
       },
       "type": "array",
       "title": "Recent Syncs"
+     },
+     "flagged_orders": {
+      "items": {
+       "$ref": "#/components/schemas/FlaggedOrderOut"
+      },
+      "type": "array",
+      "title": "Flagged Orders"
+     },
+     "receipt_emails": {
+      "items": {
+       "$ref": "#/components/schemas/ReceiptEmailOut"
+      },
+      "type": "array",
+      "title": "Receipt Emails"
      }
     },
     "type": "object",
@@ -31898,7 +31980,9 @@
      "number_end",
      "last_sync_at",
      "offline_orders_7d",
-     "recent_syncs"
+     "recent_syncs",
+     "flagged_orders",
+     "receipt_emails"
     ],
     "title": "OfflineStatusOut",
     "description": "For the back office: the location's offline tablet and its uploads."
@@ -39160,6 +39244,74 @@
     ],
     "title": "ReceiptEmailEvent",
     "description": "An email address taken at the till for a sale's receipt, sent once the sale has uploaded."
+   },
+   "ReceiptEmailOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "order_number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Number"
+     },
+     "to_address": {
+      "type": "string",
+      "title": "To Address"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "sent_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sent At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "order_number",
+     "to_address",
+     "status",
+     "error",
+     "created_at",
+     "sent_at"
+    ],
+    "title": "ReceiptEmailOut",
+    "description": "An email receipt taken on the offline tablet, and what became of it."
    },
    "ReceiveIn": {
     "properties": {

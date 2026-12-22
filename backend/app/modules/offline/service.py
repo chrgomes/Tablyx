@@ -25,8 +25,8 @@ from app.core.errors import AppError, Conflict
 from app.core.permissions import P
 from app.models import (
     CashDrawerSession, DayClose, Device, Employee, KitchenPrinter, Location, Modifier, OfflineKit, OfflineSync, Order,
-    OrderItem, OrderItemModifier, OrderTax, Payment, PaymentEvent, Product, ProductVariant, Restaurant, StaffSettings,
-    TaxCategory, TaxRate,
+    Notification, OrderItem, OrderItemModifier, OrderTax, Payment, PaymentEvent, Product, ProductVariant, Restaurant,
+    StaffSettings, TaxCategory, TaxRate,
 )
 from app.models.enums import (
     DeviceRole, DrawerMovementKind, DrawerStatus, FulfillmentStatus, OrderChannel, OrderItemStatus, OrderStatus,
@@ -489,4 +489,14 @@ def status(db: Session, location_id: uuid.UUID) -> dict:
         "last_sync_at": max((x.received_at for x in syncs), default=None), "offline_orders_7d": n or 0,
         "recent_syncs": [{"received_at": x.received_at, "events": x.events, "saved": x.saved,
                           "duplicates": x.duplicates, "rejected": x.rejected, "details": x.details} for x in syncs],
+        "flagged_orders": db.scalars(select(Order).where(
+            Order.location_id == location_id, Order.offline_kit_id.is_not(None), Order.sync_note.is_not(None),
+            Order.synced_at >= utcnow() - timedelta(days=30)).order_by(Order.synced_at.desc()).limit(50)).all(),
+        "receipt_emails": [
+            {"id": n.id, "order_number": num, "to_address": n.to_address, "status": n.status.value, "error": n.error,
+             "created_at": n.created_at, "sent_at": n.sent_at}
+            for n, num in db.execute(
+                select(Notification, Order.order_number).outerjoin(Order, Order.id == Notification.order_id)
+                .where(Notification.location_id == location_id, Notification.kind == "receipt")
+                .order_by(Notification.created_at.desc()).limit(50)).all()],
     }

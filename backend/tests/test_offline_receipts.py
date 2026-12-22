@@ -77,6 +77,10 @@ def test_email_receipt_is_sent_after_the_sale_uploads(cart, smtp):  # noqa: F811
     assert "2 x Burger  $25.00" in body and f"Total  ${ev['total_cents'] / 100:.2f}" in body
     assert f"Change  ${ev['payment']['change_cents'] / 100:.2f}" in body
     assert f"/r/{tok}" in body  # the same receipt online
+    # the owner sees it on the offline tablet screen, which every plan has (the messages log needs online ordering)
+    mails = t.get(f"/locations/{t.location_id}/offline")["receipt_emails"]
+    assert [(x["to_address"], x["status"], x["order_number"]) for x in mails] == [
+        ("casey@example.com", "sent", kit["number_start"])]
     with owner_engine.connect() as c:
         got = c.execute(text("SELECT customer_email FROM orders WHERE client_order_id = :i"), {"i": ev["id"]}).scalar()
     assert got == "casey@example.com"

@@ -47,6 +47,12 @@ wrong PINs, sign-in is locked for 5 minutes. Someone removed from staff loses of
 * **Not available offline:** card payments and refunds, online and QR ordering, loyalty, live reports, the kitchen
   screens and back-office changes.
 
+**The Offline tablet page** (back office, shown when a location uses offline cash mode) shows which tablet sells
+offline, its last upload and how many offline sales came in over 7 days, how long it can keep selling offline and
+its order numbers, the sales kept with a note in the last 30 days (open one to see it in full), the receipt emails
+taken on the tablet and whether each was sent, and each upload with anything refused. It needs the *Manage devices*
+permission and is on every plan.
+
 **Limits.** After 72 hours without a new kit, or once the 300 numbers are used up, the tablet stops new sales and
 says why. Sales already made are kept until they upload.
 
@@ -109,19 +115,17 @@ up on the server, and recorded as skipped when it is not. Files: `app/modules/of
 | A tablet past 72 hours without a sync stops new sales and says why | Done | `OfflineService.cannotSell`; walkthrough step; the server flags late sales (`test_sale_after_the_72_hour_limit_is_kept_and_flagged`) |
 | A sale keeps the price paid; the owner sees a note if prices changed | Done | `sync_note`, `test_sale_is_kept_as_sold_with_notes_when_things_changed` |
 | One device per location | Done | `uq_devices_offline_location`, `test_one_offline_tablet_per_location` |
+| The owner sees the offline tablet, its uploads, sales kept with a note and receipt emails, on every plan | Done | `test_sale_is_kept_as_sold_with_notes_when_things_changed`, `test_email_receipt_is_sent_after_the_sale_uploads`; walkthrough (Offline tablet page) |
 | Offline receipt by QR code: opens on the customer's phone while the tablet is offline, then shows the copy on file | Done | `test_qr_receipt_finds_the_sale_once_it_uploads`; walkthrough (QR link opened on a phone before and after the upload) |
 | Email receipt taken offline, sent once the sale uploads (skipped, not faked, when email is not set up) | Done | `test_email_receipt_is_sent_after_the_sale_uploads` (local SMTP server), `test_email_receipt_without_email_set_up_is_recorded_as_skipped`, `test_email_receipt_needs_its_sale_and_a_real_address`; walkthrough |
 
 ## Not done / limits
 
-* No back-office screen yet for `GET /locations/{id}/offline` or for listing orders with sync notes. The notes are on
-  the orders (`sync_note`) and in the audit log (`order.synced_offline`).
 * Printing from the tablet was checked by building the bytes; it was not tried on a real printer here.
 * Offline receipts printed in the browser use the same layout as online receipts. Thermal receipts use the kitchen
   ticket format with prices.
 * Receipt emails are not sent until email (SMTP) is set up on the server; until then they are recorded as skipped.
-  Text-message receipts are not offered. Owners see receipt emails in *Online ordering → Messages*, which needs a
-  plan with online ordering (the Solo plan does not have it).
+  Text-message receipts are not offered.
 * A very long order (about 30 or more items) does not fit in a QR code: the QR code then holds only the link, which
   shows the receipt once the sale has uploaded.
 * NFC was considered and not used: browsers cannot send data to a phone over NFC.

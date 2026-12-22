@@ -7,7 +7,7 @@ import { FeedbackButton } from '../shared/feedback-button';
 import { Toasts } from '../shared/toast';
 import { AdminContext } from './admin-context';
 
-interface NavItem { path: string; icon: string; label: string; perm?: string; feature?: string; query?: Record<string, string>; trucks?: boolean; }
+interface NavItem { path: string; icon: string; label: string; perm?: string; feature?: string; query?: Record<string, string>; trucks?: boolean; offline?: boolean; }
 
 @Component({
   selector: 'app-admin-shell',
@@ -85,6 +85,7 @@ export class AdminShell implements OnInit {
     { path: '/admin/staff', icon: 'bi-person-badge', label: 'Staff & time', perm: 'staff.manage' },
     { path: '/admin/staff', icon: 'bi-safe', label: 'Cash drawers', perm: 'cash.manage', query: { tab: 'drawers' } },
     { path: '/admin/stops', icon: 'bi-truck', label: 'Stops', perm: 'locations.manage', trucks: true },
+    { path: '/admin/offline', icon: 'bi-cloud-slash', label: 'Offline tablet', perm: 'devices.manage', offline: true },
     { path: '/admin/online', icon: 'bi-globe', label: 'Online ordering', perm: 'online.manage' },
     { path: '/admin/kitchen', icon: 'bi-fire', label: 'Kitchen & printers', perm: 'kitchen.manage' },
     { path: '/admin/tables', icon: 'bi-grid-3x3-gap', label: 'Floor & tables', perm: 'tables.manage' },
@@ -102,7 +103,8 @@ export class AdminShell implements OnInit {
   exactOpts = { paths: 'exact', queryParams: 'subset', fragment: 'ignored', matrixParams: 'ignored' } as const;
   subsetOpts = { paths: 'subset', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' } as const;
   visibleNav = () => this.nav.filter((n) => (!n.perm || this.session.has(n.perm)) && (!n.feature || this.session.hasFeature(n.feature))
-    && (!n.trucks || this.ctx.locations().some((l) => l.truck_stops)));  // Stops: only for a business with a truck
+    && (!n.trucks || this.ctx.locations().some((l) => l.truck_stops))  // Stops: only for a business with a truck
+    && (!n.offline || this.ctx.locations().some((l) => l.offline_cash && l.counter_mode)));
 
   async ngOnInit() {
     try { await this.ctx.load(); } catch (e) { this.toasts.error(e); }
