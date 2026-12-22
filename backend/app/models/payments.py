@@ -110,7 +110,8 @@ class Payment(UUIDPk, Timestamps, TenantScoped, Base):
     failure_message: Mapped[str | None] = mapped_column(String(300))
     # Non-sensitive card details for receipts and lookups (never the card number).
     card_brand: Mapped[str | None] = mapped_column(String(30))
-    card_last4: Mapped[str | None] = mapped_column(String(4))
+    card_last4: Mapped[str | None] = mapped_column(String(4))  # a gift card: its last 4
+    gift_card_id: Mapped[uuid.UUID | None] = fk("gift_cards.id", nullable=True, ondelete="RESTRICT", index=False)
     card_funding: Mapped[str | None] = mapped_column(String(20))
     card_network: Mapped[str | None] = mapped_column(String(30))  # e.g. interac
     wallet: Mapped[str | None] = mapped_column(String(30))

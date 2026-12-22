@@ -10933,7 +10933,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/EventOut"
+         "$ref": "#/components/schemas/app__modules__catering__schemas__EventOut"
         }
        }
       }
@@ -10976,7 +10976,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/EventOut"
+         "$ref": "#/components/schemas/app__modules__catering__schemas__EventOut"
         }
        }
       }
@@ -11028,7 +11028,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/EventOut"
+         "$ref": "#/components/schemas/app__modules__catering__schemas__EventOut"
         }
        }
       }
@@ -11081,7 +11081,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/EventOut"
+         "$ref": "#/components/schemas/app__modules__catering__schemas__EventOut"
         }
        }
       }
@@ -11124,7 +11124,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/EventOut"
+         "$ref": "#/components/schemas/app__modules__catering__schemas__EventOut"
         }
        }
       }
@@ -11168,7 +11168,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/EventOut"
+         "$ref": "#/components/schemas/app__modules__catering__schemas__EventOut"
         }
        }
       }
@@ -11212,7 +11212,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/EventOut"
+         "$ref": "#/components/schemas/app__modules__catering__schemas__EventOut"
         }
        }
       }
@@ -11265,7 +11265,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/EventOut"
+         "$ref": "#/components/schemas/app__modules__catering__schemas__EventOut"
         }
        }
       }
@@ -11378,7 +11378,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/EventOut"
+         "$ref": "#/components/schemas/app__modules__catering__schemas__EventOut"
         }
        }
       }
@@ -11422,7 +11422,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/EventOut"
+         "$ref": "#/components/schemas/app__modules__catering__schemas__EventOut"
         }
        }
       }
@@ -22731,6 +22731,318 @@
     }
    }
   },
+  "/api/v1/orders/{order_id}/gift-cards": {
+   "post": {
+    "tags": [
+     "gift cards"
+    ],
+    "summary": "Sell",
+    "operationId": "sell_api_v1_orders__order_id__gift_cards_post",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SellIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SellOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/pos/gift-cards/check": {
+   "post": {
+    "tags": [
+     "gift cards"
+    ],
+    "summary": "Check",
+    "description": "A card's balance (the code is sent in the body, never in a URL).",
+    "operationId": "check_api_v1_pos_gift_cards_check_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CheckIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CheckOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/gift-cards": {
+   "get": {
+    "tags": [
+     "gift cards"
+    ],
+    "summary": "List Cards",
+    "description": "Cards of the business (valid at every location), newest first, with what is owed on them.",
+    "operationId": "list_cards_api_v1_gift_cards_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 4
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CardListOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/gift-cards/{card_id}": {
+   "get": {
+    "tags": [
+     "gift cards"
+    ],
+    "summary": "Get Card",
+    "operationId": "get_card_api_v1_gift_cards__card_id__get",
+    "parameters": [
+     {
+      "name": "card_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Card Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CardDetailOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/gift-cards/{card_id}/disable": {
+   "post": {
+    "tags": [
+     "gift cards"
+    ],
+    "summary": "Disable",
+    "description": "Stop a card (lost, or handed back for a refund). Its balance is kept; enabling it again restores it.",
+    "operationId": "disable_api_v1_gift_cards__card_id__disable_post",
+    "parameters": [
+     {
+      "name": "card_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Card Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StatusIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CardDetailOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/gift-cards/{card_id}/enable": {
+   "post": {
+    "tags": [
+     "gift cards"
+    ],
+    "summary": "Enable",
+    "operationId": "enable_api_v1_gift_cards__card_id__enable_post",
+    "parameters": [
+     {
+      "name": "card_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Card Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StatusIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CardDetailOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -23676,6 +23988,240 @@
     "type": "object",
     "title": "Capabilities"
    },
+   "CardDetailOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "last4": {
+      "type": "string",
+      "title": "Last4"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "initial_cents": {
+      "type": "integer",
+      "title": "Initial Cents"
+     },
+     "balance_cents": {
+      "type": "integer",
+      "title": "Balance Cents"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "location_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location Name"
+     },
+     "order_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "activated_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Activated At"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/app__modules__giftcards__router__EventOut"
+      },
+      "type": "array",
+      "title": "Events"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "last4",
+     "status",
+     "initial_cents",
+     "balance_cents",
+     "location_id",
+     "order_id",
+     "created_at",
+     "activated_at",
+     "note",
+     "events"
+    ],
+    "title": "CardDetailOut"
+   },
+   "CardListOut": {
+    "properties": {
+     "cards": {
+      "items": {
+       "$ref": "#/components/schemas/CardOut"
+      },
+      "type": "array",
+      "title": "Cards"
+     },
+     "outstanding_cents": {
+      "type": "integer",
+      "title": "Outstanding Cents"
+     },
+     "active_count": {
+      "type": "integer",
+      "title": "Active Count"
+     },
+     "sold_cents": {
+      "type": "integer",
+      "title": "Sold Cents"
+     },
+     "redeemed_cents": {
+      "type": "integer",
+      "title": "Redeemed Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "cards",
+     "outstanding_cents",
+     "active_count",
+     "sold_cents",
+     "redeemed_cents"
+    ],
+    "title": "CardListOut"
+   },
+   "CardOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "last4": {
+      "type": "string",
+      "title": "Last4"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "initial_cents": {
+      "type": "integer",
+      "title": "Initial Cents"
+     },
+     "balance_cents": {
+      "type": "integer",
+      "title": "Balance Cents"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "location_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location Name"
+     },
+     "order_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "activated_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Activated At"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "last4",
+     "status",
+     "initial_cents",
+     "balance_cents",
+     "location_id",
+     "order_id",
+     "created_at",
+     "activated_at",
+     "note"
+    ],
+    "title": "CardOut"
+   },
    "CartItemIn": {
     "properties": {
      "product_id": {
@@ -24450,6 +24996,44 @@
      "amount_cents"
     ],
     "title": "CateringTaxOut"
+   },
+   "CheckIn": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Code"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "title": "CheckIn"
+   },
+   "CheckOut": {
+    "properties": {
+     "last4": {
+      "type": "string",
+      "title": "Last4"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "balance_cents": {
+      "type": "integer",
+      "title": "Balance Cents"
+     }
+    },
+    "type": "object",
+    "required": [
+     "last4",
+     "status",
+     "balance_cents"
+    ],
+    "title": "CheckOut"
    },
    "CheckoutOut": {
     "properties": {
@@ -27665,493 +28249,6 @@
     ],
     "title": "EventCreate"
    },
-   "EventOut": {
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Id"
-     },
-     "location_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Location Id"
-     },
-     "location_name": {
-      "type": "string",
-      "title": "Location Name"
-     },
-     "order_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Order Id"
-     },
-     "order_number": {
-      "type": "integer",
-      "title": "Order Number"
-     },
-     "status": {
-      "$ref": "#/components/schemas/CateringStatus"
-     },
-     "stage": {
-      "type": "string",
-      "title": "Stage"
-     },
-     "source": {
-      "type": "string",
-      "title": "Source"
-     },
-     "event_name": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Event Name"
-     },
-     "event_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Event At"
-     },
-     "serve_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Serve At"
-     },
-     "ready_at": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Ready At"
-     },
-     "fire_at": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Fire At"
-     },
-     "guest_count": {
-      "type": "integer",
-      "title": "Guest Count"
-     },
-     "fulfillment": {
-      "$ref": "#/components/schemas/FulfillmentType"
-     },
-     "address": {
-      "anyOf": [
-       {
-        "additionalProperties": true,
-        "type": "object"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Address"
-     },
-     "contact_name": {
-      "type": "string",
-      "title": "Contact Name"
-     },
-     "contact_email": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Contact Email"
-     },
-     "contact_phone": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Contact Phone"
-     },
-     "company": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Company"
-     },
-     "event_instructions": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Event Instructions"
-     },
-     "dietary": {
-      "$ref": "#/components/schemas/Dietary"
-     },
-     "internal_notes": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Internal Notes"
-     },
-     "lines": {
-      "items": {
-       "$ref": "#/components/schemas/LineOut"
-      },
-      "type": "array",
-      "title": "Lines"
-     },
-     "subtotal_cents": {
-      "type": "integer",
-      "title": "Subtotal Cents"
-     },
-     "discount_type": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/DiscountType"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "discount_value": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Discount Value"
-     },
-     "discount_cents": {
-      "type": "integer",
-      "title": "Discount Cents"
-     },
-     "delivery_fee_cents": {
-      "type": "integer",
-      "title": "Delivery Fee Cents"
-     },
-     "taxes": {
-      "items": {
-       "$ref": "#/components/schemas/CateringTaxOut"
-      },
-      "type": "array",
-      "title": "Taxes"
-     },
-     "tax_cents": {
-      "type": "integer",
-      "title": "Tax Cents"
-     },
-     "total_cents": {
-      "type": "integer",
-      "title": "Total Cents"
-     },
-     "paid_cents": {
-      "type": "integer",
-      "title": "Paid Cents"
-     },
-     "tip_cents": {
-      "type": "integer",
-      "title": "Tip Cents"
-     },
-     "balance_cents": {
-      "type": "integer",
-      "title": "Balance Cents"
-     },
-     "deposit_percent": {
-      "type": "integer",
-      "title": "Deposit Percent"
-     },
-     "deposit_cents": {
-      "type": "integer",
-      "title": "Deposit Cents"
-     },
-     "deposit_paid": {
-      "type": "boolean",
-      "title": "Deposit Paid"
-     },
-     "deposit_due_cents": {
-      "type": "integer",
-      "title": "Deposit Due Cents"
-     },
-     "balance_due_at": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Balance Due At"
-     },
-     "overdue": {
-      "type": "boolean",
-      "title": "Overdue"
-     },
-     "payment_status": {
-      "$ref": "#/components/schemas/PaymentStatus"
-     },
-     "order_status": {
-      "$ref": "#/components/schemas/OrderStatus"
-     },
-     "fulfillment_status": {
-      "$ref": "#/components/schemas/FulfillmentStatus"
-     },
-     "quote_version": {
-      "type": "integer",
-      "title": "Quote Version"
-     },
-     "quote_sent_at": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Quote Sent At"
-     },
-     "quote_expires_at": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Quote Expires At"
-     },
-     "accepted_at": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Accepted At"
-     },
-     "accepted_by": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Accepted By"
-     },
-     "confirmed_at": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Confirmed At"
-     },
-     "policy": {
-      "items": {
-       "$ref": "#/components/schemas/PolicyTier"
-      },
-      "type": "array",
-      "title": "Policy"
-     },
-     "terms": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Terms"
-     },
-     "cancelled_at": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Cancelled At"
-     },
-     "cancelled_by": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Cancelled By"
-     },
-     "cancel_reason": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Cancel Reason"
-     },
-     "kept_cents": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Kept Cents"
-     },
-     "refund_owed_cents": {
-      "type": "integer",
-      "title": "Refund Owed Cents"
-     },
-     "payments": {
-      "items": {
-       "$ref": "#/components/schemas/PaymentLineOut"
-      },
-      "type": "array",
-      "title": "Payments"
-     },
-     "customer_url": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Customer Url"
-     },
-     "created_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Created At"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "location_id",
-     "location_name",
-     "order_id",
-     "order_number",
-     "status",
-     "stage",
-     "source",
-     "event_name",
-     "event_at",
-     "serve_at",
-     "ready_at",
-     "fire_at",
-     "guest_count",
-     "fulfillment",
-     "address",
-     "contact_name",
-     "contact_email",
-     "contact_phone",
-     "company",
-     "event_instructions",
-     "dietary",
-     "lines",
-     "subtotal_cents",
-     "discount_type",
-     "discount_value",
-     "discount_cents",
-     "delivery_fee_cents",
-     "taxes",
-     "tax_cents",
-     "total_cents",
-     "paid_cents",
-     "tip_cents",
-     "balance_cents",
-     "deposit_percent",
-     "deposit_cents",
-     "deposit_paid",
-     "deposit_due_cents",
-     "balance_due_at",
-     "overdue",
-     "payment_status",
-     "order_status",
-     "fulfillment_status",
-     "quote_version",
-     "quote_sent_at",
-     "quote_expires_at",
-     "accepted_at",
-     "accepted_by",
-     "confirmed_at",
-     "policy",
-     "terms",
-     "cancelled_at",
-     "cancelled_by",
-     "cancel_reason",
-     "kept_cents",
-     "refund_owed_cents",
-     "payments",
-     "created_at"
-    ],
-    "title": "EventOut"
-   },
    "EventPatch": {
     "properties": {
      "event_name": {
@@ -29463,6 +29560,18 @@
       },
       "type": "array",
       "title": "Modifiers"
+     },
+     "gift_card_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gift Card Id"
      }
     },
     "type": "object",
@@ -33366,6 +33475,11 @@
       "type": "integer",
       "title": "Balance Due Cents"
      },
+     "gift_card_cents": {
+      "type": "integer",
+      "title": "Gift Card Cents",
+      "default": 0
+     },
      "fulfillment_status": {
       "$ref": "#/components/schemas/FulfillmentStatus",
       "default": "none"
@@ -34935,7 +35049,8 @@
       "type": "string",
       "enum": [
        "cash",
-       "card_present"
+       "card_present",
+       "gift_card"
       ],
       "title": "Method"
      },
@@ -34988,6 +35103,18 @@
        }
       ],
       "title": "Split Label"
+     },
+     "gift_card_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gift Card Code"
      }
     },
     "type": "object",
@@ -35070,7 +35197,8 @@
     "enum": [
      "cash",
      "card_present",
-     "card_online"
+     "card_online",
+     "gift_card"
     ],
     "title": "PaymentMethod"
    },
@@ -41369,6 +41497,68 @@
     ],
     "title": "SegmentCount"
    },
+   "SellIn": {
+    "properties": {
+     "amount_cents": {
+      "type": "integer",
+      "maximum": 50000.0,
+      "minimum": 500.0,
+      "title": "Amount Cents"
+     },
+     "code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code"
+     }
+    },
+    "type": "object",
+    "required": [
+     "amount_cents"
+    ],
+    "title": "SellIn"
+   },
+   "SellOut": {
+    "properties": {
+     "order": {
+      "$ref": "#/components/schemas/OrderOut"
+     },
+     "gift_card_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Gift Card Id"
+     },
+     "last4": {
+      "type": "string",
+      "title": "Last4"
+     },
+     "code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order",
+     "gift_card_id",
+     "last4",
+     "code"
+    ],
+    "title": "SellOut"
+   },
    "SendIn": {
     "properties": {
      "rush": {
@@ -42350,6 +42540,24 @@
      "last_visit_at"
     ],
     "title": "StatsOut"
+   },
+   "StatusIn": {
+    "properties": {
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "title": "StatusIn"
    },
    "StockLevelIn": {
     "properties": {
@@ -47178,6 +47386,493 @@
     ],
     "title": "MeOut"
    },
+   "app__modules__catering__schemas__EventOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Location Id"
+     },
+     "location_name": {
+      "type": "string",
+      "title": "Location Name"
+     },
+     "order_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Order Id"
+     },
+     "order_number": {
+      "type": "integer",
+      "title": "Order Number"
+     },
+     "status": {
+      "$ref": "#/components/schemas/CateringStatus"
+     },
+     "stage": {
+      "type": "string",
+      "title": "Stage"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "event_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Name"
+     },
+     "event_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Event At"
+     },
+     "serve_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Serve At"
+     },
+     "ready_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready At"
+     },
+     "fire_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fire At"
+     },
+     "guest_count": {
+      "type": "integer",
+      "title": "Guest Count"
+     },
+     "fulfillment": {
+      "$ref": "#/components/schemas/FulfillmentType"
+     },
+     "address": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "contact_name": {
+      "type": "string",
+      "title": "Contact Name"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "contact_phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Phone"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "event_instructions": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Instructions"
+     },
+     "dietary": {
+      "$ref": "#/components/schemas/Dietary"
+     },
+     "internal_notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Internal Notes"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/LineOut"
+      },
+      "type": "array",
+      "title": "Lines"
+     },
+     "subtotal_cents": {
+      "type": "integer",
+      "title": "Subtotal Cents"
+     },
+     "discount_type": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DiscountType"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "discount_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discount Value"
+     },
+     "discount_cents": {
+      "type": "integer",
+      "title": "Discount Cents"
+     },
+     "delivery_fee_cents": {
+      "type": "integer",
+      "title": "Delivery Fee Cents"
+     },
+     "taxes": {
+      "items": {
+       "$ref": "#/components/schemas/CateringTaxOut"
+      },
+      "type": "array",
+      "title": "Taxes"
+     },
+     "tax_cents": {
+      "type": "integer",
+      "title": "Tax Cents"
+     },
+     "total_cents": {
+      "type": "integer",
+      "title": "Total Cents"
+     },
+     "paid_cents": {
+      "type": "integer",
+      "title": "Paid Cents"
+     },
+     "tip_cents": {
+      "type": "integer",
+      "title": "Tip Cents"
+     },
+     "balance_cents": {
+      "type": "integer",
+      "title": "Balance Cents"
+     },
+     "deposit_percent": {
+      "type": "integer",
+      "title": "Deposit Percent"
+     },
+     "deposit_cents": {
+      "type": "integer",
+      "title": "Deposit Cents"
+     },
+     "deposit_paid": {
+      "type": "boolean",
+      "title": "Deposit Paid"
+     },
+     "deposit_due_cents": {
+      "type": "integer",
+      "title": "Deposit Due Cents"
+     },
+     "balance_due_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Balance Due At"
+     },
+     "overdue": {
+      "type": "boolean",
+      "title": "Overdue"
+     },
+     "payment_status": {
+      "$ref": "#/components/schemas/PaymentStatus"
+     },
+     "order_status": {
+      "$ref": "#/components/schemas/OrderStatus"
+     },
+     "fulfillment_status": {
+      "$ref": "#/components/schemas/FulfillmentStatus"
+     },
+     "quote_version": {
+      "type": "integer",
+      "title": "Quote Version"
+     },
+     "quote_sent_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quote Sent At"
+     },
+     "quote_expires_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quote Expires At"
+     },
+     "accepted_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accepted At"
+     },
+     "accepted_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accepted By"
+     },
+     "confirmed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confirmed At"
+     },
+     "policy": {
+      "items": {
+       "$ref": "#/components/schemas/PolicyTier"
+      },
+      "type": "array",
+      "title": "Policy"
+     },
+     "terms": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terms"
+     },
+     "cancelled_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancelled At"
+     },
+     "cancelled_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancelled By"
+     },
+     "cancel_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancel Reason"
+     },
+     "kept_cents": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kept Cents"
+     },
+     "refund_owed_cents": {
+      "type": "integer",
+      "title": "Refund Owed Cents"
+     },
+     "payments": {
+      "items": {
+       "$ref": "#/components/schemas/PaymentLineOut"
+      },
+      "type": "array",
+      "title": "Payments"
+     },
+     "customer_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Url"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "location_id",
+     "location_name",
+     "order_id",
+     "order_number",
+     "status",
+     "stage",
+     "source",
+     "event_name",
+     "event_at",
+     "serve_at",
+     "ready_at",
+     "fire_at",
+     "guest_count",
+     "fulfillment",
+     "address",
+     "contact_name",
+     "contact_email",
+     "contact_phone",
+     "company",
+     "event_instructions",
+     "dietary",
+     "lines",
+     "subtotal_cents",
+     "discount_type",
+     "discount_value",
+     "discount_cents",
+     "delivery_fee_cents",
+     "taxes",
+     "tax_cents",
+     "total_cents",
+     "paid_cents",
+     "tip_cents",
+     "balance_cents",
+     "deposit_percent",
+     "deposit_cents",
+     "deposit_paid",
+     "deposit_due_cents",
+     "balance_due_at",
+     "overdue",
+     "payment_status",
+     "order_status",
+     "fulfillment_status",
+     "quote_version",
+     "quote_sent_at",
+     "quote_expires_at",
+     "accepted_at",
+     "accepted_by",
+     "confirmed_at",
+     "policy",
+     "terms",
+     "cancelled_at",
+     "cancelled_by",
+     "cancel_reason",
+     "kept_cents",
+     "refund_owed_cents",
+     "payments",
+     "created_at"
+    ],
+    "title": "EventOut"
+   },
    "app__modules__catering__schemas__ReasonIn": {
     "properties": {
      "reason": {
@@ -47212,6 +47907,92 @@
      "body"
     ],
     "title": "NoteIn"
+   },
+   "app__modules__giftcards__router__EventOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "title": "Amount Cents"
+     },
+     "balance_after_cents": {
+      "type": "integer",
+      "title": "Balance After Cents"
+     },
+     "location_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location Id"
+     },
+     "order_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Id"
+     },
+     "payment_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Id"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "amount_cents",
+     "balance_after_cents",
+     "location_id",
+     "order_id",
+     "payment_id",
+     "note",
+     "created_at"
+    ],
+    "title": "EventOut"
    },
    "app__modules__online__schemas__CheckoutIn": {
     "properties": {

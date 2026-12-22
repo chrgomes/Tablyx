@@ -115,7 +115,9 @@
             @if (i.status === 'pending') { <span class="badge text-bg-warning">new</span> }
           </span>
         </button>
-      } @empty { @if (!loading()) { <div class="text-secondary text-center p-4">Tap items to add them</div> } }
+      } @empty { @if (!loading()) { <div class="text-secondary text-center p-4">Tap items to add them
+        @if (!order() && editable()) { <div class="mt-3"><button class="btn btn-outline-secondary" (click)="openGift()" data-test="sell-gift-card-new"><i class="bi bi-gift me-1"></i>Sell a gift card</button></div> }
+      </div> } }
     </div>
 
     @if (order(); as o) {
@@ -146,7 +148,8 @@
             <button class="btn btn-lg flex-shrink-0 rush-btn" [class]="rush() ? 'btn-danger' : 'btn-outline-danger'" [disabled]="!pendingCount() || busy()"
                     (click)="rush.set(!rush())" [attr.aria-pressed]="rush()" title="Send as a rush order" aria-label="Rush"><i class="bi bi-lightning-fill"></i></button>
           </div>
-          <div class="d-grid gap-2" style="grid-template-columns: repeat(4, 1fr)">
+          <div class="d-grid gap-2" style="grid-template-columns: repeat(5, 1fr)">
+            <button class="btn btn-outline-secondary" [disabled]="!editable()" (click)="openGift()" data-test="sell-gift-card"><i class="bi bi-gift d-block"></i>Gift card</button>
             <button class="btn btn-outline-secondary" (click)="hold()"><i class="bi d-block" [class]="o.status === 'held' ? 'bi-play' : 'bi-pause'"></i>{{ o.status === 'held' ? 'Resume' : 'Hold' }}</button>
             <button class="btn btn-outline-secondary" (click)="openDialog('discount')"><i class="bi bi-percent d-block"></i>Discount</button>
             <button class="btn btn-outline-secondary" (click)="openDialog('transfer')"><i class="bi bi-arrow-left-right d-block"></i>Transfer</button>
@@ -217,6 +220,38 @@
         <div class="col-12"><label class="form-label" for="dnt">Order notes</label><textarea id="dnt" class="form-control" rows="2" [(ngModel)]="details.notes" name="nt"></textarea></div>
       </div>
       <div footer><button class="btn btn-secondary" (click)="dialog.set(null)">Cancel</button><button class="btn btn-primary" (click)="saveDetails()">Save</button></div>
+    </app-modal>
+  }
+  @case ('gift') {
+    <app-modal title="Sell a gift card" (closed)="dialog.set(null)">
+      @if (giftSold(); as g) {
+        <div class="text-center py-2" data-test="gift-sold">
+          <div class="fs-1 text-success"><i class="bi bi-gift"></i></div>
+          <div class="fs-5">Gift card ···{{ g.last4 }} added to the order</div>
+          @if (g.code) {
+            <div class="text-secondary mt-2">Card number. Write it on the card or the receipt now: it is not shown again.</div>
+            <div class="display-6 font-monospace my-2" data-test="gift-new-code">{{ g.code }}</div>
+          }
+          <div class="small text-secondary">It can be spent once this order is paid.</div>
+        </div>
+      } @else {
+        <div class="d-flex gap-2 mb-3">@for (a of [1000, 2500, 5000, 10000]; track a) {
+          <button class="btn flex-fill btn-lg" [class]="gift.amount === a / 100 ? 'btn-primary' : 'btn-outline-primary'" (click)="gift.amount = a / 100">{{ a | money }}</button> }</div>
+        <div class="row g-3">
+          <div class="col-4"><label class="form-label" for="ga">Amount $</label>
+            <input id="ga" class="form-control form-control-lg" type="number" min="5" max="500" step="1" [(ngModel)]="gift.amount" name="ga" data-test="gift-amount"></div>
+          <div class="col-8"><label class="form-label" for="gcode">Card number <span class="text-secondary small">(a printed card: scan or type it)</span></label>
+            <input id="gcode" class="form-control form-control-lg font-monospace" [(ngModel)]="gift.code" name="gcode" autocomplete="off" placeholder="Empty: make a new number" data-test="gift-card-code"></div>
+        </div>
+        <p class="small text-secondary mt-3 mb-0">$5 to $500. Gift cards are not taxed or discounted, do not expire and have no fees. Valid at every location.</p>
+      }
+      <div footer>
+        @if (giftSold()) { <button class="btn btn-primary" (click)="dialog.set(null)">Done</button> }
+        @else {
+          <button class="btn btn-secondary" (click)="dialog.set(null)">Cancel</button>
+          <button class="btn btn-primary" [disabled]="busy() || !(gift.amount >= 5 && gift.amount <= 500)" (click)="sellGift()" data-test="gift-add">Add to order</button>
+        }
+      </div>
     </app-modal>
   }
   @case ('discount') {

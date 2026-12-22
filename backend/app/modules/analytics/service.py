@@ -18,7 +18,8 @@ from app.modules.analytics.targets import Layout
 
 CHANNEL_LABELS = {"dine_in": "Dine-in", "takeout": "Takeout", "delivery": "Delivery", "online": "Online ordering",
                   "qr": "QR table ordering", "catering": "Catering"}
-PAYMENT_LABELS = {"cash": "Cash", "card_present": "Card (in person)", "card_online": "Card (online)"}
+PAYMENT_LABELS = {"cash": "Cash", "card_present": "Card (in person)", "card_online": "Card (online)",
+                  "gift_card": "Gift card"}
 CLASS_LABELS = {"food": "Food", "beverage": "Beverages", "alcohol": "Alcohol", "other": "Other"}
 DEPARTMENT_LABELS = {"front_of_house": "Front of house", "back_of_house": "Back of house",
                      "management": "Management", "unassigned": "No department"}

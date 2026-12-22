@@ -321,4 +321,18 @@ See [cafe-checklist.md](cafe-checklist.md).
   live event `display`. `GET /display/current` (customer display or POS device) returns `{restaurant_name,
   location_name, paired, pos_name, stage, order, change_cents, server_time}`; `order` has the lines, subtotal, discount,
   taxes, tip, total, paid and balance. A finished sale shows for 30 seconds.
+* Gift cards: `POST /orders/{id}/gift-cards {amount_cents (500-50000), code?}` (POS) adds a line `Gift card ···1234`
+  (not taxed, not discounted, never sent to the kitchen) and returns `{order, gift_card_id, last4, code}`; `code` is
+  a new 16-digit number, returned only when none was given (`gift_card_exists`, `gift_card_code`,
+  `exempt_category_missing`). The card becomes active when the order is fully paid; voiding its line before then
+  cancels it (`gift_card_active` after). Orders carry `gift_card_cents` and items `gift_card_id`.
+  `POST /pos/gift-cards/check {code}` returns `{last4, status: active|disabled|unknown, balance_cents}`.
+  Spend with `POST /orders/{id}/payments {method: "gift_card", gift_card_code, amount_cents}` (no tip; succeeds at
+  once; `gift_card_invalid`, `gift_card_insufficient` with `balance_cents`, `tip_not_allowed`,
+  `gift_card_for_gift_card`). Refunding such a payment puts the amount back on the card. A refund that would take
+  back money paid for an active card is refused (`gift_card_sold`, with `held_cents`): disable the card first.
+  Back office (`payments.view`): `GET /gift-cards?q=<last 4>&status=` returns `{cards, outstanding_cents,
+  active_count, sold_cents, redeemed_cents}`; `GET /gift-cards/{id}` adds `events`. `payments.refund`:
+  `POST /gift-cards/{id}/disable` and `/enable` `{note?}` (`gift_card_not_issued`, `gift_card_refunded`).
+  Reports take gift cards out of gross and net sales and item sales; the sales report adds `gift_cards_sold`.
 
