@@ -133,7 +133,8 @@ def build_item(ctx: Ctx, location_id: uuid.UUID, data: ItemIn, offered: set[uuid
                            details={"modifier_group_id": str(gid)})
 
     unit = priced.variant_price(variant) if variant else priced.price_cents
-    mods = [mod for gid in groups for mod in chosen[gid]]
+    order_ = [gid for gid in product.modifier_group_ids if gid in groups]  # the product's order of groups
+    mods = [mod for gid in order_ for mod in chosen[gid]]
     mods_cents = sum(m.price_delta_cents for m in mods)
     item = OrderItem(
         product_id=product.id, variant_id=variant.id if variant else None, tax_category_id=product.tax_category_id,
@@ -142,10 +143,31 @@ def build_item(ctx: Ctx, location_id: uuid.UUID, data: ItemIn, offered: set[uuid
         line_total_cents=pricing.line_total(unit, mods_cents, data.quantity),
         notes=data.notes, seat=data.seat, course=data.course, status=OrderItemStatus.PENDING,
         added_by_employee_id=ctx.principal.employee_id,
+        components=deal_components(product.name, mods, data.quantity),
     )
     item.modifiers = [OrderItemModifier(modifier_id=m.id, group_name=groups[m.group_id].name, name=m.name,
                                         price_delta_cents=m.price_delta_cents) for m in mods]
     return item
+
+
+def deal_components(deal_name: str, mods: list[Modifier], quantity: int) -> list[dict] | None:
+    """A meal deal (a product whose choices make products): what the kitchen makes, in the order chosen. Other
+    choices (milk, extra shot) belong to the item chosen before them, or to the first item if none was yet.
+    None for an ordinary product."""
+    if not any(m.product_id for m in mods):
+        return None
+    out: list[dict] = []
+    waiting: list[str] = []
+    for m in mods:
+        if m.product_id:
+            out.append({"product_id": str(m.product_id), "name": m.name,
+                        "quantity": quantity, "modifiers": waiting, "deal": deal_name})
+            waiting = []
+        elif out:
+            out[-1]["modifiers"].append(m.name)
+        else:
+            waiting.append(m.name)
+    return out
 
 
 def add_items(ctx: Ctx, order: Order, items: list[ItemIn]) -> list[OrderItem]:

@@ -285,9 +285,24 @@ def list_modifier_groups(restaurant_id: uuid.UUID | None = None, ctx: Ctx = Depe
     return ctx.db.scalars(q).all()
 
 
+def _check_deal_products(ctx: Ctx, restaurant_id: uuid.UUID, mods: list[ModifierIn]) -> None:
+    """Meal deals: a choice can make a product of the same restaurant, which is not itself a deal."""
+    for m in mods:
+        if m.product_id is None:
+            continue
+        p = ctx.db.get(Product, m.product_id)
+        if p is None or p.restaurant_id != restaurant_id:
+            raise AppError(f"{m.name}: product not found", code="invalid_product")
+        if ctx.db.scalar(select(Modifier.id).join(ProductModifierGroup, ProductModifierGroup.modifier_group_id
+                                                  == Modifier.group_id).where(
+                ProductModifierGroup.product_id == p.id, Modifier.product_id.is_not(None)).limit(1)):
+            raise AppError(f"{m.name}: {p.name} is a meal deal itself", code="nested_deal")
+
+
 @router.post("/modifier-groups", response_model=ModifierGroupOut, status_code=201)
 def create_modifier_group(body: ModifierGroupIn, ctx: Ctx = Depends(MENU)):
     get_or_404(ctx.db, Restaurant, body.restaurant_id, "Restaurant")
+    _check_deal_products(ctx, body.restaurant_id, body.modifiers)
     g = ModifierGroup(**body.model_dump(exclude={"modifiers"}))
     _sync_children(g.modifiers, body.modifiers, Modifier, "Modifier")
     ctx.db.add(g)
@@ -314,7 +329,9 @@ def patch_modifier_group(group_id: uuid.UUID, body: ModifierGroupPatch, ctx: Ctx
     if g.max_select is not None and g.max_select < max(g.min_select, 1):
         raise AppError("max_select must be >= min_select", code="validation_error")
     if mods is not None:
-        _sync_children(g.modifiers, [ModifierIn.model_validate(m) for m in mods], Modifier, "Modifier")
+        mods = [ModifierIn.model_validate(m) for m in mods]
+        _check_deal_products(ctx, g.restaurant_id, mods)
+        _sync_children(g.modifiers, mods, Modifier, "Modifier")
         changes["modifiers"] = "updated"
     audit(ctx, "modifier_group.updated", entity_type="modifier_group", entity_id=g.id, data=changes)
     ctx.db.commit()

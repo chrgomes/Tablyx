@@ -138,7 +138,9 @@ def fire(db: Session, order: Order, items: list[OrderItem], *, rush: bool = Fals
         ) if comp is None else KitchenTicketItem(
             order_item_id=it.id, product_id=uuid.UUID(comp["product_id"]) if comp.get("product_id") else None,
             position=n, name=comp["name"], variant_name=None, quantity=max(int(comp["quantity"]), 1),
-            modifiers=[f"for {it.name} × {it.quantity}"], notes=it.notes, seat=None, course=None,
+            modifiers=([*comp["modifiers"], f"({comp['deal']})"] if "deal" in comp  # a meal deal
+                       else [f"for {it.name} × {it.quantity}"]),
+            notes=it.notes, seat=it.seat if "deal" in comp else None, course=it.course if "deal" in comp else None,
         ) for n, (it, comp) in enumerate(its)]
         db.add(t)
         tickets.append(t)

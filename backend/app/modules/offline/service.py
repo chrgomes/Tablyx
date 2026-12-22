@@ -244,6 +244,7 @@ def _at(ts: datetime, now: datetime) -> datetime:
 # ---------- saving events ----------
 def save_order(db: Session, device: Device, loc: Location, ev: OrderEvent, now: datetime) -> SyncResult:
     from app.modules.inventory import service as inventory
+    from app.modules.orders import service as orders
     from app.modules.menu.catalog import price_for_location
     from app.modules.payments.service import recompute_order
     from app.modules.staff import service as staff
@@ -315,6 +316,8 @@ def save_order(db: Session, device: Device, loc: Location, ev: OrderEvent, now: 
         item.modifiers = [OrderItemModifier(modifier_id=m.modifier_id if m.modifier_id in modifiers else None,
                                             group_name=m.group_name, name=m.name, price_delta_cents=m.price_delta_cents)
                           for m in it.modifiers]
+        known = [db.get(Modifier, m.modifier_id) for m in item.modifiers if m.modifier_id]
+        item.components = orders.deal_components(it.name, [m for m in known if m is not None], it.quantity)
         items.append(item)
     if price_changed:
         notes.append("prices changed while offline; sold at the tablet's prices")
