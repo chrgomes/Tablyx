@@ -148,6 +148,25 @@ await pos.locator('[data-test=offline-take-cash]').click();
 const first = Number((await pos.locator('[data-test=offline-done-number]').innerText()).replace('#', ''));
 if (first !== kit.number_start) throw new Error(`first offline order should be #${kit.number_start}, got #${first}`);
 await shot(pos, 'off-06-paid');
+
+step('the paid screen shows a QR receipt and takes an email for later');
+const qr = pos.locator('[data-test=offline-qr]');
+await qr.waitFor();
+const receiptUrl = await qr.getAttribute('data-link');
+if (!/\/r\/[A-Za-z0-9_-]{22}#/.test(receiptUrl ?? '')) throw new Error(`QR receipt link: ${receiptUrl}`);
+await pos.locator('[data-test=offline-email]').fill('lee@example.com');
+await pos.locator('[data-test=offline-email-send]').click();
+await pos.locator('[data-test=offline-email-queued]').getByText('lee@example.com').waitFor();
+await shot(pos, 'off-06b-qr-receipt');
+
+step("the customer's phone opens the QR receipt while the tablet is still offline");
+const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: scale, isMobile: true });
+const phone = await phoneCtx.newPage();
+await phone.goto(receiptUrl);
+await phone.locator('[data-test=receipt]').getByText('Hot dog').first().waitFor();
+await phone.locator('[data-test=receipt]').getByText('$16.39').first().waitFor();
+await phone.locator('[data-test=receipt-pending]').waitFor();  // not uploaded yet: the copy in the link
+await shot(phone, 'off-06c-phone-receipt-offline');
 await pos.locator('[data-test=offline-next]').click();
 
 step('a second sale, exact cash');
@@ -184,8 +203,9 @@ void realUntil;
 
 // ---------- back online ----------
 step('the network is back: the offline orders upload by themselves');
-const syncBodies = [];
+const syncBodies = [], syncResults = [];
 pos.on('request', (r) => { if (r.url().includes('/pos/offline/sync')) syncBodies.push(r.postData()); });
+pos.on('response', async (r) => { if (r.url().includes('/pos/offline/sync') && r.ok()) syncResults.push(...(await r.json()).results); });
 await posCtx.setOffline(false);
 offline = false;
 await pos.getByText('Enter your PIN').waitFor({ timeout: 40000 });  // the usual lock screen once the server answers
@@ -203,6 +223,16 @@ if (!lee || lee.order_number !== kit.number_start || lee.status !== 'closed' || 
 }
 if (synced.some((o) => o.sync_note)) throw new Error(`no notes expected: ${synced.map((o) => o.sync_note).join(' | ')}`);
 await pos.locator('[data-test=locked-unsynced]').waitFor({ state: 'detached', timeout: 15000 });
+
+step('the QR receipt now shows the copy on file, and the receipt email was taken with the upload');
+await phone.reload();
+await phone.locator('[data-test=receipt-confirmed]').waitFor();
+await phone.locator('[data-test=receipt]').getByText('$16.39').first().waitFor();
+await shot(phone, 'off-09b-phone-receipt-confirmed');
+// a cart's plan has no online ordering, so no messages log: the upload result says the email was taken
+const mail = syncResults.find((r) => r.type === 'receipt_email');
+if (!mail || mail.status !== 'saved' || mail.order_number !== kit.number_start) throw new Error(`receipt email not saved: ${JSON.stringify(syncResults)}`);
+await phoneCtx.close();
 
 step('sending the same upload again saves nothing twice');
 if (!syncBodies.length) throw new Error('no upload was seen');

@@ -10,9 +10,17 @@ from app.core.permissions import P
 from app.models.enums import DeviceRole
 from app.modules.auth.router import device_from_cookie
 from app.modules.offline import service as svc
+from app.modules.offline.receipts import public_receipt
 from app.modules.offline.schemas import KitIn, OfflineStatusOut, SyncIn, SyncOut
 
 router = APIRouter(tags=["offline"])
+public_router = APIRouter(prefix="/public", tags=["customer portal"])
+
+
+@public_router.get("/receipts/{token}")
+def receipt_by_code(token: str, db: Session = Depends(get_db)):
+    """The receipt of a sale made offline, from the code in its QR receipt. Found once the sale has uploaded."""
+    return public_receipt(db, token)
 
 
 @router.post("/pos/offline/kit")

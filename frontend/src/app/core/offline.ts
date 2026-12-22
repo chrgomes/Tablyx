@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Api, ApiError, toApiError } from './api';
 import { PosMenu, Receipt } from './models';
+import { newReceiptCode, receiptLink } from './receipt-link';
 
 /* Cash-only offline mode on one tablet (quick service part 3).
  *
@@ -47,9 +48,11 @@ export interface OfflineSale {
   id: string; order_number: number; employee_id: string; employee_name: string; opened_at: string; closed_at: string;
   dine_option: 'here' | 'to_go' | null; customer_name: string | null; lines: SaleLine[]; totals: Totals;
   tendered_cents: number; change_cents: number; payment_id: string;
+  /** The QR receipt's code (older sales on the tablet may not have one) and an email taken for the receipt. */
+  receipt_code?: string; receipt_email?: string | null;
 }
 
-interface QueuedEvent { seq?: number; id: string; type: 'order' | 'drawer_open' | 'drawer_close'; body: Record<string, unknown>;
+interface QueuedEvent { seq?: number; id: string; type: 'order' | 'drawer_open' | 'drawer_close' | 'receipt_email'; body: Record<string, unknown>;
   at: string; status: 'pending' | 'rejected'; code?: string; message?: string; label: string }
 interface SyncResult { id: string; type: string; status: 'saved' | 'duplicate' | 'rejected'; order_number?: number; note?: string | null; code?: string; message?: string }
 interface State {
@@ -311,10 +314,11 @@ export class OfflineService {
     return null;
   }
 
-  async recordSale(s: Omit<OfflineSale, 'id' | 'order_number' | 'closed_at' | 'payment_id'>): Promise<OfflineSale> {
+  async recordSale(s: Omit<OfflineSale, 'id' | 'order_number' | 'closed_at' | 'payment_id' | 'receipt_code'>): Promise<OfflineSale> {
     const why = this.cannotSell();
     if (why) throw new ApiError(409, 'offline_cannot_sell', why);
-    const sale: OfflineSale = { ...s, id: newId(), payment_id: newId(), order_number: this.state.nextNumber, closed_at: this.isoNow() };
+    const sale: OfflineSale = { ...s, id: newId(), payment_id: newId(), order_number: this.state.nextNumber, closed_at: this.isoNow(),
+      receipt_code: newReceiptCode() };
     const d = this.state.drawer;
     await this.store.add({ id: sale.id, type: 'order', at: sale.closed_at, status: 'pending', label: `Order #${sale.order_number}`,
       body: {
@@ -327,6 +331,7 @@ export class OfflineService {
         payment: { client_payment_id: sale.payment_id, amount_cents: sale.totals.total_cents, rounding_cents: sale.totals.rounding_cents,
           tendered_cents: sale.tendered_cents, change_cents: sale.change_cents },
         ...(d?.server_id ? { drawer_session_id: d.server_id } : d?.client_id ? { drawer_client_id: d.client_id } : {}),
+        receipt_token: sale.receipt_code,
       } });
     this.state.nextNumber += 1;
     this.nextNumber.set(this.state.nextNumber);
@@ -336,6 +341,22 @@ export class OfflineService {
     await this.save();
     await this.reloadQueue();
     return sale;
+  }
+
+  /** Email the receipt once the sale has uploaded (queued after the sale, so it always goes up second). */
+  async emailReceipt(sale: OfflineSale, email: string): Promise<void> {
+    const id = newId();
+    await this.store.add({ id, type: 'receipt_email', at: this.isoNow(), status: 'pending', label: `Receipt email for order #${sale.order_number}`,
+      body: { type: 'receipt_email', id, order_id: sale.id, email, ...(sale.receipt_code ? { receipt_token: sale.receipt_code } : {}) } });
+    this.recent.set(this.recent().map((r) => (r.id === sale.id ? { ...r, receipt_email: email } : r)));
+    await this.save();
+    await this.reloadQueue();
+    if (this.reachable()) this.sync();
+  }
+
+  /** The QR receipt link for a sale: the receipt travels in the link, so it opens on the customer's phone at once. */
+  receiptLink(s: OfflineSale): string | null {
+    return s.receipt_code ? receiptLink(location.origin, s.receipt_code, this.receipt(s)) : null;
   }
 
   async openDrawer(floatCents: number): Promise<void> {

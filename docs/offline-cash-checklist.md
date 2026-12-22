@@ -38,6 +38,12 @@ wrong PINs, sign-in is locked for 5 minutes. Someone removed from staff loses of
 * Kitchen tickets print on station printers connected to this tablet over USB, serial or Bluetooth (the
   *terminal printer* setup). Network and cloud printers cannot be reached offline, so the POS says to call the order
   to the kitchen. Receipts print on a connected thermal printer, or through the browser's print dialog.
+* **Receipts without paper.** The paid screen shows a **QR code**. The customer scans it with their phone camera and
+  the receipt opens on their phone straight away: the receipt travels inside the link, so neither the tablet nor
+  Tablyx needs to be online (the customer's phone uses its own data to open the page). Once the sale uploads, the
+  same link shows the copy on file with the business. The cashier can also type the customer's **email address**;
+  the receipt is emailed once the tablet is back online. *Recent* brings back the QR code and the email field for an
+  earlier sale.
 * **Not available offline:** card payments and refunds, online and QR ordering, loyalty, live reports, the kitchen
   screens and back-office changes.
 
@@ -83,6 +89,17 @@ The upload is authenticated by the tablet's device credential (HttpOnly cookie),
 locked. The kit must belong to the calling tablet (`offline_kit_unknown` otherwise). Migration `a9b0c1d2e3f4` adds the
 tables with row-level security; `offline_syncs` is append-only for the app role.
 
+**Receipts.** Each sale gets a random receipt code on the tablet (128 bits), sent with the sale as `receipt_token`;
+the order keeps only its SHA-256 (`orders.receipt_hash`, migration `c1d2e3f4a5b6`). The QR link is
+`<app>/r/<code>#<receipt>`: the part after `#` holds the receipt (business, items, taxes, totals, cash and change; no
+ids or staff) and is never sent to a server by the browser. `GET /public/receipts/{code}` returns the copy on file
+once the sale has uploaded, found through `order_receipt_resolve()` like order tracking. An email address goes up as
+its own `receipt_email` event, queued after the sale, and the receipt is put in the customer messages outbox
+(`notifications`, kind `receipt`) with a link to the same receipt. It is sent by the worker when email (SMTP) is set
+up on the server, and recorded as skipped when it is not. Files: `app/modules/offline/receipts.py`,
+`frontend/src/app/core/receipt-link.ts` (encoding and the QR code, drawn on the tablet with `qrcode-generator`),
+`frontend/src/app/portal/receipt-page.ts`.
+
 ## Acceptance criteria
 
 | Criterion | Status | Where |
@@ -92,6 +109,8 @@ tables with row-level security; `offline_syncs` is append-only for the app role.
 | A tablet past 72 hours without a sync stops new sales and says why | Done | `OfflineService.cannotSell`; walkthrough step; the server flags late sales (`test_sale_after_the_72_hour_limit_is_kept_and_flagged`) |
 | A sale keeps the price paid; the owner sees a note if prices changed | Done | `sync_note`, `test_sale_is_kept_as_sold_with_notes_when_things_changed` |
 | One device per location | Done | `uq_devices_offline_location`, `test_one_offline_tablet_per_location` |
+| Offline receipt by QR code: opens on the customer's phone while the tablet is offline, then shows the copy on file | Done | `test_qr_receipt_finds_the_sale_once_it_uploads`; walkthrough (QR link opened on a phone before and after the upload) |
+| Email receipt taken offline, sent once the sale uploads (skipped, not faked, when email is not set up) | Done | `test_email_receipt_is_sent_after_the_sale_uploads` (local SMTP server), `test_email_receipt_without_email_set_up_is_recorded_as_skipped`, `test_email_receipt_needs_its_sale_and_a_real_address`; walkthrough |
 
 ## Not done / limits
 
@@ -100,5 +119,11 @@ tables with row-level security; `offline_syncs` is append-only for the app role.
 * Printing from the tablet was checked by building the bytes; it was not tried on a real printer here.
 * Offline receipts printed in the browser use the same layout as online receipts. Thermal receipts use the kitchen
   ticket format with prices.
+* Receipt emails are not sent until email (SMTP) is set up on the server; until then they are recorded as skipped.
+  Text-message receipts are not offered. Owners see receipt emails in *Online ordering → Messages*, which needs a
+  plan with online ordering (the Solo plan does not have it).
+* A very long order (about 30 or more items) does not fit in a QR code: the QR code then holds only the link, which
+  shows the receipt once the sale has uploaded.
+* NFC was considered and not used: browsers cannot send data to a phone over NFC.
 * If the browser's storage is cleared, sales not yet uploaded are lost. The tablet should be installed as an app and
   not used in private browsing.
