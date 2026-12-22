@@ -202,6 +202,7 @@ class QuoteIn(Schema):
     use_reward: bool = False  # signed-in customers: use a loyalty reward
     tip_cents: Cents = 0
     postal_code: PostalCode | None = None
+    stop_id: uuid.UUID | None = None  # a food truck: the stop the order is for (its menu, prices and pickup times)
 
 
 class CheckoutIn(QuoteIn):

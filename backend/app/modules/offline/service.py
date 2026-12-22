@@ -282,6 +282,10 @@ def save_order(db: Session, device: Device, loc: Location, ev: OrderEvent, now: 
     modifiers = _existing_ids(db, Modifier, {m.modifier_id for i in ev.items for m in i.modifiers})
     categories = _existing_ids(db, TaxCategory, {i.tax_category_id for i in ev.items})
     price_changed = lines_off = False
+    from app.modules.stops import service as stops
+
+    sold_at = stops.covering(db, loc.id, closed_at) if stops.enabled(loc) else None
+    stop_prices = stops.prices_at(db, sold_at)  # a truck: prices at the stop the sale was made at
     items = []
     for it in ev.items:
         tax_category = it.tax_category_id
@@ -295,10 +299,11 @@ def save_order(db: Session, device: Device, loc: Location, ev: OrderEvent, now: 
         if it.line_total_cents != max(it.unit_price_cents + mods_cents, 0) * it.quantity:
             lines_off = True
         if it.product_id in products:
-            priced = price_for_location(db.get(Product, it.product_id), loc.id)
+            priced = price_for_location(db.get(Product, it.product_id), loc.id, stop_prices)
             now_price = None
             if priced is not None:
-                now_price = next((v.price_cents for v in priced.variants if v.id == it.variant_id), priced.price_cents)
+                now_price = next((priced.variant_price(v) for v in priced.variants if v.id == it.variant_id),
+                                 priced.price_cents)
             if now_price is not None and now_price != it.unit_price_cents:
                 price_changed = True
         item = OrderItem(

@@ -39,8 +39,9 @@ const PROVINCES = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', '
                 @if (s.delivery_enabled) { <button class="btn" [class]="p.fulfillment() === 'delivery' ? 'btn-brand' : 'btn-outline-secondary'" (click)="setMode('delivery')" data-test="co-delivery">Delivery</button> }
               </div>
               @if (s.stops_mode && p.fulfillment() === 'pickup') {
-                <p class="small mb-3" data-test="co-stop"><i class="bi bi-geo-alt me-1"></i>@if (s.current_stop) { Pick up at <strong>{{ s.pickup_address }}</strong>. } @else { We're not parked right now: choose a time at one of our next stops. }
-                  An order for a later time is picked up at the stop we're at then.</p>
+                <p class="small mb-3" data-test="co-stop"><i class="bi bi-geo-alt me-1"></i>@if (p.stop(); as st) { For our stop at <strong>{{ st.place_name }}</strong>@if (st.address) {, {{ st.address }}}: choose a time while we're there. }
+                  @else if (s.current_stop) { Pick up at <strong>{{ s.pickup_address }}</strong>. An order for a later time is picked up at the stop we're at then. }
+                  @else { We're not parked right now: choose a time at one of our next stops. An order is picked up at the stop we're at then. }</p>
               }
               <h2 class="h6">When</h2>
               <select class="form-select" [(ngModel)]="when" name="when" data-test="when" aria-label="Pickup or delivery time">
@@ -206,7 +207,8 @@ export class PortalCheckout {
   setTip(pct: number) { this.tipPct.set(pct); this.customTip = null; }
 
   async loadSlots() {
-    try { this.slots.set(await this.api.get<Slots>(`/stores/${this.p.slug()}/slots`, undefined, { fulfillment: this.p.fulfillment() })); }
+    try { this.slots.set(await this.api.get<Slots>(`/stores/${this.p.slug()}/slots`, undefined,
+      { fulfillment: this.p.fulfillment(), ...(this.p.stopId() ? { stop_id: this.p.stopId()! } : {}) })); }
     catch (e) { this.error.set(toApiError(e).message); }
   }
 
@@ -215,6 +217,7 @@ export class PortalCheckout {
     try {
       this.quote.set(await this.api.post<Quote>(`/stores/${this.p.slug()}/quote`, {
         items: this.p.cartPayload(), fulfillment: this.p.fulfillment(), promo_code: this.promo.trim() || null, use_reward: this.useReward,
+        stop_id: this.p.stopId(),
         postal_code: this.p.fulfillment() === 'delivery' && this.addr.postal_code.trim() ? this.addr.postal_code.trim() : null,
       }, this.p.auth()));
     } catch (e) { this.error.set(toApiError(e).message); }
@@ -236,7 +239,7 @@ export class PortalCheckout {
       const r = await this.api.post<CheckoutResult>(`/stores/${this.p.slug()}/checkout`, {
         client_order_id: this.orderKey, items: this.p.cartPayload(), fulfillment: this.p.fulfillment(),
         promo_code: this.promo.trim() || null, use_reward: this.useReward && !!this.quote()?.reward_applied, tip_cents: this.payment === 'online' ? this.tipCents() : 0,
-        scheduled_for: this.when || null, payment: this.payment, notes: this.notes.trim() || null,
+        scheduled_for: this.when || null, payment: this.payment, notes: this.notes.trim() || null, stop_id: this.p.stopId(),
         contact: { name: this.name.trim(), email: this.email.trim(), phone: this.phone.trim() || null, sms_updates: this.sms && !!this.phone.trim() },
         address: delivery ? { ...this.addr, line2: this.addr.line2 || null, instructions: this.addr.instructions || null } : null,
         postal_code: delivery ? this.addr.postal_code.trim() : null,

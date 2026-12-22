@@ -10,13 +10,15 @@ covers a moment is "current" then. While a stop runs:
 import uuid
 from datetime import datetime, timedelta
 
+from sqlalchemy import delete as delete_
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import audit
 from app.core.deps import Ctx, utcnow
 from app.core.errors import AppError, Conflict, NotFound
-from app.models import Location, Menu, Order, Restaurant, TruckStop
+from app.models import Location, Menu, Order, Product, ProductVariant, Restaurant, TruckStop, TruckStopPrice
+from app.modules.menu import catalog
 
 MAX_HOURS = 24  # one stop lasts at most a day
 PLAN_DAYS = 60  # how far ahead stops can be entered
@@ -51,21 +53,46 @@ def windows(db: Session, loc: Location, now: datetime, days: int) -> list[tuple[
     return [(s.starts_at, s.ends_at) for s in upcoming(db, loc.id, now, days + 1, limit=200)]
 
 
-def menu_for(db: Session, location_id: uuid.UUID, *, ahead: bool = False) -> uuid.UUID | None:
-    """The event menu in use at the location: the current stop's, or with ``ahead`` (online ordering, which
-    shows the menu of the stop customers order for) the next stop's when none is running. None: the usual menus."""
+def selling_stop(db: Session, location_id: uuid.UUID, *, ahead: bool = False,
+                 stop_id: uuid.UUID | None = None) -> TruckStop | None:
+    """The stop whose menu and prices apply: ``stop_id`` (a customer ordering ahead for that stop), else the
+    current stop, or with ``ahead`` (online ordering) the next one when none is running. None: not a truck, or
+    between stops."""
     loc = db.get(Location, location_id)
     if loc is None or not enabled(loc):
         return None
     now = utcnow()
+    if stop_id is not None:
+        stop = db.get(TruckStop, stop_id)
+        if stop is None or stop.location_id != location_id or stop.ends_at <= now:
+            raise AppError("That stop is over or not on the schedule", code="stop_not_found")
+        return stop
     stop = covering(db, location_id, now)
     if stop is None and ahead:
         nxt = upcoming(db, location_id, now, limit=1)
         stop = nxt[0] if nxt else None
+    return stop
+
+
+def event_menu(db: Session, stop: TruckStop | None) -> uuid.UUID | None:
+    """The stop's event menu, which replaces the location's menus. None: the usual menus."""
     if stop is None or stop.menu_id is None:
         return None
     menu = db.get(Menu, stop.menu_id)
     return menu.id if menu is not None and menu.is_active else None
+
+
+def menu_for(db: Session, location_id: uuid.UUID, *, ahead: bool = False) -> uuid.UUID | None:
+    """The event menu in use at the location (see ``selling_stop``)."""
+    return event_menu(db, selling_stop(db, location_id, ahead=ahead))
+
+
+def prices_at(db: Session, stop: TruckStop | None) -> dict[tuple[uuid.UUID, uuid.UUID | None], int]:
+    """The stop's prices: (product, size or None) -> price in cents."""
+    if stop is None:
+        return {}
+    return {(p.product_id, p.variant_id): p.price_cents
+            for p in db.scalars(select(TruckStopPrice).where(TruckStopPrice.stop_id == stop.id))}
 
 
 def stamp(db: Session, order: Order, at: datetime | None = None) -> None:
@@ -95,12 +122,54 @@ def out(db: Session, stop: TruckStop, now: datetime | None = None, *, with_order
          "menu_name": menu.name if menu else None, "status": status_of(stop, now)}
     if with_orders:
         d["orders"] = db.scalar(select(func.count()).select_from(Order).where(Order.truck_stop_id == stop.id)) or 0
+        d["prices"] = prices_out(db, stop)
     return d
 
 
+def prices_out(db: Session, stop: TruckStop) -> list[dict]:
+    rows = db.execute(
+        select(TruckStopPrice, Product, ProductVariant).join(Product, Product.id == TruckStopPrice.product_id)
+        .outerjoin(ProductVariant, ProductVariant.id == TruckStopPrice.variant_id)
+        .where(TruckStopPrice.stop_id == stop.id).order_by(Product.name, ProductVariant.sort_order)).all()
+    out_ = []
+    for sp, p, v in rows:
+        usual = catalog.price_for_location(p, stop.location_id)
+        out_.append({"product_id": p.id, "variant_id": v.id if v else None, "price_cents": sp.price_cents,
+                     "product_name": p.name, "variant_name": v.name if v else None,
+                     "usual_cents": v.price_cents if v else (usual.price_cents if usual else p.base_price_cents)})
+    return out_
+
+
+def set_prices(ctx: Ctx, stop: TruckStop, loc: Location, prices) -> None:  # noqa: ANN001
+    """Replace the stop's prices. Each item (or size) of this business at most once."""
+    seen: set[tuple] = set()
+    rows = []
+    for pr in prices:
+        key = (pr.product_id, pr.variant_id)
+        if key in seen:
+            raise AppError("An item is priced twice for this stop", code="duplicate_price")
+        seen.add(key)
+        product = ctx.db.get(Product, pr.product_id)
+        if product is None or product.restaurant_id != loc.restaurant_id:
+            raise AppError("Choose items of this business", code="invalid_product",
+                           details={"product_id": str(pr.product_id)})
+        has_sizes = any(v.is_active for v in product.variants)
+        if pr.variant_id is None and has_sizes:
+            raise AppError(f"{product.name} comes in sizes: price each size", code="variant_required",
+                           details={"product_id": str(product.id)})
+        if pr.variant_id is not None and not any(v.id == pr.variant_id for v in product.variants):
+            raise AppError("That size is not one of the item's", code="variant_unavailable",
+                           details={"product_id": str(product.id)})
+        rows.append(TruckStopPrice(stop_id=stop.id, product_id=product.id, variant_id=pr.variant_id,
+                                   price_cents=pr.price_cents))
+    ctx.db.execute(delete_(TruckStopPrice).where(TruckStopPrice.stop_id == stop.id))
+    ctx.db.add_all(rows)
+    ctx.db.flush()
+
+
 def public_out(stop: TruckStop) -> dict:
-    return {"place_name": stop.place_name, "address": stop.address, "notes": stop.notes, "starts_at": stop.starts_at,
-            "ends_at": stop.ends_at}
+    return {"id": stop.id, "place_name": stop.place_name, "address": stop.address, "notes": stop.notes,
+            "starts_at": stop.starts_at, "ends_at": stop.ends_at}
 
 
 def event_menus(db: Session, loc: Location) -> list[dict]:
@@ -167,8 +236,10 @@ def create(ctx: Ctx, location_id: uuid.UUID, body) -> TruckStop:  # noqa: ANN001
                      created_by_employee_id=ctx.principal.employee_id)
     ctx.db.add(stop)
     ctx.db.flush()
+    set_prices(ctx, stop, loc, body.prices)
     audit(ctx, "stop.created", entity_type="truck_stop", entity_id=stop.id, location_id=loc.id,
-          data={"place": stop.place_name, "starts_at": starts.isoformat(), "ends_at": ends.isoformat()})
+          data={"place": stop.place_name, "starts_at": starts.isoformat(), "ends_at": ends.isoformat(),
+                "prices": len(body.prices)})
     return stop
 
 
@@ -191,6 +262,9 @@ def update(ctx: Ctx, stop_id: uuid.UUID, body) -> TruckStop:  # noqa: ANN001
                 raise AppError("A stop needs a place name", code="validation_error")
             setattr(stop, k, v)
     stop.starts_at, stop.ends_at, stop.menu_id = starts, ends, menu_id
+    if body.prices is not None:
+        set_prices(ctx, stop, loc, body.prices)
+        data["prices"] = len(body.prices)
     audit(ctx, "stop.updated", entity_type="truck_stop", entity_id=stop.id, location_id=loc.id,
           data={k: (v.isoformat() if isinstance(v, datetime) else str(v) if v is not None else None)
                 for k, v in data.items()})

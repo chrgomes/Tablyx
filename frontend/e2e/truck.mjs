@@ -56,13 +56,15 @@ const menu = async (name, items) => {
 await menu('Everyday', [dog.id, fries.id]);
 const fest = await menu('Festival', [festDog.id, fries.id]);
 const roles = await json(await api.get(`${API}/roles`, { headers: auth }), 'roles');
-await json(await api.post(`${API}/employees`, { headers: auth, data: { first_name: 'Cam', role_id: roles.find((r) => r.name === 'Server').id,
-  pin: '4242', location_ids: [loc.id] } }), 'cashier');
+const cam = await json(await api.post(`${API}/employees`, { headers: auth, data: { first_name: 'Cam', role_id: roles.find((r) => r.name === 'Server').id,
+  pin: '4242', location_ids: [loc.id], hourly_rate_cents: 2400 } }), 'cashier');
 const sf = await json(await api.get(`${API}/locations/${loc.id}/storefront`, { headers: auth }), 'storefront');
 const body = { ...sf, enabled: true, slug: `rolling-dogs-${Date.now() % 100000}`, accept_mode: 'auto', pay_in_store: true, pay_online: false };
 for (const k of ['location_id', 'public_url', 'online_payments_ready', 'email_configured', 'sms_configured', 'updated_at']) delete body[k];
 const store = await json(await api.put(`${API}/locations/${loc.id}/storefront`, { headers: auth, data: body }), 'storefront on');
 const slug = store.slug;
+
+const rows0 = (st) => [...(st.current_stop ? [st.current_stop] : []), ...(st.upcoming_stops ?? [])];
 
 // ---------- back office: the schedule ----------
 const admin = await ownerCtx.newPage();
@@ -93,9 +95,12 @@ const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { t
 await admin.locator('[data-test=stop-date]').fill(tomorrow);
 await admin.locator('[data-test=stop-start]').fill('11:00');
 await admin.locator('[data-test=stop-end]').fill('15:00');
+await admin.locator('[data-test=stop-add-price]').selectOption({ label: 'Fries ($4.50)' });  // market price for fries
+await admin.locator('[data-test="stop-price-Fries"]').fill('5.5');
 await shot(admin, 'ts-01-plan-stop');
 await admin.locator('[data-test=stop-save]').click();
 await admin.locator('[data-test=upcoming]').getByText('Farmers market').waitFor();
+await admin.locator('[data-test=upcoming]').getByText('1 stop price').waitFor();
 await shot(admin, 'ts-02-schedule');
 
 // ---------- the ordering page with no stop ----------
@@ -160,6 +165,31 @@ await cust.locator('[data-test=place-order]').click();
 await cust.locator('[data-test=track-pickup]').getByText('Ontario Place, 955 Lake Shore Blvd W, Toronto', { exact: false }).waitFor();
 await shot(cust, 'ts-08-portal-tracking');
 
+step('ordering ahead for tomorrow\'s market: its menu, its price for fries, and its pickup times');
+await cust.goto(`${base}/order/${slug}`);
+const marketOpt = await cust.locator('[data-test=order-for] option', { hasText: 'Farmers market' }).getAttribute('value');
+await cust.locator('[data-test=order-for]').selectOption(marketOpt);
+await cust.locator('[data-test="product-Hot dog"]').first().waitFor();  // the market uses the usual menus
+await cust.locator('[data-test="product-Fries"]').first().getByText('$5.50').waitFor();
+await cust.locator('[data-test="product-Fries"]').first().click();
+await cust.locator('[data-test=cart-line]').first().waitFor({ state: 'attached' });
+await shot(cust, 'ts-08b-portal-order-ahead');
+await cust.goto(`${base}/order/${slug}/checkout`);
+await cust.locator('[data-test=co-stop]').getByText('Farmers market').waitFor();
+const opts = await cust.locator('[data-test=when] option').evaluateAll((os) => os.map((o) => o.value));
+const market = rows0(await json(await custCtx.request.get(`${API}/public/stores/${slug}`), 'store')).find((u) => u.place_name === 'Farmers market');
+if (!opts.length || opts.some((v) => !v || new Date(v) < new Date(market.starts_at) || new Date(v) > new Date(market.ends_at)))
+  throw new Error(`pickup times should be the market's only: ${opts.slice(0, 3)} (${market.starts_at})`);
+await cust.locator('[data-test=when]').selectOption(opts[0]);
+await cust.locator('[data-test=co-total]').getByText('$6.22').waitFor();  // 5.50 + 13% HST
+await cust.locator('[data-test=co-name]').fill('Avery');
+await cust.locator('[data-test=co-email]').fill('avery@example.com');
+await cust.locator('[data-test=pay-in-store]').check();
+await shot(cust, 'ts-08c-portal-checkout-ahead');
+await cust.locator('[data-test=place-order]').click();
+await cust.locator('[data-test=track-pickup]').getByText('Farmers market', { exact: false }).waitFor();
+await cust.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith('.stop')).forEach((k) => localStorage.removeItem(k)));
+
 step('a counter sale on the POS during the stop');
 await pos.getByRole('button', { name: /Festival dog/ }).first().click();
 await pos.waitForURL(/\/pos\/order\//);
@@ -187,7 +217,12 @@ const pub = await json(await custCtx.request.get(`${API}/public/stores/${slug}`)
 if (pub.is_open || pub.current_stop) throw new Error(`ordering should be closed after the stop: ${JSON.stringify(pub).slice(0, 200)}`);
 
 // ---------- reports by stop ----------
-step('Reports: sales by stop add up to the day');
+step('Reports: sales by stop add up to the day, with labour split by stop');
+// Cam's shift: an hour before the stop (setting up), then the stop until now
+const started = new Date((await json(await api.get(`${API}/locations/${loc.id}/stops`, { headers: auth }), 'stops'))
+  .find((x) => x.place_name === 'Ontario Place').starts_at);
+await json(await api.post(`${API}/staff/time-entries`, { headers: auth, data: { employee_id: cam.id, location_id: loc.id,
+  clock_in_at: new Date(started.getTime() - 3600_000).toISOString(), clock_out_at: new Date().toISOString() } }), 'shift');
 const sales = await json(await api.get(`${API}/analytics/sales?period=today&compare=none&location_id=${loc.id}`, { headers: auth }), 'sales');
 const net = sales.totals.find((k) => k.key === 'net_sales').value;
 const rows = sales.by_stop ?? [];
@@ -195,9 +230,13 @@ const sum = rows.reduce((a, r) => a + r.net_cents, 0);
 const op = rows.find((r) => r.place_name === 'Ontario Place');
 if (!op || op.orders !== 1 || sum !== net)  // the cash sale; the online order is paid at pickup, so not a sale yet
   throw new Error(`by stop: ${JSON.stringify(rows)} vs net ${net}`);
+const noStop = rows.find((r) => r.stop_id === null);
+if (!(op.labour_cents >= 0) || !noStop || noStop.labour_cents < 2300 || op.labour_cents + noStop.labour_cents < 2400)
+  throw new Error(`labour by stop: ${JSON.stringify(rows.map((r) => [r.place_name, r.labour_cents, r.labour_hours]))}`);
 await admin.goto(`${base}/admin/reports?tab=sales&period=today`);
 const byStop = admin.locator('[data-test=by-stop]');
 await byStop.getByText('Ontario Place').waitFor();
+await byStop.locator('[data-test="stop-labour-No stop"]').waitFor();
 await byStop.scrollIntoViewIfNeeded();
 await shot(admin, 'ts-09-reports-by-stop');
 

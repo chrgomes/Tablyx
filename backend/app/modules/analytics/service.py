@@ -13,7 +13,7 @@ from app.models import Employee, Location
 from app.models.enums import OrderChannel, SalesClass
 from app.modules.analytics import kpis
 from app.modules.analytics.business_day import Hours, Period, comparison, period
-from app.modules.analytics.facts import Catalog, Facts, Filters, Window, collect
+from app.modules.analytics.facts import Bucket, Catalog, Facts, Filters, Window, collect
 from app.modules.analytics.targets import Layout
 
 CHANNEL_LABELS = {"dine_in": "Dine-in", "takeout": "Takeout", "delivery": "Delivery", "online": "Online ordering",
@@ -264,21 +264,26 @@ def sales(ctx: Ctx, r: Run) -> dict:
     if len(r.locations) > 1:
         out["by_location"] = _locations(r)
     if any(loc.truck_stops for loc in r.locations) or any(k is not None for k in r.cur.by_stop):
-        out["by_stop"] = _stops(ctx, r.cur)
+        # labour by stop only on the unfiltered report: hours are not split by channel, server or stop
+        out["by_stop"] = _stops(ctx, r.cur, labour=P.ANALYTICS_LABOUR in r.perms and not r.cur.filtered)
     return out
 
 
-def _stops(ctx: Ctx, f: Facts) -> list[dict]:
+def _stops(ctx: Ctx, f: Facts, *, labour: bool = False) -> list[dict]:
     """Sales, tips and items at each truck stop; orders sold at no stop make the last row, so the rows add up to the
-    period's net sales."""
+    period's net sales. With ``labour``: each stop's share of staff hours and cost (by the clock time shifts
+    overlapped the stop; driving and prep outside stops is under no stop)."""
     from app.models import TruckStop
 
-    ids = [k for k in f.by_stop if k is not None]
+    keys = set(f.by_stop) | (set(f.labour_by_stop) if labour else set())
+    ids = [k for k in keys if k is not None]
     stops = {s.id: s for s in ctx.db.scalars(select(TruckStop).where(TruckStop.id.in_(ids)))} if ids else {}
     rows = []
-    for sid, b in f.by_stop.items():
+    for sid in keys:
+        b = f.by_stop[sid] if sid in f.by_stop else Bucket()
         s = stops.get(sid)
         items = f.stop_items.get(sid, {})
+        lab = f.labour_by_stop.get(sid, {"hours": 0.0, "cost_cents": 0}) if labour else None
         rows.append({
             "stop_id": sid, "place_name": s.place_name if s else ("Former stop" if sid else "No stop"),
             "address": s.address if s else None, "starts_at": s.starts_at if s else None,
@@ -286,6 +291,9 @@ def _stops(ctx: Ctx, f: Facts) -> list[dict]:
             "average_cents": round(b.net / b.orders) if b.orders else None, "items": sum(items.values()),
             "top_items": [{"name": n, "quantity": q}
                           for n, q in sorted(items.items(), key=lambda x: (-x[1], x[0]))[:5]],
+            "labour_hours": round(lab["hours"], 2) if lab is not None else None,
+            "labour_cents": int(lab["cost_cents"]) if lab is not None else None,
+            "labour_percent": (round(100 * lab["cost_cents"] / b.net, 1) if lab is not None and b.net > 0 else None),
         })
     return sorted(rows, key=lambda r: (r["stop_id"] is None, r["starts_at"].timestamp() if r["starts_at"] else 0))
 

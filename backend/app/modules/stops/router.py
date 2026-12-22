@@ -24,7 +24,7 @@ def list_stops(location_id: uuid.UUID, start: datetime | None = None, end: datet
 def create_stop(location_id: uuid.UUID, body: StopIn, ctx: Ctx = Depends(manage)):
     stop = svc.create(ctx, location_id, body)
     ctx.db.commit()
-    return svc.out(ctx.db, stop)
+    return svc.out(ctx.db, stop, with_orders=True)
 
 
 @router.patch("/stops/{stop_id}", response_model=StopOut)

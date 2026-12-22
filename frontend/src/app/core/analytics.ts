@@ -40,6 +40,7 @@ export interface Dashboard extends ReportMeta {
 export interface StopRow {
   stop_id: string | null; place_name: string; address: string | null; starts_at: string | null; ends_at: string | null;
   orders: number; net_cents: number; tips_cents: number; average_cents: number | null; items: number; top_items: { name: string; quantity: number }[];
+  labour_hours?: number | null; labour_cents?: number | null; labour_percent?: number | null;  // with labour permission, unfiltered
 }
 export interface SalesReport extends ReportMeta {
   totals: KpiCard[]; daily: DailyRow[]; hourly: HourRow[]; channels: ChannelRow[]; categories: CategoryRow[];

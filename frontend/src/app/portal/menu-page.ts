@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { PosProduct } from '../core/models';
 import { ItemChoice, ProductDialog } from '../pos/product-dialog';
@@ -13,7 +14,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** The restaurant's online menu and cart. */
 @Component({
   selector: 'app-portal-menu',
-  imports: [ProductDialog, MoneyPipe, RouterLink, DatePipe],
+  imports: [ProductDialog, MoneyPipe, RouterLink, DatePipe, FormsModule],
   template: `
     @let s = p.store()!;
     @if (s.hero_image_url) { <div class="hero" [style.background-image]="'url(' + s.hero_image_url + ')'"></div> }
@@ -50,6 +51,15 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
                       <li class="mb-1"><span class="fw-semibold">{{ at(u.starts_at, 'day') }}, {{ at(u.starts_at, 'time') }}–{{ at(u.ends_at, 'time') }}</span> · {{ u.place_name }}@if (u.address) { <span class="text-secondary">, {{ u.address }}</span> }</li>
                     }
                   </ul>
+                }
+                @if (p.stops().length > 1) {
+                  <label class="small fw-semibold mt-3 mb-1 d-block" for="order-for">Ordering for</label>
+                  <select id="order-for" class="form-select form-select-sm" [ngModel]="p.stopId() ?? ''" (ngModelChange)="pickStop($event)" data-test="order-for">
+                    <option value="">{{ s.current_stop ? 'Today, ' + s.current_stop.place_name : 'Our next stop' }}</option>
+                    @for (u of p.stops(); track u.id) { @if (u.id !== s.current_stop?.id) {
+                      <option [value]="u.id">{{ at(u.starts_at, 'day') }}, {{ u.place_name }}</option> } }
+                  </select>
+                  <div class="form-text">The menu, prices and pickup times are those of the stop you order for.</div>
                 }
               </div>
             </div>
@@ -167,6 +177,13 @@ export class PortalMenu {
   choose(prod: PosProduct) {
     if (!prod.variants.length && !prod.modifier_group_ids.length) { this.add({ product_id: prod.id, variant_id: null, quantity: 1, notes: null, modifiers: [] }); return; }
     this.selected.set(prod);
+  }
+
+  async pickStop(id: string) {
+    try {
+      const removed = await this.p.chooseStop(id || null);
+      if (removed.length) this.toasts.show(`Not sold at that stop, removed from your order: ${removed.join(', ')}`, 'info', 6000);
+    } catch (e) { this.toasts.error(e); }
   }
 
   add(choice: ItemChoice) {

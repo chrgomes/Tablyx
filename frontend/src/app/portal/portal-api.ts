@@ -17,7 +17,7 @@ export interface PublicStore {
   /** A food truck: ordering follows its stops (quick service part 2); the weekly hours are not used. */
   stops_mode?: boolean; current_stop?: PublicStop | null; upcoming_stops?: PublicStop[]; pickup_address?: string | null;
 }
-export interface PublicStop { place_name: string; address: string | null; notes: string | null; starts_at: string; ends_at: string; }
+export interface PublicStop { id: string; place_name: string; address: string | null; notes: string | null; starts_at: string; ends_at: string; }
 export interface CartItem {
   key: string; product_id: string; variant_id: string | null; quantity: number; notes: string | null;
   modifiers: { modifier_id: string }[]; name: string; detail: string; unit_cents: number;
@@ -94,6 +94,10 @@ export class PortalStore {
   readonly menu = signal<PosMenu | null>(null);
   readonly cart = signal<CartItem[]>([]);
   readonly fulfillment = signal<Fulfillment>('pickup');
+  /** A food truck: the stop the customer orders for (its menu, prices and pickup times); null: the current or next one. */
+  readonly stopId = signal<string | null>(null);
+  readonly stops = computed(() => { const s = this.store(); return s?.stops_mode ? [...(s.current_stop ? [s.current_stop] : []), ...(s.upcoming_stops ?? [])] : []; });
+  readonly stop = computed(() => this.stops().find((x) => x.id === this.stopId()) ?? null);
   readonly customer = signal<CustomerProfile | null>(null);
   readonly token = signal<string | null>(null);
   readonly products = computed(() => new Map((this.menu()?.products ?? []).map((p) => [p.id, p])));
@@ -111,10 +115,11 @@ export class PortalStore {
     this.cart.set(this.read<CartItem[]>('cart') ?? []);
     this.fulfillment.set(this.read<Fulfillment>('fulfillment') ?? 'pickup');
     this.token.set(this.read<string>('token'));
-    const [store, menu] = await Promise.all([
-      this.api.get<PublicStore>(`/stores/${slug}`), this.api.get<PosMenu>(`/stores/${slug}/menu`)]);
+    const store = await this.api.get<PublicStore>(`/stores/${slug}`);
     this.store.set(store);
-    this.menu.set(menu);
+    const chosen = this.read<string>('stop');
+    this.stopId.set(chosen && this.stops().some((x) => x.id === chosen) ? chosen : null);  // a stop that is over: forget it
+    this.menu.set(await this.fetchMenu());
     if (!store.delivery_enabled) this.setFulfillment('pickup');
     if (!store.pickup_enabled && store.delivery_enabled) this.setFulfillment('delivery');
     // drop anything no longer on the menu
@@ -128,6 +133,26 @@ export class PortalStore {
   private key(k: string) { return `portal.${this.slug()}.${k}`; }
   private read<T>(k: string): T | null { try { return JSON.parse(localStorage.getItem(this.key(k)) ?? 'null'); } catch { return null; } }
   private write(k: string, v: unknown) { if (v === null) localStorage.removeItem(this.key(k)); else localStorage.setItem(this.key(k), JSON.stringify(v)); }
+
+  private fetchMenu() {
+    const stop = this.stopId();
+    return this.api.get<PosMenu>(`/stores/${this.slug()}/menu`, undefined, stop ? { stop_id: stop } : undefined);
+  }
+
+  /** Order for another stop: its menu and prices. Cart lines are repriced; those not on its menu are removed
+   *  (their names are returned). */
+  async chooseStop(id: string | null): Promise<string[]> {
+    this.stopId.set(id);
+    this.write('stop', id);
+    this.menu.set(await this.fetchMenu());
+    const removed: string[] = [];
+    this.setCart(this.cart().flatMap((i) => {
+      const l = this.line(i);
+      if (!l) { removed.push(i.name); return []; }
+      return [{ ...l, key: i.key }];
+    }));
+    return removed;
+  }
 
   setFulfillment(f: Fulfillment) { this.fulfillment.set(f); this.write('fulfillment', f); }
   setCart(items: CartItem[]) { this.cart.set(items); this.write('cart', items); }
